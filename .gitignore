@@ -21,3 +21,5 @@ Thumbs.db
 
 # Private design references (copyrighted, never publish)
 design/refs/
+# Drawings and sketches for discussing a build (never committed)
+design/sketches/
