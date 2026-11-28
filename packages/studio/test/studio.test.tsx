@@ -52,6 +52,26 @@ describe('<Studio>', () => {
     expect(within(screen.getByRole('menu', { name: 'Menu' })).getByText(/octave \+1/)).toBeTruthy();
   });
 
+  it("☰ menu: the host's items sit in one sub-menu (no row of their own), ← goes back to the menu", () => {
+    const doc = new Y.Doc();
+    render(<Studio doc={doc} user={{ id: 'u1', name: 'Tester', color: '#4fc3ff' }} theme={{ loadFonts: false }}
+      hostMenu={{ label: 'Session', body: <span>You are Tester</span> }} />);
+    expect(screen.queryByText('You are Tester')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('menu', { name: 'Menu' })).getByRole('menuitem', { name: 'Session' }));
+    expect(within(screen.getByRole('dialog', { name: 'Session' })).getByText('You are Tester')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the menu' }));
+    expect(screen.getByRole('menu', { name: 'Menu' })).toBeTruthy();
+  });
+
+  it('Geode: no SEND knobs on its panel (the door is the sends), the preset sits in the room screen', () => {
+    mount();
+    addInst(screen, 'Geode');
+    const g = document.querySelector<HTMLElement>('.fwm-devwrap .fwm-geode')!;
+    expect(g.querySelector('.fwm-sends')).toBeNull();
+    expect(g.querySelector('.fwm-geode__screen .fwm-preset [aria-label="Next sound"]')).toBeTruthy();
+  });
+
   it('top bar: Loop is one button that switches TRACK / SONG; people, Play alone and live keys sit in one pop-up', () => {
     mount();
     const loop = () => screen.getByRole('button', { name: /^Loop (TRACK|SONG)$/ });

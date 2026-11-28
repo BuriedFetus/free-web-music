@@ -1,7 +1,7 @@
 // <Studio>: the embeddable core. The host passes a Yjs doc, awareness, a live channel and the user;
 // the studio never opens a network connection itself.
 import { lookStorageKey, prepareLook } from '../model/look';
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type * as Y from 'yjs';
 import type { Awareness } from 'y-protocols/awareness';
 import type { Engine } from '@fwm/engine';
@@ -46,6 +46,9 @@ export interface StudioProps {
   tapes?: TapeStorage | null;
   /** Where each person's own presets are kept (with their account). Without it: in this browser. */
   presets?: PresetLibrary | null;
+  /** The host's own items (session info, settings), shown in the ☰ menu as one tile that opens a
+   *  sub-menu: the studio has no row of its own for them. */
+  hostMenu?: { label: string; tip?: string; body: ReactNode } | null;
 }
 
 export function Studio(props: StudioProps) {
@@ -67,7 +70,7 @@ function loadWs(key: string): Workspace {
   }
 }
 
-function StudioInner({ doc, awareness = null, channel = null, songs = null, user, look: hostLook, onLookChange, tapes: tapeStorage, presets }: StudioProps) {
+function StudioInner({ doc, awareness = null, channel = null, songs = null, user, look: hostLook, onLookChange, tapes: tapeStorage, presets, hostMenu = null }: StudioProps) {
   const myPresets = useMemo(() => (presets ? new PresetCache(presets, 'host') : new PresetCache(browserPresetLibrary(user.id), 'browser')), [presets, user.id]);
   const project = useMemo(() => new Project(doc, { user: user.id }), [doc, user.id]);
   const presence = useMemo(() => new PresenceModel(awareness, user), [awareness, user]);
@@ -601,7 +604,7 @@ function StudioInner({ doc, awareness = null, channel = null, songs = null, user
       {live && <FxEngine project={project} />}
       {lookCss && <style data-fwm-look="">{lookCss}</style>}
       <div className="fwm-app">
-        <TopBar peers={peers} octave={octave} />
+        <TopBar peers={peers} octave={octave} hostMenu={hostMenu} />
         <WorkspaceGrid userId={user.id} peers={peers} />
       </div>
       <Tips />

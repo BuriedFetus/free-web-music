@@ -43,6 +43,9 @@
   background: var(--fwm-bg); cursor: pointer; font-weight: 700; font-size: 15px; }
 .fwm-menu__tiles button:hover, .fwm-menu__tiles button:focus-visible { border-color: var(--fwm-me); color: var(--fwm-me); }
 .fwm-menu__tiles .fwm-i { width: 34px; height: 34px; }
+.fwm-menu__head { display: flex; align-items: center; gap: 10px; font-size: 15px; }
+.fwm-menu__host { display: grid; gap: 12px; font-size: 14px; color: var(--fwm-mute); overflow-wrap: anywhere; }
+.fwm-menu__host b { color: var(--fwm-ink); }
 /* the computer keyboard, drawn as key caps: you see the pattern, no sentences */
 .fwm-keys-help { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 12px; align-items: center; padding-top: 12px; border-top: 1px solid var(--fwm-line);
   font-size: 14px; color: var(--fwm-mute); }

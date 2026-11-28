@@ -122,14 +122,21 @@ function StudioPage() {
   }, []);
   return (
     <div className="h-studio" data-fwm-theme={skin || undefined}>
-      <div className="h-strip">
-        <b>free-web-music · harness</b>
-        <span>You are <i style={{ color: me.color }}>{me.name}</i>. <JoinHint /></span>
-        <span className="h-grow" />
-        <SkinButtons skin={skin} setSkin={setSkin} />
-      </div>
+      {/* the host's own bits (who you are, how others join, example skins) live in the studio's ☰ menu */}
       <Studio doc={session!.doc} awareness={session!.awareness} channel={session!.channel} user={me} songs={localSongs}
-        onEngine={(e) => (engineRef.current = e)} />
+        onEngine={(e) => (engineRef.current = e)}
+        hostMenu={{
+          label: 'Session',
+          tip: 'Who you are, how another computer joins, example skins',
+          body: (
+            <>
+              <span>You are <b style={{ color: me.color }}>{me.name}</b>.</span>
+              <span><JoinHint /></span>
+              <SkinButtons skin={skin} setSkin={setSkin} />
+              <small>free-web-music · harness</small>
+            </>
+          ),
+        }} />
     </div>
   );
 }

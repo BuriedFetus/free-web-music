@@ -69,9 +69,9 @@ than one place (see [Duplicates](#duplicates)).
 | Rename an instrument | Song arrangement ✎ or F2 on the name; Device / Piano roll header: double-click the tab or F2 | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
 | Mute | Song arrangement instrument head; Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
-| Sends to Reverb / Delay | SEND knobs on every instrument | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`) |
+| Sends to Reverb / Delay | SEND knobs on every instrument (Geode: none; its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`) |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
-| Presets (factory + my saved ones) | Device panel preset bar | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
+| Presets (factory + my saved ones) | Device panel preset bar (Geode: in the room's screen, top middle) | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
 | Modulation (LFO → knob) | Basalt, Opal, Quartz | `devices/ModRow.tsx` |
 | Geode tapes (record, file, demo, clear) | Geode panel | `studio/useTapes.ts`, `model/sampleStore.ts`; host side via DeviceView `host.geode` |
 
@@ -124,6 +124,7 @@ than one place (see [Duplicates](#duplicates)).
 | Full size / back | ⤢ in the header; **Tab** over the panels | Workspace.tsx `max` |
 | Back after a double-click | ← in the full-size panel's header, or **Esc** | Workspace.tsx `trail` / `goBack` |
 | Reset the panels | ☰ menu | event `fwm:reset-layout` → Workspace.tsx |
+| The host's own items (harness: who you are, join address, example skins) | ☰ menu → **Session ›** sub-menu (the host names it) | `hostMenu` prop on `<Studio>` → TopBar.tsx |
 | Whole row | ⟷ in the header | Workspace.tsx `wide` |
 | Resize | Drag between panels | Workspace.tsx splits |
 | Bring a view forward from elsewhere | `fwm:open-view` event | Workspace.tsx `openView` |
@@ -145,7 +146,7 @@ than one place (see [Duplicates](#duplicates)).
 |---|---|
 | Sync between tabs | `apps/harness/src/tabSync.ts` (BroadcastChannel) |
 | Play across computers on the network | `apps/harness/lanRelay.ts` (relay), `tabSync.ts` (uses it when present), `npm run lan` |
-| "Another computer joins at..." strip | `apps/harness/src/main.tsx` `JoinHint` |
+| "Another computer joins at...", You are…, example skins | ☰ → Session (was a strip above the studio, removed 2026-11-28) | `apps/harness/src/main.tsx` `JoinHint`, `SkinButtons`, passed as `hostMenu` |
 | Saved songs | `apps/harness/src/songStore.ts` |
 | Browser tests | `apps/harness/src/e2e.ts` |
 

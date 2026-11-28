@@ -14,7 +14,6 @@ import { ParamKnob, type DeviceProps, type ParamCtx } from '../basalt/Basalt';
 import { defaultsOf } from '../garnet/Garnet';
 import { ModRow, useAssign } from '../ModRow';
 import { PanelKeys } from '../PanelKeys';
-import { Sends } from '../Sends';
 import { GEODE_FORMAT, GEODE_PRESETS, fmtOf } from './presets';
 import { readPalette, RoomPainter, tapePeaks, type Palette, type RoomInput } from './room';
 import type { GeodeHost } from './types';
@@ -608,10 +607,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
             <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>{p.name[0]}</div>
           ))}
         </div>
-        <Sends host={host} />
-        <div className="fwm-preset">
-          <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} />
-        </div>
+        {/* no SEND knobs here: the door in the room is the sends */}
       </div>
 
       {!back ? (
@@ -631,6 +627,10 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
           <canvas ref={cv} aria-label="Mica's room" onPointerDown={onDown} onPointerMove={onHover} />
           <div className="fwm-geode__hud"><span>TEMPERATURE</span><b ref={(r) => void (hud.current.t = r)}>WARM</b></div>
           <div className="fwm-geode__hud fwm-geode__hud--r"><span>ROOM</span><b ref={(r) => void (hud.current.r = r)}>12 m</b>
+          </div>
+          {/* the preset sits in the room's screen, between the two readouts */}
+          <div className="fwm-preset fwm-geode__presets">
+            <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} />
           </div>
           {st.state !== 'ready' && !zoom && (
             <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Peer } from '../collab/presence';
 import { useEngine } from '../engine/EngineProvider';
 import { NOTE_NAMES, SCALES } from '../model/scales';
@@ -79,10 +79,14 @@ function usePop() {
 /** How many faces the people button shows before "+N": it never grows past that. */
 const FACES = 3;
 
-export function TopBar({ peers, octave }: { peers: Peer[]; octave: number }) {
+export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octave: number; hostMenu?: { label: string; tip?: string; body: ReactNode } | null }) {
   const { project, ws, setWs, playing, setPlaying, alone, setAlone, setLoop, rec, setRec, recMode, user, look } = useStudio();
   const [lookOpen, setLookOpen] = useState(false);
   const menu = usePop();
+  const [sub, setSub] = useState(false); // the host's sub-menu is open inside the ☰ menu
+  useEffect(() => {
+    if (!menu.open) setSub(false);
+  }, [menu.open]);
   const people = usePop();
   const link = useLinks();
   const { status, start, stop } = useEngine();
@@ -103,10 +107,19 @@ export function TopBar({ peers, octave }: { peers: Peer[]; octave: number }) {
     <div className="fwm-topbar">
       <div className="fwm-pop" ref={menu.box}>
         <button type="button" className="fwm-ib fwm-ib--bar" aria-label="Menu" aria-haspopup="menu" aria-expanded={menu.open}
-          data-tip="Menu" data-tip-more="My look, keyboard keys, reset the panels" onClick={() => menu.setOpen(!menu.open)}>
+          data-tip="Menu" data-tip-more={`My look, keyboard keys, reset the panels${hostMenu ? ', ' + hostMenu.label.toLowerCase() : ''}`} onClick={() => menu.setOpen(!menu.open)}>
           <Icon id="menu" />
         </button>
-        {menu.open && (
+        {menu.open && sub && hostMenu && (
+          <div className="fwm-popbox fwm-menu fwm-menu--sub" role="dialog" aria-label={hostMenu.label}>
+            <div className="fwm-menu__head">
+              <button type="button" className="fwm-ib" aria-label="Back to the menu" data-tip="Back" onClick={() => setSub(false)}><Icon id="back" /></button>
+              <b>{hostMenu.label}</b>
+            </div>
+            <div className="fwm-menu__host">{hostMenu.body}</div>
+          </div>
+        )}
+        {menu.open && !(sub && hostMenu) && (
           <div className="fwm-popbox fwm-menu" role="menu" aria-label="Menu">
             <div className="fwm-menu__tiles">
               <button type="button" role="menuitem" aria-haspopup="dialog" aria-label="My look"
@@ -119,6 +132,12 @@ export function TopBar({ peers, octave }: { peers: Peer[]; octave: number }) {
                 onClick={() => { menu.setOpen(false); dispatchEvent(new CustomEvent('fwm:reset-layout')); }}>
                 <Icon id="layout" /><span>Reset panels</span>
               </button>
+              {hostMenu && (
+                <button type="button" role="menuitem" aria-haspopup="true" aria-label={hostMenu.label}
+                  data-tip={hostMenu.label} data-tip-more={hostMenu.tip} onClick={() => setSub(true)}>
+                  <Icon id="info" /><span>{hostMenu.label} ›</span>
+                </button>
+              )}
             </div>
             <div className="fwm-keys-help" role="note" aria-label="Computer keyboard">
               {pads ? <><span><kbd>A</kbd>…<kbd>K</kbd></span><span>pads</span></> : <><span><kbd>A</kbd>…<kbd>;</kbd></span><span>notes</span></>}

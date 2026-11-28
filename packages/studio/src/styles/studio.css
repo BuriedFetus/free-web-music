@@ -345,6 +345,20 @@
 .fwm-geode__hud { position: absolute; left: 16px; top: 12px; font-size: 12px; letter-spacing: .12em; color: var(--dev-geode-line); pointer-events: none; }
 .fwm-geode__hud b { display: block; font-size: 28px; font-weight: 300; letter-spacing: 0; line-height: 1; color: var(--dev-geode-ink); }
 .fwm-geode__hud--r { left: auto; right: 16px; text-align: right; }
+/* a slim header: the name small, no SEND knobs (the door in the room is the sends) */
+.fwm-geode > .fwm-dev__hdr { padding: 0 6px; gap: 10px; }
+.fwm-geode .fwm-plate { flex-direction: row; align-items: baseline; gap: 10px; }
+.fwm-geode .fwm-plate b { font-size: 20px; }
+.fwm-geode .fwm-who .fwm-av { width: 22px; height: 22px; font-size: 11px; }
+/* the preset lives in the room's screen, top middle, drawn like the dock */
+.fwm-geode__presets { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); margin: 0; gap: 2px; padding: 3px 4px; z-index: 2;
+  border-radius: calc(12px * var(--fwm-round)); background: var(--dev-geode-panel); box-shadow: 0 0 0 1px var(--dev-geode-edge); max-width: calc(100% - 260px); }
+.fwm-geode__presets .fwm-btn--hw { width: 30px; height: 30px; font-size: 16px; background: none; box-shadow: none; color: var(--dev-geode-line); }
+.fwm-geode__presets .fwm-btn--hw:hover, .fwm-geode__presets .fwm-btn--hw[aria-pressed=true] { background: color-mix(in srgb, var(--dev-geode-line) 14%, transparent); color: var(--dev-geode-ink); }
+.fwm-geode__presets .fwm-psave .fwm-btn--hw { width: auto; padding: 0 8px; font: 500 11px var(--fwm-font-ui); letter-spacing: .08em; text-transform: uppercase; }
+.fwm-geode__presets .fwm-lcd { min-width: 0; padding: 0 6px; background: none; box-shadow: none; border: 0; color: var(--dev-geode-ink);
+  font: 300 18px/30px var(--fwm-font-ui); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fwm-geode__presets .fwm-lcd small { color: var(--dev-geode-accent); font-size: 11px; }
 .fwm-geode__roombtns { display: flex; flex-direction: column; justify-content: center; gap: 4px; margin: 0 4px 0 -2px; }
 .fwm-geode__dock .fwm-geode__roombtns button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--dev-geode-line); background: transparent; color: var(--dev-geode-ink); font-size: 16px; line-height: 1; cursor: pointer; padding: 0; }
 .fwm-geode__dock .fwm-geode__roombtns button:hover:not(:disabled) { background: color-mix(in srgb, var(--dev-geode-line) 25%, transparent); }
@@ -431,6 +445,8 @@
   .fwm-geode__dock svg { width: 24px; height: 24px; }
   .fwm-geode__pop { bottom: 62px; left: 8px; width: calc(100% - 16px); }
   .fwm-geode__hud b { font-size: 20px; }
+  .fwm-geode__presets { top: 58px; max-width: calc(100% - 16px); }
+  .fwm-geode__presets .fwm-lcd { font-size: 15px; }
   .fwm-geode__big button { width: 58px; height: 58px; font-size: 9px; }
   .fwm-geode__big svg { width: 22px; height: 22px; }
   .fwm-geode__menu { top: 30%; }
