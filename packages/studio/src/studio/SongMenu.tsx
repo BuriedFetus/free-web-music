@@ -59,6 +59,19 @@ export function SongMenu() {
       setBusy(false);
     }
   };
+  // Ctrl+S saves (instead of the browser saving the page). The ref keeps the latest save() for the listener.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    const kd = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        void saveRef.current();
+      }
+    };
+    addEventListener('keydown', kd);
+    return () => removeEventListener('keydown', kd);
+  }, []);
   const run = async (p: NonNullable<Pending>) => {
     setPending(null);
     setOpen(false);
@@ -82,16 +95,11 @@ export function SongMenu() {
   return (
     <div className="fwm-song" ref={box}>
       <button type="button" className="fwm-songbtn" aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(!open)}
-        title="Song: name, save, open, new">
-        <span className="fwm-songbtn__lab">Song</span>
+        data-tip="Song" data-tip-more={'Name, save, open, start a new one' + (unsaved ? '. The dot: not saved yet' : '')} data-tip-key="Ctrl+S saves">
+        <span className="fwm-vh">Song </span>
         <b>{project.songName}</b>
-        {unsaved && <span className="fwm-songbtn__dirty">• not saved</span>}
+        {unsaved && <span className="fwm-songbtn__dirty"><span aria-hidden>●</span><span className="fwm-vh"> not saved</span></span>}
         <span aria-hidden>▾</span>
-      </button>
-      <button type="button" className="fwm-tb fwm-tb--sm" disabled={!songs || busy}
-        title={songs ? 'Save this song (for everyone in the session)' : 'The app has no song storage'}
-        onClick={() => void save()}>
-        Save
       </button>
       {open && (
         <div className="fwm-songmenu" role="dialog" aria-label="Song">
@@ -115,6 +123,9 @@ export function SongMenu() {
             </div>
           ) : (
             <>
+              <button type="button" className="fwm-mi" disabled={!songs || busy} aria-label="Save" onClick={() => { setOpen(false); void save(); }}>
+                <span>Save</span><small>{songs ? 'Ctrl+S · for everyone in the session' : 'The app has no song storage'}</small>
+              </button>
               <button type="button" className="fwm-mi" onClick={() => ask({ kind: 'init' })}>
                 <span>New song from INIT</span><small>one Basalt, 120 BPM</small>
               </button>

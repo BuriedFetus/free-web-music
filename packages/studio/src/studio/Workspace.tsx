@@ -5,14 +5,16 @@ import type { Peer } from '../collab/presence';
 import { useStudio } from './context';
 import { DeviceView } from './views/DeviceView';
 import { AddInstrument, RemoveInstrument } from './AddInstrument';
+import { Icon } from './icons';
+import type { OpenView, ViewId } from './nav';
 import { LibraryView } from './views/LibraryView';
 import { FxView, MixerView } from './views/MixerView';
 import { ScopeView } from './views/ScopeView';
 import { RollView } from './views/RollView';
+import { TrackNameInput } from './views/TrackName';
 import { SeqView } from './views/SeqView';
 
-const VIEWS = { seq: 'Song arrangement', roll: 'Piano roll', device: 'Device', mixer: 'Mixer', fx: 'Effects', scope: 'Scope', library: 'Library' } as const;
-type ViewId = keyof typeof VIEWS;
+const VIEWS: Record<ViewId, string> = { seq: 'Song arrangement', roll: 'Piano roll', device: 'Device', mixer: 'Mixer', fx: 'Effects', scope: 'Scope', library: 'Library' };
 
 interface Layout {
   views: ViewId[];
@@ -37,8 +39,12 @@ function load(key: string): Layout {
 export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[] }) {
   const key = `fwm.layout.${userId}`;
   const [L, setL] = useState<Layout>(() => load(key));
+  // Where Esc / ← goes back to: the layouts before each double-click that went somewhere full size.
+  // Any change made by hand (a panel's view, ⤢, Tab, ⟷) forgets them, so Back never surprises.
+  const [trail, setTrail] = useState<{ layout: Layout; from: ViewId }[]>([]);
   const save = useCallback(
-    (next: Layout) => {
+    (next: Layout, keepTrail = false) => {
+      if (!keepTrail) setTrail([]);
       setL(next);
       try {
         localStorage.setItem(key, JSON.stringify(next));
@@ -77,9 +83,11 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
       }
     };
     addEventListener('keydown', kd, true);
-    // something asks for a view (double-click a pattern → the Piano roll): show it, bring it forward
+    // something asks for a view (nav.ts: double-click a pattern → the Piano roll): show it, bring it forward;
+    // with full, at full size, remembering the way back
     const openView = (e: Event) => {
-      const v = (e as CustomEvent<ViewId>).detail;
+      const d = (e as CustomEvent<OpenView | ViewId>).detail;
+      const { view: v, full } = typeof d === 'string' ? { view: d, full: false } : d;
       if (!(v in VIEWS)) return;
       const cur = live.current;
       let i = cur.views.indexOf(v);
@@ -90,15 +98,48 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
         views[i] = v;
       }
       const wide = (cur.wide ?? []).filter((k) => k !== (i ^ 1)); // a neighbour taking the whole row would hide it
+      if (full) {
+        if (cur.max === i && cur.views[i] === v) return; // already there
+        const from = cur.max >= 0 ? cur.views[cur.max] : (cur.views[over.current] ?? 'seq');
+        setTrail((t) => [...t, { layout: cur, from }]);
+        back.current = -1;
+        setZoom('in');
+        return save({ ...cur, views, wide, max: i }, true);
+      }
       if (cur.max >= 0 && cur.max !== i) back.current = cur.max; // Tab goes back to where you were
-      save({ ...cur, views, wide, max: cur.max >= 0 ? i : -1 });
+      save({ ...cur, views, wide, max: cur.max >= 0 ? i : -1 }, true);
     };
+    const reset = () => save(DEFAULT);
+    addEventListener('fwm:reset-layout', reset);
     addEventListener('fwm:open-view', openView);
     return () => {
       removeEventListener('keydown', kd, true);
       removeEventListener('fwm:open-view', openView);
+      removeEventListener('fwm:reset-layout', reset);
     };
   }, [save]);
+
+  // Esc (or ←) goes back along the trail. Pop-ups and fields that use Esc themselves mark it handled first.
+  const goBack = useCallback(() => {
+    const last = trail[trail.length - 1];
+    if (!last) return;
+    setTrail(trail.slice(0, -1));
+    setZoom('out');
+    save(last.layout, true);
+  }, [trail, save]);
+  useEffect(() => {
+    if (!trail.length) return;
+    const kd = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable=true]')) return;
+      if (document.querySelector('.fwm-app [role=dialog], .fwm-app [role=menu], [aria-modal=true]')) return;
+      e.preventDefault();
+      goBack();
+    };
+    addEventListener('keydown', kd);
+    return () => removeEventListener('keydown', kd);
+  }, [trail.length, goBack]);
+  const backTo = trail.length ? trail[trail.length - 1].from : null;
 
   const splitDown = (which: 'v' | 'h') => (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -123,6 +164,11 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
         <section key={i} className={'fwm-pane' + (L.max === i ? ' is-maxed' : '') + (L.wide?.includes(i) ? ' is-wide' : '') + (L.wide?.includes(i ^ 1) ? ' is-hid' : '')} data-i={i} aria-label={VIEWS[v]}
           onPointerMove={() => (over.current = i)} onPointerEnter={() => (over.current = i)}>
           <header className="fwm-ph">
+            {backTo && L.max === i && (
+              <button type="button" className="fwm-back" aria-label={`Back to ${VIEWS[backTo]}`} data-tip={`Back to ${VIEWS[backTo]}`} data-tip-key="Esc" onClick={goBack}>
+                <Icon id="back" />{VIEWS[backTo]}
+              </button>
+            )}
             <select value={v} aria-label={`Panel ${i + 1} view`}
               onChange={(e) => {
                 const views = L.views.slice();
@@ -189,24 +235,32 @@ function PaneContext({ view }: { view: ViewId }) {
   return <span className="fwm-ctx">{text}</span>;
 }
 
-/** One tab per track, in the Device and Piano roll headers: pick which track this view shows. */
+/** One tab per track, in the Device and Piano roll headers: pick which track this view shows.
+ *  Double-click a tab (or F2) to rename that instrument right there. */
 function TrackTabs({ peers }: { peers: Peer[] }) {
   const { project, ws, setWs } = useStudio();
+  const [renaming, setRenaming] = useState<string | null>(null);
   const tracks = project.tracks();
   if (!tracks.length) return <span className="fwm-ctx">No track yet</span>;
   return (
     <div className="fwm-ttabs" role="tablist" aria-label="Track">
-      {tracks.map((t) => (
-        <button key={t.id} type="button" role="tab" aria-selected={t.id === ws.track} data-device={t.device}
-          className="fwm-ttab" title={`Show ${t.name}`} onClick={() => setWs({ track: t.id })}>
-          {t.name}
-          {peers.filter((p) => p.track === t.id).map((p) => (
-            <span key={p.clientId} className="fwm-av fwm-av--xs" style={{ background: p.user.color }} title={`${p.user.name} is here`}>
-              {p.user.name[0]}
-            </span>
-          ))}
-        </button>
-      ))}
+      {tracks.map((t) =>
+        renaming === t.id ? (
+          <TrackNameInput key={t.id} track={t.id} name={t.name} autoFocus onDone={() => setRenaming(null)} className="fwm-ttab fwm-ttab--edit" />
+        ) : (
+          <button key={t.id} type="button" role="tab" aria-selected={t.id === ws.track} data-device={t.device}
+            className="fwm-ttab" data-tip={t.name} data-tip-more="Click: show it · double-click: rename" data-tip-key="F2"
+            onClick={() => setWs({ track: t.id })} onDoubleClick={() => setRenaming(t.id)}
+            onKeyDown={(e) => e.key === 'F2' && (e.preventDefault(), setRenaming(t.id))}>
+            {t.name}
+            {peers.filter((p) => p.track === t.id).map((p) => (
+              <span key={p.clientId} className="fwm-av fwm-av--xs" style={{ background: p.user.color }} title={`${p.user.name} is here`}>
+                {p.user.name[0]}
+              </span>
+            ))}
+          </button>
+        ),
+      )}
     </div>
   );
 }

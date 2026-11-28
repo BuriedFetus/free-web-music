@@ -334,8 +334,11 @@ export class RoomPainter {
     const v = this.vis;
     I.voices.forEach(([n, e], k) => {
       const [pn, pe] = v.prev[k] ?? [-1, 0];
-      // a note starts (a new note in this voice, or a key pressed again): a ring at once, and its echo
-      if (n >= 0 && e > 0 && (pn !== n || pe < 0.01 || e - pe > 0.15)) {
+      // a note starts (a new note in this voice, or a key pressed again): a ring at once, and its echo.
+      // Only when the sound RISES: a fading tail also passes "was nearly silent, still above 0", and with a
+      // long release (Breath towards Swell) that fired a full ring every frame and carpeted the floor.
+      const rising = e > pe;
+      if (n >= 0 && rising && (pn !== n ? e > 0 : (pe < 0.01 && e >= 0.02) || e - pe > 0.15)) {
         v.rings.push({ n, a: Math.max(0.7, Math.min(1, e)), r: 0.05, t: 0, x: S.x, z: S.z0 });
         v.ringT = 0;
         if (I.echoWet > 0.02) v.echoes.push({ n, born: t, z: S.z0 });

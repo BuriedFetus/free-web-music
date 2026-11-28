@@ -48,7 +48,58 @@ describe('<Studio>', () => {
     fireEvent.click(dev().getByRole('button', { name: 'Octave up' }));
     fireEvent.click(dev().getByRole('button', { name: 'Octave up' }));
     expect(readout()).toContain('C5');
-    expect(screen.getByText(/Z\/X octave \+1/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' })); // the keyboard keys live in the ☰ menu
+    expect(within(screen.getByRole('menu', { name: 'Menu' })).getByText(/octave \+1/)).toBeTruthy();
+  });
+
+  it('top bar: Loop is one button that switches TRACK / SONG; people, Play alone and live keys sit in one pop-up', () => {
+    mount();
+    const loop = () => screen.getByRole('button', { name: /^Loop (TRACK|SONG)$/ });
+    expect(loop().getAttribute('aria-label')).toBe('Loop SONG');
+    fireEvent.click(loop());
+    expect(loop().getAttribute('aria-label')).toBe('Loop TRACK');
+    fireEvent.click(loop());
+    expect(loop().getAttribute('aria-label')).toBe('Loop SONG');
+    const ppl = screen.getByRole('button', { name: /^People in this session: 1/ });
+    fireEvent.click(ppl);
+    const pop = screen.getByRole('dialog', { name: 'People in this session' });
+    expect(within(pop).getByText(/Tester \(you\)/)).toBeTruthy();
+    fireEvent.click(within(pop).getByRole('button', { name: 'Alone' }));
+    expect(screen.getByRole('button', { name: /People in this session: 1, playing alone/ })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'People in this session' })).toBeNull();
+  });
+
+  it('double-click goes there at full size: a pattern → the Piano roll, an instrument → its Device; Esc or ← goes back', () => {
+    mount();
+    addInst(screen, 'Basalt');
+    const pane = (name: string) => screen.getByRole('region', { name });
+    const maxed = () => document.querySelector('.fwm-pane.is-maxed')?.getAttribute('aria-label') ?? null;
+    expect(maxed()).toBeNull();
+    fireEvent.doubleClick(screen.getByRole('button', { name: /^TRACK 1, Basalt: / }));
+    expect(maxed()).toBe('Piano roll');
+    expect(within(pane('Piano roll')).getByRole('button', { name: 'Back to Song arrangement' })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(maxed()).toBeNull(); // back to the four panels
+    fireEvent.doubleClick(screen.getByRole('button', { name: 'Select Basalt' }));
+    expect(maxed()).toBe('Device');
+    fireEvent.click(within(pane('Device')).getByRole('button', { name: 'Back to Song arrangement' }));
+    expect(maxed()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Basalt in the Device panel' })); // the ↗: one tap
+    expect(maxed()).toBe('Device');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore panels' })); // by hand: the way back is forgotten
+    expect(screen.queryByRole('button', { name: /^Back to / })).toBeNull();
+  });
+
+  it('F2 on an instrument renames it (double-click now opens it)', () => {
+    const p = mount();
+    addInst(screen, 'Basalt');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Select Basalt' }), { key: 'F2' });
+    const input = within(screen.getByRole('region', { name: 'Song arrangement' })).getByRole('textbox', { name: 'Rename Basalt' });
+    fireEvent.change(input, { target: { value: 'Low' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.blur(input);
+    expect(p.track(p.trackIds()[0])!.name).toBe('Low');
   });
 
   it('the Library is a manual: open an instrument, turn its pages, add it from there', () => {
@@ -179,7 +230,7 @@ describe('<Studio>', () => {
     expect(JSON.stringify(p.doc.toJSON())).not.toContain('layout');
   });
 
-  it('rename a track from the sequencer (✎) or the Device panel', () => {
+  it('rename a track from the sequencer (✎) or the Device panel (double-click its tab)', () => {
     const p = mount();
     addInst(screen, 'Basalt');
     const id = p.trackIds()[0];
@@ -190,6 +241,7 @@ describe('<Studio>', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     fireEvent.blur(input);
     expect(p.track(id)!.name).toBe('Bass');
+    fireEvent.doubleClick(within(screen.getByRole('region', { name: 'Device' })).getByRole('tab', { name: /^Bass/ }));
     const dev = within(screen.getByRole('region', { name: 'Device' })).getByRole('textbox', { name: 'Rename Bass' });
     fireEvent.focus(dev);
     fireEvent.change(dev, { target: { value: 'Sub bass' } });

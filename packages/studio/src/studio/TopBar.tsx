@@ -1,9 +1,10 @@
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Peer } from '../collab/presence';
 import { useEngine } from '../engine/EngineProvider';
 import { NOTE_NAMES, SCALES } from '../model/scales';
 import { deviceEntry } from '../devices/registry';
 import { useStudio } from './context';
+import { Icon } from './icons';
 import { LookPanel } from './LookPanel';
 import { SongMenu } from './SongMenu';
 
@@ -53,9 +54,36 @@ function useLinks() {
   };
 }
 
+/** A pop-up that closes on a click outside it or on Escape. */
+function usePop() {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const down = (e: PointerEvent) => !box.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); // the panels' Esc (go back) waits for the next one
+      setOpen(false);
+    };
+    addEventListener('pointerdown', down, true);
+    addEventListener('keydown', esc, true);
+    return () => {
+      removeEventListener('pointerdown', down, true);
+      removeEventListener('keydown', esc, true);
+    };
+  }, [open]);
+  return { open, setOpen, box };
+}
+
+/** How many faces the people button shows before "+N": it never grows past that. */
+const FACES = 3;
+
 export function TopBar({ peers, octave }: { peers: Peer[]; octave: number }) {
   const { project, ws, setWs, playing, setPlaying, alone, setAlone, setLoop, rec, setRec, recMode, user, look } = useStudio();
   const [lookOpen, setLookOpen] = useState(false);
+  const menu = usePop();
+  const people = usePop();
   const link = useLinks();
   const { status, start, stop } = useEngine();
   const live = usePosition();
@@ -63,15 +91,59 @@ export function TopBar({ peers, octave }: { peers: Peer[]; octave: number }) {
   const trackName = (id: string | null) => (id ? project.track(id)?.name : null);
   const rowIds = project.rows().map((r) => r.id);
   const rowName = (id: string | null) => (id && rowIds.includes(id) ? `TRACK ${rowIds.indexOf(id) + 1}` : '');
+  const rowShort = (id: string | null) => (id && rowIds.includes(id) ? `T${rowIds.indexOf(id) + 1}` : '');
+  const pads = deviceEntry(ws.track ? project.track(ws.track)?.device ?? '' : '')?.layout === 'pads';
+  const everyone = [{ clientId: -1, user, track: ws.track, row: ws.row, touch: null }, ...peers];
+  const faces = everyone.slice(0, FACES);
+  const more = everyone.length - faces.length;
+  const recLabel = 'Record' + (rec && recMode === 'replace' ? ' · replace' : '') + (rec && !playing ? ' · waiting' : '');
+  const soundLabel = status === 'on' ? 'Sound: on' : status === 'loading' ? 'Sound: loading…' : status === 'error' ? 'Sound: failed' : 'Sound: off';
 
   return (
     <div className="fwm-topbar">
-      <SongMenu />
-      <div className="fwm-transport" role="group" aria-label="Transport">
-        <button type="button" className="fwm-tb fwm-tb--play" aria-pressed={playing} onClick={() => setPlaying(!playing)}>
-          {playing ? '■ Stop' : '▶ Play'}
+      <div className="fwm-pop" ref={menu.box}>
+        <button type="button" className="fwm-ib fwm-ib--bar" aria-label="Menu" aria-haspopup="menu" aria-expanded={menu.open}
+          data-tip="Menu" data-tip-more="My look, keyboard keys, reset the panels" onClick={() => menu.setOpen(!menu.open)}>
+          <Icon id="menu" />
         </button>
-        <button type="button" className="fwm-tb fwm-tb--rec" aria-pressed={rec}
+        {menu.open && (
+          <div className="fwm-popbox fwm-menu" role="menu" aria-label="Menu">
+            <div className="fwm-menu__tiles">
+              <button type="button" role="menuitem" aria-haspopup="dialog" aria-label="My look"
+                data-tip="My look" data-tip-more="Restyle the studio for you only"
+                onClick={() => { menu.setOpen(false); setLookOpen(true); }}>
+                <Icon id="look" /><span>My look{look.css && !look.off ? ' ●' : ''}</span>
+              </button>
+              <button type="button" role="menuitem" aria-label="Reset the panels"
+                data-tip="Reset the panels" data-tip-more="Back to the four you started with (your screen only)"
+                onClick={() => { menu.setOpen(false); dispatchEvent(new CustomEvent('fwm:reset-layout')); }}>
+                <Icon id="layout" /><span>Reset panels</span>
+              </button>
+            </div>
+            <div className="fwm-keys-help" role="note" aria-label="Computer keyboard">
+              {pads ? <><span><kbd>A</kbd>…<kbd>K</kbd></span><span>pads</span></> : <><span><kbd>A</kbd>…<kbd>;</kbd></span><span>notes</span></>}
+              {!pads && <><span><kbd>Z</kbd><kbd>X</kbd></span><span>octave {octave >= 0 ? '+' : ''}{octave}</span></>}
+              <span><kbd>Space</kbd></span><span>play</span>
+              <span><kbd>⇧</kbd><kbd>Space</kbd></span><span>record</span>
+              <span><kbd>Ctrl</kbd><kbd>Z</kbd></span><span>undo</span>
+              <span><kbd>Ctrl</kbd><kbd>S</kbd></span><span>save</span>
+              <span><kbd>Tab</kbd></span><span>full size</span>
+              <span><kbd>Esc</kbd></span><span>back</span>
+            </div>
+          </div>
+        )}
+      </div>
+      {lookOpen && <LookPanel onClose={() => setLookOpen(false)} />}
+      <SongMenu />
+      <span className="fwm-sep" />
+      <div className="fwm-transport" role="group" aria-label="Transport">
+        <button type="button" className="fwm-ib fwm-ib--bar fwm-ib--play" aria-pressed={playing} aria-label={playing ? 'Stop' : 'Play'}
+          data-tip={playing ? 'Stop' : 'Play'} data-tip-key="Space" onClick={() => setPlaying(!playing)}>
+          <Icon id={playing ? 'stop' : 'play'} />
+        </button>
+        <button type="button" className="fwm-ib fwm-ib--bar fwm-ib--rec" aria-pressed={rec} aria-label={recLabel}
+          data-tip={recLabel} data-tip-more="Click: overdub · right-click: replace. Shift+Space arms and waits for your first note. Notes and knob moves are written into the pattern (up to 32 bars)."
+          data-tip-key="Shift+Space"
           onClick={() => {
             // arming with the button also starts the song (Shift+Space arms and waits for your first note)
             setRec(!rec, 'over');
@@ -82,99 +154,101 @@ export function TopBar({ peers, octave }: { peers: Peer[]; octave: number }) {
             const on = !rec || recMode !== 'replace';
             setRec(on, 'replace');
             if (on && !playing) setPlaying(true);
-          }}
-          title={'Record. Click: arms and starts the song. Shift+Space: arms and waits, and your first note starts the song and lands at the start of the pattern. While playing, notes you play (and knob moves) are written into the pattern. Click = overdub (adds to the notes there); right-click = replace (your first note clears the pattern). A recording keeps going past the loop, the pattern grows up to 32 bars (128 beats), then wraps and overdubs.'}>
-          ● Rec{rec && recMode === 'replace' ? ' · replace' : ''}{rec && !playing ? ' · waiting' : ''}
+          }}>
+          <Icon id="rec" />
+          {rec && (recMode === 'replace' || !playing) && <span className="fwm-ib__tag" aria-hidden>{recMode === 'replace' ? 'R' : '…'}</span>}
         </button>
-        <span className="fwm-lcdt" aria-label="Position">
-          {rowName(playRow || ws.row)} {pos ?? '1.1.1'}
+        <span className="fwm-lcdt fwm-lcdt--bar" aria-label="Position">
+          {rowShort(playRow || ws.row)} {pos ?? '1.1.1'}
         </span>
-        <span className="fwm-grp" role="group" aria-label="Loop">
-          <button type="button" className="fwm-tb fwm-tb--sm" aria-pressed={ws.loop === 'track'} title="Repeat the TRACK that is playing"
-            onClick={() => setLoop('track')}>⟲ Loop TRACK</button>
-          <button type="button" className="fwm-tb fwm-tb--sm" aria-pressed={ws.loop === 'song'} title="Play the TRACKs in order, then start again"
-            onClick={() => setLoop('song')}>⟲ Loop SONG</button>
-        </span>
-        <button type="button" className="fwm-tb fwm-tb--sm" aria-pressed={ws.cueWait}
-          title={ws.cueWait ? 'Clicking a TRACK while playing switches when the playing TRACK ends' : 'Clicking a TRACK while playing switches at once'}
+        <button type="button" className="fwm-ib fwm-ib--bar fwm-ib--loop" data-loop={ws.loop} aria-label={`Loop ${ws.loop === 'track' ? 'TRACK' : 'SONG'}`}
+          data-tip={`Loop ${ws.loop === 'track' ? 'TRACK' : 'SONG'}`}
+          data-tip-more={(ws.loop === 'track' ? 'Repeats the TRACK that is playing' : 'Plays the TRACKs in order, then starts again') + '. Click to switch (for everyone).'}
+          onClick={() => setLoop(ws.loop === 'track' ? 'song' : 'track')}>
+          <Icon id={ws.loop === 'track' ? 'loopTrack' : 'loopSong'} />
+          <span className="fwm-ib__txt">{ws.loop === 'track' ? 'TRACK' : 'SONG'}</span>
+        </button>
+        <button type="button" className="fwm-ib fwm-ib--bar" aria-pressed={ws.cueWait} aria-label="Wait for the end of the TRACK"
+          data-tip={`Wait ${ws.cueWait ? 'on' : 'off'}`}
+          data-tip-more={ws.cueWait ? 'A TRACK you click while playing starts when the playing one ends' : 'A TRACK you click while playing starts at once'}
           onClick={() => setWs({ cueWait: !ws.cueWait })}>
-          ⏳ Wait
+          <Icon id="wait" />
         </button>
-        {(peers.length > 0 || alone) && (
-          <button type="button" className="fwm-tb fwm-tb--sm" aria-pressed={alone}
-            title={alone ? 'Playing alone: your Play, Stop and TRACK clicks only affect you. Click to rejoin the group' : 'Play alone: your Play, Stop and TRACK clicks only affect you (edits still reach everyone)'}
-            onClick={() => setAlone(!alone)}>
-            🎧 Play alone
-          </button>
-        )}
-        {peers.length > 0 && (
-          <span className="fwm-grp" role="group" aria-label="Other people's live keys">
-            <span className="fwm-livemode">Live keys</span>
-            <button type="button" className="fwm-tb fwm-tb--sm" aria-pressed={ws.liveMode === 'even'}
-              title="Other people's live keys and knob turns: steady timing, slightly late"
-              onClick={() => setWs({ liveMode: 'even' })}>Even</button>
-            <button type="button" className="fwm-tb fwm-tb--sm" aria-pressed={ws.liveMode === 'tight'}
-              title="Other people's live keys and knob turns as soon as they arrive: sooner, but the network's wobble is heard"
-              onClick={() => setWs({ liveMode: 'tight' })}>Tight</button>
-          </span>
-        )}
-        <span className="fwm-bpm">
-          <button type="button" className="fwm-tb fwm-tb--sm" aria-label="Slower" onClick={() => project.setBpm(project.bpm - 1)}>−</button>
-          <BpmField />
-          <button type="button" className="fwm-tb fwm-tb--sm" aria-label="Faster" onClick={() => project.setBpm(project.bpm + 1)}>+</button>
-        </span>
-        <label className="fwm-songkey" title="Song key, for every instrument: the Piano roll highlights it and can fold to it">
-          Key
-          <select value={project.key.root} aria-label="Key root note" disabled={project.key.scale === 'chromatic'}
-            onChange={(e) => { project.setKey({ root: Number(e.target.value) }); e.target.blur(); }}>
-            {NOTE_NAMES.map((n, i) => <option key={n} value={i}>{n}</option>)}
-          </select>
-          <select value={project.key.scale} aria-label="Scale"
-            onChange={(e) => { project.setKey({ scale: e.target.value }); e.target.blur(); }}>
-            {Object.entries(SCALES).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
-          </select>
-        </label>
       </div>
-      <div className="fwm-grp">
-        <button type="button" className="fwm-ib" aria-label="Undo (your changes)" title="Undo your own last change (Ctrl+Z)"
-          disabled={!project.canUndo()} onClick={() => project.undo()}>↶</button>
-        <button type="button" className="fwm-ib" aria-label="Redo" title="Redo (Ctrl+Shift+Z)"
-          disabled={!project.canRedo()} onClick={() => project.redo()}>↷</button>
-      </div>
-      <div className="fwm-people" aria-label="People in this session">
-        <span className="fwm-pchip">
-          <span className="fwm-av" style={{ background: user.color }}>{user.name[0]}</span>
-          <span>{user.name} (you){trackName(ws.track) ? ` · ${trackName(ws.track)}` : ''}{alone ? ' · playing alone' : ''}</span>
-        </span>
-        {peers.map((p) => (
-          <span key={p.clientId} className="fwm-pchip">
-            <span className="fwm-av" style={{ background: p.user.color }}>{p.user.name[0]}</span>
-            <span>
-              {p.user.name}
-              {trackName(p.track) ? ` · ${trackName(p.track)} ${rowName(p.row)}` : ''}
-              {p.touch && project.track(p.touch.track) && !p.touch.control.startsWith('note:') ? ` · ${p.touch.control}` : ''}
-            </span>
-            {(() => {
-              const l = link(p);
-              return l && <span className={'fwm-plink ' + l.cls} title={l.title}>{l.text}</span>;
-            })()}
-          </span>
-        ))}
-      </div>
-      <div className="fwm-grow" />
-      <span className="fwm-hintline" title="Computer keyboard plays the selected instrument">
-        {deviceEntry(ws.track ? project.track(ws.track)?.device ?? '' : '')?.layout === 'pads'
-          ? 'Pads A S D F G H J K · Space play · Shift+Space rec'
-          : `Keys A–; · Z/X octave ${octave >= 0 ? '+' : ''}${octave} · Space play · Shift+Space rec`}
+      <span className="fwm-sep" />
+      <BpmField />
+      <SwingField />
+      <span className="fwm-songkey" data-tip="Song key" data-tip-more="For every instrument: the Piano roll highlights it and can fold to it">
+        <select value={project.key.root} aria-label="Key root note" disabled={project.key.scale === 'chromatic'}
+          onChange={(e) => { project.setKey({ root: Number(e.target.value) }); e.target.blur(); }}>
+          {NOTE_NAMES.map((n, i) => <option key={n} value={i}>{n}</option>)}
+        </select>
+        <select value={project.key.scale} aria-label="Scale"
+          onChange={(e) => { project.setKey({ scale: e.target.value }); e.target.blur(); }}>
+          {Object.entries(SCALES).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
+        </select>
       </span>
-      <button type="button" className="fwm-btn-ui fwm-lookbtn" aria-haspopup="dialog" aria-expanded={lookOpen}
-        title="Restyle the studio for you only (others keep their own look)" onClick={() => setLookOpen(true)}>
-        My look{look.css && !look.off ? ' ●' : ''}
-      </button>
-      {lookOpen && <LookPanel onClose={() => setLookOpen(false)} />}
-      <button type="button" className="fwm-btn-ui" aria-pressed={status === 'on'}
+      <div className="fwm-grow" />
+      <div className="fwm-grp">
+        <button type="button" className="fwm-ib fwm-ib--bar" aria-label="Undo (your changes)" data-tip="Undo" data-tip-more="Your own last change" data-tip-key="Ctrl+Z"
+          disabled={!project.canUndo()} onClick={() => project.undo()}><Icon id="undo" /></button>
+        <button type="button" className="fwm-ib fwm-ib--bar" aria-label="Redo" data-tip="Redo" data-tip-key="Ctrl+Shift+Z"
+          disabled={!project.canRedo()} onClick={() => project.redo()}><Icon id="redo" /></button>
+      </div>
+      <div className="fwm-pop" ref={people.box}>
+        <button type="button" className={'fwm-people' + (alone ? ' is-alone' : '')} aria-haspopup="dialog" aria-expanded={people.open}
+          aria-label={`People in this session: ${everyone.length}${alone ? ', playing alone' : ''}`}
+          data-tip={everyone.length === 1 ? 'Just you' : `${everyone.length} people`} data-tip-more="Click: who is where, Play alone, live key timing"
+          onClick={() => people.setOpen(!people.open)}>
+          {faces.map((p) => {
+            const l = p.clientId === -1 ? null : link(p);
+            return <span key={p.clientId} className={'fwm-av' + (l ? ' ' + l.cls : '')} style={{ background: p.user.color }}>{p.user.name[0]}</span>;
+          })}
+          {more > 0 && <span className="fwm-people__more">+{more}</span>}
+          {alone && <span className="fwm-people__alone"><Icon id="alone" /></span>}
+        </button>
+        {people.open && (
+          <div className="fwm-popbox fwm-ppl" role="dialog" aria-label="People in this session">
+            {everyone.map((p) => {
+              const l = p.clientId === -1 ? null : link(p);
+              return (
+                <div key={p.clientId} className="fwm-pchip">
+                  <span className="fwm-av" style={{ background: p.user.color }}>{p.user.name[0]}</span>
+                  <span className="fwm-pchip__who">
+                    {p.user.name}{p.clientId === -1 ? ' (you)' : ''}
+                    <small>
+                      {trackName(p.track) ? `${trackName(p.track)} ${rowName(p.row)}` : 'no instrument picked'}
+                      {p.touch && project.track(p.touch.track) && !p.touch.control.startsWith('note:') ? ` · ${p.touch.control}` : ''}
+                      {p.clientId === -1 && alone ? ' · playing alone' : ''}
+                    </small>
+                  </span>
+                  {l && <span className={'fwm-plink ' + l.cls} title={l.title}>{l.text}</span>}
+                </div>
+              );
+            })}
+            <div className="fwm-ppl__row">
+              <span data-tip="Play alone" data-tip-more="Your Play, Stop and TRACK clicks only affect you. Edits still reach everyone">Play</span>
+              <span className="fwm-seg" role="group" aria-label="Play alone">
+                <button type="button" aria-pressed={!alone} onClick={() => setAlone(false)}>Together</button>
+                <button type="button" aria-pressed={alone} onClick={() => setAlone(true)}>Alone</button>
+              </span>
+            </div>
+            {peers.length > 0 && (
+              <div className="fwm-ppl__row">
+                <span data-tip="Live keys" data-tip-more="Others' keys and knob turns: steady and slightly late (Even), or as they arrive (Tight)">Their keys</span>
+                <span className="fwm-seg" role="group" aria-label="Other people's live keys">
+                  <button type="button" aria-pressed={ws.liveMode === 'even'} onClick={() => setWs({ liveMode: 'even' })}>Even</button>
+                  <button type="button" aria-pressed={ws.liveMode === 'tight'} onClick={() => setWs({ liveMode: 'tight' })}>Tight</button>
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      <button type="button" className={'fwm-ib fwm-ib--bar fwm-ib--sound' + (status === 'on' ? '' : ' is-off')} aria-pressed={status === 'on'} aria-label={soundLabel}
+        data-tip={soundLabel} data-tip-more={status === 'on' ? 'Click to stop the sound' : 'Browsers start silent until you click here'}
         onClick={() => (status === 'on' ? stop() : start())}>
-        {status === 'on' ? 'Sound: on' : status === 'loading' ? 'Sound: loading…' : status === 'error' ? 'Sound: failed' : 'Sound: off'}
+        <Icon id={status === 'on' ? 'sound' : 'mute'} />
       </button>
     </div>
   );
@@ -184,11 +258,19 @@ export function TopBar({ peers, octave }: { peers: Peer[]; octave: number }) {
 function BpmField() {
   const { project, toast } = useStudio();
   const [draft, setDraft] = useState<string | null>(null);
+  const nudge = (d: number) => project.setBpm(Math.max(40, Math.min(240, project.bpm + d)));
   if (draft == null)
     return (
-      <button type="button" className="fwm-lcdt fwm-bpmbtn" aria-label={`Tempo ${project.bpm} BPM, click to type`} title="Click to type a tempo"
-        onClick={() => setDraft(String(project.bpm))}>
-        {project.bpm} BPM
+      <button type="button" className="fwm-lcdt fwm-lcdt--bar fwm-bpmbtn" aria-label={`Tempo ${project.bpm} BPM, click to type`}
+        data-tip="Tempo" data-tip-more="Click to type 40–240 · ↑ ↓ or the mouse wheel: 1 BPM (Shift: 10)" onClick={() => setDraft(String(project.bpm))}
+        onKeyDown={(e) => {
+          const d = e.key === 'ArrowUp' ? 1 : e.key === 'ArrowDown' ? -1 : 0;
+          if (!d) return;
+          e.preventDefault();
+          nudge(d * (e.shiftKey ? 10 : 1));
+        }}
+        onWheel={(e) => nudge((e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 10 : 1))}>
+        {project.bpm}<small> BPM</small>
       </button>
     );
   const done = (ok: boolean) => {
@@ -198,7 +280,7 @@ function BpmField() {
     setDraft(null);
   };
   return (
-    <input className="fwm-lcdt fwm-bpmin" aria-label="Tempo in BPM" inputMode="numeric" autoFocus value={draft}
+    <input className="fwm-lcdt fwm-lcdt--bar fwm-bpmin" aria-label="Tempo in BPM" inputMode="numeric" autoFocus value={draft}
       onFocus={(e) => e.currentTarget.select()}
       onChange={(e) => setDraft(e.target.value.replace(/[^0-9]/g, '').slice(0, 3))}
       onBlur={() => done(true)}
@@ -207,5 +289,27 @@ function BpmField() {
         if (e.key === 'Enter') done(true);
         else if (e.key === 'Escape') setDraft(null);
       }} />
+  );
+}
+
+/** Swing: a small readout in the top bar; click it for the slider. */
+function SwingField() {
+  const { project } = useStudio();
+  const pop = usePop();
+  const v = Math.round(project.swing * 100);
+  return (
+    <div className="fwm-pop" ref={pop.box}>
+      <button type="button" className="fwm-lcdt fwm-lcdt--bar fwm-swingbtn" aria-haspopup="dialog" aria-expanded={pop.open} aria-label={`Swing ${v}%`}
+        data-tip="Swing" data-tip-more="Pushes every other 16th note late, for the whole song. Click to change" onClick={() => pop.setOpen(!pop.open)}>
+        <small>SW </small>{v}%
+      </button>
+      {pop.open && (
+        <div className="fwm-popbox fwm-swingpop" role="dialog" aria-label="Swing">
+          <input type="range" min={0} max={60} value={v} aria-label="Swing" autoFocus
+            onChange={(e) => project.setSwing(Number(e.target.value) / 100)} />
+          <span>{v}%</span>
+        </div>
+      )}
+    </div>
   );
 }

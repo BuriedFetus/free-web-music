@@ -31,6 +31,7 @@ Build (`npm run build -w apps/harness`), serve the repo root with COOP/COEP and 
 - **No hard-coded colours, fonts or shadows** in device or app code. Use the tokens (`--fwm-*`, `--dev-*`) and the dials `--fwm-depth`, `--fwm-glow`, `--fwm-round`.
 - **The core never does networking.** Sync, persistence and storage belong to the host.
 - **Link, don't duplicate.** Before adding a control, view or row, look the action up in `docs/FEATURES.md`. If it exists, reuse or link to it (one function, one event such as `fwm:open-view`) instead of building a second one. If something new is needed, say what it replaces and remove the old one or mark it ⚠ in the map. Every change that adds, moves or removes a feature updates its line in the map. In the summary of a change, say for each new control "reuses X" or "new: nothing did this".
+- **Decide where it goes on screen before building it.** For any new or moved control, first say where it will sit (an existing row, header or menu: no new row for one control) and what it looks like (icon + tooltip, not a sentence), and check with the user unless an approved mock-up already shows it. Explanations go in tooltips (`data-tip`), not on screen: people see patterns, they don't read paragraphs.
 - **Sketches** from the user go in `design/sketches/` (git-ignored). Labels on a drawing use the names in the feature map.
 - **The repo is public** (MIT). No secrets, no personal emails, no local paths in committed files.
 

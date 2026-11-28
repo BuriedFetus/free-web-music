@@ -21,6 +21,7 @@ import { ThemeRoot, type StudioTheme } from '../theme/Theme';
 import { browserTapeStorage, fromPcm, resample, type TapeStorage } from '../model/sampleStore';
 import { useTapes, type TapesCtl } from './useTapes';
 import { QUANT, StudioContext, type StudioCtx, type Workspace } from './context';
+import { Tips } from './Tips';
 import { TopBar } from './TopBar';
 import { WorkspaceGrid } from './Workspace';
 
@@ -603,6 +604,7 @@ function StudioInner({ doc, awareness = null, channel = null, songs = null, user
         <TopBar peers={peers} octave={octave} />
         <WorkspaceGrid userId={user.id} peers={peers} />
       </div>
+      <Tips />
       {toastState && (
         <div className="fwm-toast" role="status" key={toastState.id}>
           <span>{toastState.msg}</span>

@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { LIBRARY, type DeviceEntry } from '../devices/registry';
 import { useStudio, type StudioCtx } from './context';
+import { openView } from './nav';
 
 /** Add `d` as a new track (its first sound), select it, say so. With `row`: its P1 plays in that TRACK. */
 export function addInstrument(st: Pick<StudioCtx, 'project' | 'setWs' | 'toast'>, d: DeviceEntry, row?: string | null) {
@@ -19,7 +20,7 @@ const ASK = 'fwm:add-instrument';
 /** Bring the Device panel forward and open its + Add instrument menu; the pick plays in `row`. */
 export function askAddInstrument(row: string | null) {
   asked = { row };
-  dispatchEvent(new CustomEvent('fwm:open-view', { detail: 'device' }));
+  openView('device');
   dispatchEvent(new Event(ASK));
 }
 
@@ -91,17 +92,23 @@ export function AddInstrument() {
   );
 }
 
+/** Take an instrument out of the song, with an Undo in the toast. Every Remove button uses this. */
+export function removeInstrument(st: Pick<StudioCtx, 'project' | 'toast'>, id: string) {
+  const name = st.project.track(id)?.name;
+  if (!name) return;
+  st.project.removeTrack(id);
+  st.toast(`Removed ${name}`, { label: 'Undo', run: () => st.project.undo() });
+}
+
 /** "Remove" beside it: takes the instrument the Device panel shows out of the song (Undo brings it back). */
 export function RemoveInstrument() {
-  const { project, ws, toast } = useStudio();
-  const t = ws.track ? project.track(ws.track) : null;
+  const st = useStudio();
+  const t = st.ws.track ? st.project.track(st.ws.track) : null;
   if (!t) return null;
   return (
-    <button type="button" className="fwm-rminst" aria-label={`Remove ${t.name} from the song`} title={`Remove ${t.name} from the song (Undo brings it back)`}
-      onClick={() => {
-        project.removeTrack(t.id);
-        toast(`Removed ${t.name}`, { label: 'Undo', run: () => project.undo() });
-      }}>
+    <button type="button" className="fwm-rminst" aria-label={`Remove ${t.name} from the song`}
+      data-tip={`Remove ${t.name}`} data-tip-more="Takes it out of the song. Undo brings it back"
+      onClick={() => removeInstrument(st, t.id)}>
       <span className="fwm-long">Remove</span>
       <span className="fwm-short" aria-hidden="true">✕</span>
     </button>

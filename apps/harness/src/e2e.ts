@@ -28,7 +28,25 @@ async function addInst(name: string) {
   ($(`[role="menuitem"][aria-label="Add ${name}"]`) as HTMLButtonElement).click();
   await sleep(50);
 }
-const btn = (text: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text));
+/** A button by the start of its text, or of its aria-label (the top bar's icon buttons have no text). */
+const btn = (text: string) =>
+  [...document.querySelectorAll('button')].find((b) => b.textContent?.trim().startsWith(text) || b.getAttribute('aria-label')?.startsWith(text));
+/** Loop TRACK / SONG is one button that switches: press it until it says the one we want. */
+const loopTo = (m: 'track' | 'song') => {
+  const b = document.querySelector<HTMLButtonElement>('[data-loop]')!;
+  if (b.dataset.loop !== m) b.click();
+};
+/** The people pop-up (Play alone, live keys, each person's connection): open it if it is closed. */
+const peopleOpen = async () => {
+  if (!document.querySelector('[role=dialog][aria-label="People in this session"]')) btn('People in this session')!.click();
+  await sleep(60); // React draws the pop-up just after the click
+};
+/** An item of the ☰ menu. */
+const menuItem = async (text: string) => {
+  btn('Menu')!.click();
+  await sleep(60);
+  btn(text)!.click();
+};
 
 export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness }, engineRef: { current: Engine | null }) {
   const out: string[] = [];
@@ -64,7 +82,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
       const id = p.trackIds()[0];
       btn('Sound')!.click();
       await until('engine', () => !!engineRef.current?.last);
-      btn('▶ Play')!.click();
+      btn('Play')!.click();
       const steps = new Set<number>();
       let peak = 0;
       const t0 = performance.now();
@@ -77,7 +95,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
       ok(engineRef.current!.last!.transport.playing, 'transport plays');
       ok(steps.size >= 8, `sequencer advances (${steps.size} distinct steps in 2 s at 120 BPM)`);
       ok(peak > 0.02, `pattern makes sound (peak ${peak.toFixed(3)})`);
-      btn('■ Stop')!.click();
+      btn('Stop')!.click();
       // Shared edits + presence for B to observe.
       p.deviceStore(id, m)!.setParam('cut', 0.91);
       p.addNote(id, p.patternList(id)[0].id, { s: 5.5, l: 0.5, m: 43, v: 0.7 });
@@ -146,7 +164,7 @@ async function runMulti(p: Project, engineRef: { current: Engine | null }, ok: (
     for (const st of [0, 4, 8, 12]) p.addNote(a, p.patternList(a)[0].id, { s: st, l: 1, m: 36, v: 0.9 });
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     let w = await watch(1500);
     ok(Object.values(w.env).some((v) => v > 0.1), `one track plays (${fmt(w)})`);
     // Add a second Basalt from the Library, while playing.
@@ -160,7 +178,7 @@ async function runMulti(p: Project, engineRef: { current: Engine | null }, ok: (
     for (const st of [2, 6, 10, 14]) p.addNote(b, p.patternList(b)[0].id, { s: st, l: 1, m: 48, v: 0.9 });
     w = await watch(1500);
     ok(vals().length === 2 && vals().every((v) => v > 0.1), `both tracks play their patterns (${fmt(w)})`);
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
     await sleep(400);
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
     w = await watch(500);
@@ -170,10 +188,10 @@ async function runMulti(p: Project, engineRef: { current: Engine | null }, ok: (
     await addInst('Basalt');
     await sleep(200);
     p.removeTrack(p.trackIds()[0]);
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     w = await watch(1500);
     ok(vals().some((v) => v > 0.1), `after removing track 1, track 2 still plays (${fmt(w)})`);
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
   } catch (e) {
     out.push(`FAIL multi: ${String(e)}`);
   }
@@ -214,16 +232,16 @@ async function runSwitch(p: Project, engineRef: { current: Engine | null }, ok: 
     await until('engine', () => !!engineRef.current?.last);
     await cycle('sound on', 12, 40);
     ok(alive() && errs.length === 0, `switch with sound on (${errs.join(' | ')})`);
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     await cycle('playing', 30, 25);
     ok(alive() && errs.length === 0, `switch fast while playing (${errs.join(' | ')})`);
     document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
     await cycle('key held', 6, 60);
     document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'a', bubbles: true }));
     ok(alive() && errs.length === 0, `switch while holding a key (${errs.join(' | ')})`);
-    btn('● Rec')!.click();
+    btn('Record')!.click();
     await cycle('recording', 10, 50);
-    btn('● Rec')!.click();
+    btn('Record')!.click();
     ok(alive() && errs.length === 0, `switch while recording (${errs.join(' | ')})`);
     // Switch on the piano-roll/device tabs too, and on a second TRACK.
     btn('+ Add TRACK')?.click();
@@ -236,7 +254,7 @@ async function runSwitch(p: Project, engineRef: { current: Engine | null }, ok: 
       await sleep(25);
     }
     ok(Object.keys(env).length === 3, `engine still has 3 devices (${JSON.stringify(env)})`);
-    btn('■ Stop')?.click();
+    btn('Stop')?.click();
     ok(!!$('[role=slider][aria-label="Cutoff"]'), 'device panel still shows Basalt');
     // Hold a key on track 1, switch to track 2, release: track 1 must not keep droning.
     sel(names[0])!.click();
@@ -259,7 +277,7 @@ async function runSwitch(p: Project, engineRef: { current: Engine | null }, ok: 
     await until('Space plays', () => !!engineRef.current?.last?.transport.playing, 2000);
     ok(true, 'Space plays while a step button has focus');
     ok(up.defaultPrevented && p.track(p.trackIds()[1])!.seq.mute === before, 'Space does not press the focused button (Mute)');
-    btn('■ Stop')?.click();
+    btn('Stop')?.click();
   } catch (e) {
     out.push(`FAIL switch: ${String(e)} | ${errs.join(' | ')}`);
   }
@@ -373,8 +391,8 @@ async function runSong(p: Project, engineRef: { current: Engine | null }, ok: (c
     ($('[aria-label^="TRACK 1,"]') as HTMLButtonElement).click(); // start from TRACK 1
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
-    btn('⟲ Loop SONG')!.click();
-    btn('▶ Play')!.click();
+    loopTo('song');
+    btn('Play')!.click();
     // Watch which row plays, every 50 ms for 3.6 s: TRACK 1 (1 s) → TRACK 2 (2 s) → TRACK 1.
     const seen: string[] = [];
     const t0 = performance.now();
@@ -389,7 +407,7 @@ async function runSong(p: Project, engineRef: { current: Engine | null }, ok: (c
     ok(names === 'T1 → T2 → T1', `Loop SONG plays TRACK 1, then TRACK 2 (2 bars), then back to 1 (${names})`);
     ok(nowShown, 'the arrangement highlights the TRACK that is playing');
     // Loop TRACK + Wait (default): clicking TRACK 2 queues it; it starts when TRACK 1 ends (1 bar = 1 s).
-    btn('⟲ Loop TRACK')!.click();
+    loopTo('track');
     await until('back on TRACK 1', () => engineRef.current!.last!.transport.row === r1, 4000);
     await until('early in TRACK 1', () => engineRef.current!.last!.transport.rowPos < 4, 2000);
     ($('[aria-label^="TRACK 2,"]') as HTMLButtonElement).click();
@@ -401,7 +419,7 @@ async function runSong(p: Project, engineRef: { current: Engine | null }, ok: (c
     const waited = performance.now() - w0;
     ok(waited > 400, `…and starts when TRACK 1 ends (${Math.round(waited)} ms later)`);
     // Wait off: switch at once.
-    btn('⏳ Wait')!.click();
+    btn('Wait for the end')!.click();
     ($('[aria-label^="TRACK 1,"]') as HTMLButtonElement).click();
     await sleep(150);
     ok(engineRef.current!.last!.transport.row === r1, 'with Wait off, clicking a TRACK switches at once');
@@ -433,7 +451,7 @@ async function runSong(p: Project, engineRef: { current: Engine | null }, ok: (c
     name.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await sleep(100);
     ok(p.patternInfo(id, p2)?.name === 'Chorus', `pattern renamed while playing (${p.patternInfo(id, p2)?.name})`);
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
   } catch (e) {
     out.push(`FAIL song: ${String(e)}`);
   }
@@ -463,8 +481,10 @@ async function runSongs(p: Project, engineRef: { current: Engine | null }, ok: (
     const name = p.songName;
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     ok((await peak(800)) > 0.02, 'the song plays');
+    menu().click();
+    await sleep(60);
     btn('Save')!.click();
     await until('saved', () => !p.unsaved);
     ok(!menu().textContent!.includes('not saved'), 'Save: "not saved" goes away');
@@ -483,7 +503,7 @@ async function runSongs(p: Project, engineRef: { current: Engine | null }, ok: (
     await until('opened', () => p.songName === name);
     ok(p.notes(id, p.patternList(id)[0].id).length === 4 && !p.unsaved, 'Open: the saved song is back, notes and all');
     ok((await peak(1000)) > 0.02, 'and it plays again');
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
   } catch (e) {
     out.push(`FAIL songs: ${String(e)}`);
   }
@@ -563,7 +583,7 @@ async function runDrums(p: Project, engineRef: { current: Engine | null }, ok: (
     ok(document.querySelectorAll('.fwm-dg__row').length === 9, 'the Piano roll panel shows the drum grid (8 rows + velocity)');
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     let pk = 0;
     const pairs = new Set<string>();
     const t0 = performance.now();
@@ -582,7 +602,7 @@ async function runDrums(p: Project, engineRef: { current: Engine | null }, ok: (
     ($('[aria-label="Mute pad 1"]') as HTMLButtonElement).click();
     await sleep(300);
     ok(p.track(id)!.seq.pmute === 1, 'mute pad 1 is shared on the instrument');
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
   } catch (e) {
     out.push(`FAIL drums: ${String(e)}`);
   }
@@ -626,7 +646,7 @@ async function runTogether(
     if (!mine || !theirs || mine.row !== theirs.row) return { ms: null, mine, theirs };
     return { ms: Math.abs(mine.pos - theirs.pos) / mine.stepsPerMs, mine, theirs };
   };
-  const playingUi = () => !!btn('■ Stop');
+  const playingUi = () => !!btn('Stop');
   const isPlaying = () => !!engineRef.current?.last?.transport.playing;
   const fmt = (x: { ms: number | null }) => (x.ms == null ? 'not comparable' : `${x.ms.toFixed(1)} ms apart`);
   try {
@@ -643,10 +663,10 @@ async function runTogether(
       post('ready');
       await wait('ready');
       ($('[aria-label^="TRACK 1,"]') as HTMLButtonElement).click();
-      btn('▶ Play')!.click();
+      btn('Play')!.click();
       await wait('b-playing', 3000);
       ok(true, 'B started when A pressed Play');
-      btn('⟲ Loop TRACK')!.click(); // stays on TRACK 1 (shared: B's loop changes too)
+      loopTo('track'); // stays on TRACK 1 (shared: B's loop changes too)
       await sleep(1200);
       let d = await apart();
       ok(d.ms != null && d.ms < 5, `both tabs play the same place at the same moment (${fmt(d)})`);
@@ -669,18 +689,20 @@ async function runTogether(
       await until('stopped by B', () => !isPlaying() && !playingUi(), 3000);
       ok(true, 'B pressed Stop: A stopped');
       // Play alone.
-      btn('🎧 Play alone')!.click();
-      btn('▶ Play')!.click();
+      await peopleOpen();
+      btn('Alone')!.click();
+      btn('Play')!.click();
       await sleep(1500);
       post('check-b-stopped');
       await wait('b-was-stopped');
       ok((got.get('b-was-stopped') as { v: boolean }).v, 'A playing alone did not start B');
-      btn('■ Stop')!.click();
+      btn('Stop')!.click();
       post('b-play');
       await wait('b-playing2');
       await sleep(800);
       ok(!isPlaying(), 'A (alone) ignored B pressing Play');
-      btn('🎧 Play alone')!.click(); // back to the group: drops in where B's song is
+      await peopleOpen();
+      btn('Together')!.click(); // back to the group: drops in where B's song is
       await until('joined the group', () => isPlaying(), 3000);
       ok(true, 'turning Play alone off joined the song B is playing');
       await sleep(1200);
@@ -718,19 +740,19 @@ async function runTogether(
       post('b-playing');
       await wait('b-cue');
       ($('[aria-label^="TRACK 2,"]') as HTMLButtonElement).click();
-      bc.postMessage({ t: 'b-cued', loop: btn('⟲ Loop TRACK')?.getAttribute('aria-pressed') === 'true' });
+      bc.postMessage({ t: 'b-cued', loop: document.querySelector<HTMLElement>('[data-loop]')?.dataset.loop === 'track' });
       await wait('b-stop');
-      btn('■ Stop')!.click();
+      btn('Stop')!.click();
       await wait('check-b-stopped');
       ok(!isPlaying(), 'stayed stopped while A played alone');
       bc.postMessage({ t: 'b-was-stopped', v: !isPlaying() });
       await wait('b-play');
       ($('[aria-label^="TRACK 1,"]') as HTMLButtonElement).click();
-      btn('▶ Play')!.click();
+      btn('Play')!.click();
       post('b-playing2');
       got.delete('b-stop');
       await wait('b-stop');
-      btn('■ Stop')!.click();
+      btn('Stop')!.click();
       // Live keys from A, Even (the default).
       await wait('live');
       let peak = 0;
@@ -742,6 +764,7 @@ async function runTogether(
       }
       ok(peak > 0.02, `Even: hears A's live keys (peak ${peak.toFixed(3)})`);
       ok(lit, "Even: A's keys light up when they sound");
+      await peopleOpen();
       const chip = $('.fwm-plink');
       ok(!!chip && /in time · (<1|\d+) ms/.test(chip.textContent ?? ''), `A's chip shows the connection ("${chip?.textContent}")`);
       const lag = Number(/you hear their keys (\d+) ms/.exec(chip?.title ?? '')?.[1] ?? NaN);
@@ -794,7 +817,7 @@ async function runMixer(p: Project, engineRef: { current: Engine | null }, ok: (
     ok(document.querySelectorAll('.fwm-strip').length === 3, `the Mixer shows a strip per instrument + master (${document.querySelectorAll('.fwm-strip').length})`);
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     await sleep(600);
     let L = await level(800);
     ok(L[0] > 0.02 && L[2] > 0.02 && L[32] > 0.02, `meters: both strips and the master move (${L[0].toFixed(3)}, ${L[2].toFixed(3)}, master ${L[32].toFixed(3)})`);
@@ -833,7 +856,7 @@ async function runMixer(p: Project, engineRef: { current: Engine | null }, ok: (
     L = await level(500);
     ok(L[32] < 0.001, `master fader down: silence (${L[32].toFixed(4)})`);
     p.setMasterLevel(0.8);
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
   } catch (e) {
     out.push(`FAIL mixer: ${String(e)}`);
   }
@@ -862,9 +885,9 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
   const order = () => [...document.querySelectorAll<HTMLElement>('.fwm-fxflow .fwm-fxu')].map((u) => u.dataset.fx).join(',');
   // Play a short phrase, stop, and measure what is still sounding 150–700 ms after Stop (the tails).
   const tail = async () => {
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     await sleep(1200);
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
     await sleep(150);
     return master(550);
   };
@@ -897,10 +920,10 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     await until('engine', () => !!engineRef.current?.last);
     const shapes = document.querySelectorAll('.fwm-cell .fwm-cell__pv .fwm-cell__note').length;
     ok(shapes === 4, `the arrangement cell previews the pattern: one shape per note (${shapes})`);
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     await sleep(500);
     ok(!!$('.fwm-cell .fwm-cell__ph'), 'while playing, a playhead moves over the playing cell');
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
     await sleep(300);
     const dry = await tail();
     p.setMix(id, { rev: 0.9 });
@@ -913,7 +936,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     ok(echo > 0.02, `Delay knob up: echoes after Stop (${echo.toFixed(3)})`);
     p.setMix(id, { dly: 0 });
     await sleep(2500); // let the echoes die
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     await sleep(600);
     const open = await master(800);
     p.setFx('lowpass.cutoff', 0); // 60 Hz
@@ -935,7 +958,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     ($('.fwm-fxu[data-fx=lofi] .fwm-fxu__seg button:nth-child(2)') as HTMLButtonElement).click();
     await sleep(100);
     ok(noiseKnob() === '30', `Vinyl remembers its Noise (30) (${noiseKnob()})`);
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
     // chain editing
     ($('[aria-label="Move Reverb later"]') as HTMLButtonElement).click();
     await sleep(50);
@@ -1002,7 +1025,7 @@ async function runScope(p: Project, engineRef: { current: Engine | null }, ok: (
     ok(!!$('.fwm-scopev canvas'), 'Scope is a panel view');
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
-    btn('▶ Play')!.click();
+    btn('Play')!.click();
     await sleep(800);
     ok(peak() > 0.02, `master: the engine sends the scope what you hear (peak ${peak().toFixed(3)})`);
     const h1 = pixels();
@@ -1026,7 +1049,7 @@ async function runScope(p: Project, engineRef: { current: Engine | null }, ok: (
     btn('Spectrum')!.click();
     await sleep(500);
     ok(/top -?\d+ dB/.test($('.fwm-scopev__read')!.textContent ?? ''), `spectrum shows ("${$('.fwm-scopev__read')!.textContent}")`);
-    btn('■ Stop')!.click();
+    btn('Stop')!.click();
     sel.value = 'roll';
     sel.dispatchEvent(new Event('change', { bubbles: true }));
     await sleep(300);
@@ -1083,13 +1106,13 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     // Rec + Play: a strum is recorded as the chord's notes, a few ms apart
     const pat = p.cell(p.rows()[0].id, id)!;
     const before = p.notes(id, pat).length;
-    btn('● Rec')!.click();
-    btn('▶ Play')!.click();
+    btn('Record')!.click();
+    btn('Play')!.click();
     await sleep(500);
     document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit5', key: '5', bubbles: true })); // G
     await sleep(600);
-    btn('■ Stop')!.click();
-    btn('● Rec')?.click();
+    btn('Stop')!.click();
+    btn('Record')?.click();
     await sleep(200);
     const rec = p.notes(id, pat).slice(before).map(([, n]) => n);
     const pitches = rec.map((n) => n.m).sort((a, b) => a - b).join(',');
@@ -1194,7 +1217,7 @@ async function runLook(doc: Y.Doc, ok: (c: boolean, l: string) => void, out: str
   try {
     await sleep(300);
     const before = bg();
-    btn('My look')!.click();
+    await menuItem('My look');
     await sleep(100);
     ok(!!$('[role="dialog"][aria-labelledby="fwm-look-title"]'), 'My look opens');
     btn('Copy the brief')!.click();
@@ -1214,7 +1237,7 @@ async function runLook(doc: Y.Doc, ok: (c: boolean, l: string) => void, out: str
     ok(keys.length === 1 && localStorage.getItem(keys[0])!.includes('#010203'), `kept in this browser under this person (${keys.join(', ')})`);
     ok(!JSON.stringify(doc.toJSON()).includes('010203'), 'not in the shared song: nobody else gets it');
     ok(!!$('style[data-fwm-look]')?.textContent?.startsWith('.fwm-root {'), 'scoped to the studio (nested under .fwm-root)');
-    btn('My look')!.click();
+    await menuItem('My look');
     await sleep(100);
     type($<HTMLTextAreaElement>('[aria-label="Your look (CSS)"]')!, '@import url("https://example.com/x.css");\n.fwm-dev { background: url(https://example.com/w.png); }');
     await sleep(50);
@@ -1379,8 +1402,8 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
       p.setBpm(240); // 1 bar = 1 s
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', shiftKey: true, bubbles: true }));
       await sleep(100);
-      ok(btn('● Rec')?.getAttribute('aria-pressed') === 'true', 'Shift+Space arms Rec');
-      btn('▶ Play')!.click();
+      ok(btn('Record')?.getAttribute('aria-pressed') === 'true', 'Shift+Space arms Rec');
+      btn('Play')!.click();
       await sleep(400);
       const tap = async (k: string) => {
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
@@ -1394,12 +1417,12 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
       const ss = p.notes(tid, pat).map(([, n]) => n.s).sort((x, y) => x - y);
       const len = p.patternInfo(tid, pat)!.len;
       ok(ss.length === 2 && ss[1] > 16 && len >= 32, `a take runs past the loop: notes at ${ss.map((x) => x.toFixed(1)).join(', ')}, pattern ${len} steps`);
-      btn('■ Stop')!.click();
+      btn('Stop')!.click();
       // a length you set is kept: the take loops inside it (2 bars here) instead of growing
       await sleep(200);
       p.clearPattern(tid, pat);
       p.setPatternLen(tid, pat, 32);
-      btn('▶ Play')!.click();
+      btn('Play')!.click();
       await sleep(300);
       await tap('a');
       await sleep(2300); // past the 2-bar end
@@ -1407,31 +1430,31 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
       await sleep(100);
       const s2 = p.notes(tid, pat).map(([, n]) => n.s).sort((x, y) => x - y);
       ok(s2.length === 2 && s2.every((x) => x < 32) && p.patternInfo(tid, pat)!.len === 32, `a pattern with a set length keeps it: notes at ${s2.map((x) => x.toFixed(1)).join(', ')}, ${p.patternInfo(tid, pat)!.len} steps`);
-      btn('■ Stop')!.click();
+      btn('Stop')!.click();
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', shiftKey: true, bubbles: true }));
       await sleep(100);
-      ok(btn('● Rec')?.getAttribute('aria-pressed') === 'false', 'Shift+Space disarms Rec');
+      ok(btn('Record')?.getAttribute('aria-pressed') === 'false', 'Shift+Space disarms Rec');
       // right-click = replace: the first note clears the pattern
-      btn('● Rec')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      btn('Record')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
       await sleep(100);
-      ok((btn('● Rec')?.textContent ?? '').includes('replace') && !!btn('■ Stop'), 'right-click arms Rec in replace mode and starts the song');
+      ok((btn('Record')?.getAttribute('aria-label') ?? '').includes('replace') && !!btn('Stop'), 'right-click arms Rec in replace mode and starts the song');
       await sleep(300);
       await tap('d');
       await sleep(100);
       ok(p.notes(tid, pat).length === 1, `replace: the take's first note cleared the pattern (${p.notes(tid, pat).length} note)`);
-      btn('■ Stop')!.click();
-      btn('● Rec')!.click();
+      btn('Stop')!.click();
+      btn('Record')!.click();
       // wait for a note: song stopped + Rec armed → the first note starts the song at the pattern's start
       await sleep(300);
       p.clearPattern(tid, pat);
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', shiftKey: true, bubbles: true }));
       await sleep(100);
-      ok((btn('● Rec')?.textContent ?? '').includes('waiting') && !!btn('▶ Play'), 'Shift+Space while stopped: armed and waiting');
+      ok((btn('Record')?.getAttribute('aria-label') ?? '').includes('waiting') && !!btn('Play'), 'Shift+Space while stopped: armed and waiting');
       await sleep(500);
       const tA = performance.now();
       await tap('a');
       await sleep(600);
-      const playingNow = !!btn('■ Stop');
+      const playingNow = !!btn('Stop');
       const gap = performance.now() - tA;
       await tap('s');
       await sleep(100);
@@ -1439,15 +1462,15 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
       ok(playingNow && ws2.length === 2 && ws2[0] < 0.5 && ws2[1] > 1, `the first note started the song at step 0 (notes at ${ws2.map((x) => x.toFixed(2)).join(', ')})`);
       // in time: the second note was played ~660 ms after the first = ~10.6 steps at 240 BPM (the head start must not shift it)
       ok(Math.abs(ws2[1] - gap * 16 / 1000) <= 1.01, `the second note is in time with the first (${ws2[1]} steps for ${gap.toFixed(0)} ms)`);
-      btn('■ Stop')?.click();
-      btn('● Rec')!.click();
+      btn('Stop')?.click();
+      btn('Record')!.click();
       p.setBpm(120);
       await sleep(200);
-      btn('● Rec')!.click();
+      btn('Record')!.click();
       await sleep(150);
-      ok(btn('● Rec')?.getAttribute('aria-pressed') === 'true' && !!btn('■ Stop'), 'clicking Rec while stopped arms it and starts the song');
-      btn('■ Stop')!.click();
-      btn('● Rec')!.click();
+      ok(btn('Record')?.getAttribute('aria-pressed') === 'true' && !!btn('Stop'), 'clicking Rec while stopped arms it and starts the song');
+      btn('Stop')!.click();
+      btn('Record')!.click();
     }
     // SEND knobs = the Mixer strip's sends, both ways
     const tid = p.trackIds()[0];

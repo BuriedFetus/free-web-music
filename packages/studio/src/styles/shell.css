@@ -3,21 +3,83 @@
 .fwm-app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 560px; background: var(--fwm-bg); font-size: 15px; }
 .fwm-app button, .fwm-app select, .fwm-app input { font: inherit; color: inherit; }
 
-.fwm-topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 14px; background: var(--fwm-panel); border-bottom: 1px solid var(--fwm-line); }
-.fwm-transport { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.fwm-bpm, .fwm-scenes, .fwm-grp { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; }
-.fwm-grow { flex: 1; }
-.fwm-hintline { font-size: 13px; color: var(--fwm-mute); white-space: nowrap; }
-.fwm-people { display: flex; gap: 6px; flex-wrap: wrap; }
-.fwm-pchip { display: flex; align-items: center; gap: 8px; padding: 3px 12px 3px 3px; border-radius: 999px; background: var(--fwm-bg); border: 1px solid var(--fwm-line); font-size: 13px; max-width: 340px; }
-.fwm-pchip > span:not(.fwm-av):not(.fwm-plink) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Top bar: one row that never grows when people join (the people button has a fixed width). */
+.fwm-topbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 52px; background: var(--fwm-panel); border-bottom: 1px solid var(--fwm-line); overflow: visible; }
+.fwm-transport { display: flex; align-items: center; gap: 4px; }
+.fwm-bpm, .fwm-scenes, .fwm-grp { display: flex; gap: 4px; align-items: center; }
+.fwm-grow { flex: 1; min-width: 0; }
+.fwm-sep { width: 1px; height: 26px; background: var(--fwm-line); flex: none; margin: 0 2px; }
+.fwm-i { width: 20px; height: 20px; display: block; }
+.fwm-topbar .fwm-ib--bar { position: relative; width: 40px; height: 40px; display: inline-grid; place-items: center; padding: 0; }
+.fwm-ib--bar[aria-pressed=true] { background: var(--fwm-roll-ink); color: var(--fwm-roll-deep); border-color: var(--fwm-roll-ink); }
+.fwm-ib--play[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-on-note); border-color: var(--fwm-note); }
+.fwm-ib--rec { color: var(--fwm-rec); }
+.fwm-ib--rec[aria-pressed=true] { background: var(--fwm-rec); color: var(--fwm-on-rec); border-color: var(--fwm-rec); }
+.fwm-ib__tag { position: absolute; right: 2px; bottom: 1px; font: 700 10px/1 var(--fwm-font-ui); }
+.fwm-topbar .fwm-ib--loop { width: auto; padding: 0 8px; grid-auto-flow: column; gap: 5px; }
+.fwm-ib__txt { font: 700 12px/1 var(--fwm-font-ui); letter-spacing: .04em; min-width: 4.2ch; text-align: left; }
+.fwm-ib--sound.is-off { border-color: var(--fwm-me); color: var(--fwm-me); }
+.fwm-topbar .fwm-ib--sm { width: 30px; height: 34px; font-size: 16px; }
+.fwm-lcdt--bar { font-size: 19px; padding: 7px 8px; }
+.fwm-lcdt--bar small { font-size: 12px; color: var(--fwm-mute); }
+.fwm-topbar > * { flex: none; }
+.fwm-topbar > .fwm-grow { flex: 1 1 0; }
+.fwm-swingbtn { border: 1px solid transparent; cursor: pointer; min-width: 5.5ch; }
+.fwm-swingbtn:hover, .fwm-bpmbtn:hover { border-color: var(--fwm-note); }
+.fwm-swingpop { display: flex; align-items: center; gap: 8px; min-width: 0; width: 200px; font-weight: 600; }
+.fwm-swingpop input { flex: 1; accent-color: var(--fwm-note); }
+.fwm-topbar .fwm-songkey select { max-width: 104px; min-height: 36px; }
+.fwm-topbar .fwm-songkey select:first-child { max-width: 56px; }
+.fwm-topbar .fwm-songbtn { max-width: 170px; min-width: 0; }
+.fwm-lcdt--bar { min-width: 0; }
+/* pop-ups from the top bar (menu, people) */
+.fwm-pop { position: relative; flex: none; }
+.fwm-popbox { position: absolute; top: calc(100% + 6px); left: 0; z-index: 40; min-width: 260px; max-width: min(380px, 92vw); padding: 6px;
+  background: var(--fwm-panel); border: 1px solid var(--fwm-line); border-radius: calc(12px * var(--fwm-round));
+  box-shadow: 0 calc(10px * var(--fwm-depth)) calc(28px * var(--fwm-depth)) color-mix(in srgb, var(--fwm-ink) 25%, transparent); }
+.fwm-menu { width: min(520px, 92vw); max-width: none; padding: 14px; display: grid; gap: 14px; }
+.fwm-menu__tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+.fwm-menu__tiles button { display: grid; justify-items: center; gap: 8px; padding: 18px 8px; border: 1px solid var(--fwm-line); border-radius: calc(12px * var(--fwm-round));
+  background: var(--fwm-bg); cursor: pointer; font-weight: 700; font-size: 15px; }
+.fwm-menu__tiles button:hover, .fwm-menu__tiles button:focus-visible { border-color: var(--fwm-me); color: var(--fwm-me); }
+.fwm-menu__tiles .fwm-i { width: 34px; height: 34px; }
+/* the computer keyboard, drawn as key caps: you see the pattern, no sentences */
+.fwm-keys-help { display: grid; grid-template-columns: auto 1fr auto 1fr; gap: 8px 12px; align-items: center; padding-top: 12px; border-top: 1px solid var(--fwm-line);
+  font-size: 14px; color: var(--fwm-mute); }
+.fwm-keys-help > span:nth-child(odd) { display: flex; gap: 4px; justify-content: flex-end; align-items: center; color: var(--fwm-ink); }
+.fwm-keys-help kbd { min-width: 28px; padding: 4px 7px; text-align: center; border: 1px solid var(--fwm-line); border-bottom-width: 3px; border-radius: 6px;
+  background: var(--fwm-bg); color: var(--fwm-ink); font: 700 13px var(--fwm-font-ui); }
+.fwm-ppl { left: auto; right: 0; width: 360px; display: grid; gap: 4px; }
+.fwm-ppl .fwm-pchip { display: flex; align-items: center; gap: 8px; padding: 4px; font-size: 14px; }
+.fwm-pchip__who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.fwm-ppl__row { display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 8px 4px 4px; border-top: 1px solid var(--fwm-line); font-weight: 600; font-size: 14px; }
+.fwm-seg { display: inline-flex; flex: none; border: 1px solid var(--fwm-line); border-radius: 8px; overflow: hidden; }
+.fwm-seg button { border: 0; background: var(--fwm-bg); padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.fwm-seg button[aria-pressed=true] { background: var(--fwm-me); color: var(--fwm-on-me); }
+/* the people button: up to 3 faces overlapping, then +N; always the same width */
+.fwm-people { position: relative; display: flex; align-items: center; width: 92px; height: 40px; padding: 0 6px; flex: none;
+  border: 1px solid var(--fwm-line); border-radius: 999px; background: var(--fwm-bg); cursor: pointer; }
+.fwm-people .fwm-av { margin-left: -8px; border: 2px solid var(--fwm-bg); }
+.fwm-people .fwm-av:first-child { margin-left: 0; }
+.fwm-people .fwm-av.is-far { border-color: var(--fwm-rec); }
+.fwm-people__more { margin-left: 4px; font-weight: 700; font-size: 13px; color: var(--fwm-mute); }
+.fwm-people__alone { position: absolute; right: -4px; top: -4px; width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: var(--fwm-me); color: var(--fwm-on-me); }
+.fwm-people__alone .fwm-i { width: 13px; height: 13px; }
+.fwm-people.is-alone { border-color: var(--fwm-me); }
 /* Connection to a person: green dot "in time · 45 ms", red "far", grey "joining…" / "playing alone". */
-.fwm-plink { display: inline-flex; align-items: center; gap: 5px; flex: none; white-space: nowrap; color: var(--fwm-mute); }
+.fwm-plink { display: inline-flex; align-items: center; gap: 5px; flex: none; white-space: nowrap; color: var(--fwm-mute); font-size: 13px; }
 .fwm-plink::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 calc(6px * var(--fwm-glow)) currentColor; }
 .fwm-plink.is-ok::before { background: var(--fwm-note); box-shadow: 0 0 calc(6px * var(--fwm-glow)) var(--fwm-note); }
 .fwm-plink.is-far { color: var(--fwm-rec); }
 .fwm-plink.is-ok { color: var(--fwm-ink); }
-.fwm-livemode { font-size: 13px; color: var(--fwm-mute); }
+/* the tooltip (Tips.tsx): one for the whole studio */
+.fwm-tip { position: fixed; z-index: 100; transform: translateX(-50%); max-width: 280px; padding: 7px 10px; pointer-events: none;
+  background: var(--fwm-ink); color: var(--fwm-bg); border-radius: calc(8px * var(--fwm-round)); font: 13px/1.35 var(--fwm-font-ui);
+  box-shadow: 0 calc(6px * var(--fwm-depth)) calc(18px * var(--fwm-depth)) color-mix(in srgb, var(--fwm-ink) 30%, transparent); }
+.fwm-tip.is-above { transform: translate(-50%, -100%); }
+.fwm-tip b { display: block; }
+.fwm-tip span { display: block; opacity: .85; }
+.fwm-tip kbd { display: inline-block; margin-top: 4px; padding: 1px 6px; border-radius: 4px; border: 1px solid color-mix(in srgb, var(--fwm-bg) 50%, transparent); font: 12px var(--fwm-font-ui); }
 .fwm-app .fwm-av { width: 26px; height: 26px; flex: none; }
 .fwm-av--xs { width: 20px !important; height: 20px !important; font-size: 11px !important; border-width: 1px !important; }
 
@@ -144,6 +206,19 @@
 .fwm-cellw:hover .fwm-cell__x, .fwm-cell__x:focus-visible { opacity: 1; }
 .fwm-cell__x:hover { background: var(--fwm-rec); color: var(--fwm-on-rec); }
 @media (hover: none) { .fwm-cell__x { opacity: .8; } }
+.fwm-cell__go { position: absolute; bottom: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; z-index: 2;
+  display: grid; place-items: center; background: color-mix(in srgb, var(--fwm-roll-deep) 70%, transparent); color: var(--fwm-roll-ink); opacity: 0; }
+.fwm-cell__go .fwm-i { width: 15px; height: 15px; }
+.fwm-cellw:hover .fwm-cell__go, .fwm-cell__go:focus-visible { opacity: 1; }
+.fwm-cell__go:hover { background: var(--fwm-note); color: var(--fwm-on-note); }
+@media (hover: none) { .fwm-cell__go { opacity: .8; } }
+.fwm-go { display: inline-grid; place-items: center; padding: 0; }
+.fwm-go .fwm-i { width: 15px; height: 15px; }
+/* a full-size panel reached by double-click: ← back to where you were */
+.fwm-back { display: inline-flex; align-items: center; gap: 2px; flex: none; min-height: 32px; padding: 0 10px 0 4px; border-radius: calc(8px * var(--fwm-round));
+  border: 1px solid var(--fwm-line); background: var(--fwm-bg); cursor: pointer; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.fwm-back .fwm-i { width: 18px; height: 18px; }
+.fwm-back:hover { border-color: var(--fwm-mute); }
 /* drag a cell to another TRACK */
 .fwm-cell.has { touch-action: none; }
 .fwm-arrw.is-dragging, .fwm-arrw.is-dragging .fwm-cell { cursor: grabbing; }
@@ -254,8 +329,6 @@
 .fwm-tname { font: inherit; font-weight: 600; color: var(--fwm-ink); background: var(--fwm-bg); border: 1px solid var(--fwm-line); border-radius: 8px; min-height: 34px; padding: 0 8px; min-width: 0; }
 .fwm-tname.fwm-thumb { width: 120px; text-transform: none; }
 .fwm-tname:focus { outline: 2px solid var(--fwm-me); outline-offset: 1px; }
-.fwm-devname { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--fwm-mute); margin: 0 2px 8px; }
-.fwm-devname .fwm-tname { width: 220px; }
 .fwm-app .fwm-bpmbtn, .fwm-app .fwm-bpmin { font: 22px/1 var(--fwm-font-screen); color: var(--fwm-note); }
 .fwm-bpmbtn { border: 1px solid transparent; cursor: text; }
 .fwm-bpmbtn:hover { border-color: var(--fwm-note); }
@@ -499,3 +572,19 @@
 .fwm-man__notes li span { display: block; margin-top: 2px; color: var(--fwm-ink); font-size: 13px; }
 .fwm-man__notes li.is-on b { color: var(--fwm-mod); }
 .fwm-man__pager { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--fwm-mute); }
+
+/* Words for screen readers only (the eye gets an icon or a dot). */
+.fwm-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fwm-topbar .fwm-songbtn { min-height: 40px; max-width: 220px; }
+.fwm-topbar .fwm-songbtn__dirty { color: var(--fwm-me); font-size: 11px; }
+.fwm-ttab--edit { width: 12ch; cursor: text; border: 2px solid var(--fwm-note); background: var(--fwm-bg); color: var(--fwm-ink); font-weight: 600; }
+/* When the screen is narrow, the song name and the scale give way first (everything else keeps its size). */
+.fwm-topbar { gap: 5px; padding: 6px 8px; }
+.fwm-topbar > .fwm-song { flex: 0 1 auto; min-width: 64px; }
+.fwm-topbar .fwm-songbtn { width: 100%; }
+.fwm-topbar > .fwm-songkey { flex: 0 1 auto; min-width: 0; display: flex; }
+.fwm-topbar .fwm-songkey select:last-child { min-width: 54px; flex: 0 1 auto; }
+.fwm-ppl small { display: block; font-weight: 400; font-size: 12px; color: var(--fwm-mute); }
+.fwm-topbar > .fwm-song { min-width: 112px; flex-shrink: 1; }
+.fwm-topbar > .fwm-songkey { flex-shrink: 4; }
+.fwm-topbar .fwm-songkey select:first-child { flex: none; width: 54px; max-width: none; }
