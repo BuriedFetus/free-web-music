@@ -417,6 +417,7 @@ function ws() {
 
 // panel clicks: select, double-click = go, ↗ = go
 const wsEl = $('ws');
+let last = { key: '', t: 0 };
 wsEl.addEventListener('click', (e) => {
   const t = e.target;
   if (t.closest('[data-back]')) return back();
@@ -426,18 +427,18 @@ wsEl.addEventListener('click', (e) => {
   if (gc) return openCell(gc.dataset.goCell);
   const gi = t.closest('[data-go-inst]');
   if (gi) return goTo('device', { inst: gi.dataset.goInst });
-  const c = t.closest('[data-cell]');
+  // A double-click is two clicks on the same thing within 400 ms. Counted here, not with 'dblclick': the
+  // first click redraws the panels, so the second lands on a new element and the browser fires no dblclick.
+  const c = t.closest('[data-cell]'), h = c ? null : t.closest('[data-inst]');
+  const key = c ? 'c' + c.dataset.cell : h ? 'i' + h.dataset.inst : '';
+  const twice = key && last.key === key && e.timeStamp - last.t < 400;
+  last = twice ? { key: '', t: 0 } : { key, t: e.timeStamp };
+  if (c && twice) return openCell(c.dataset.cell);
+  if (h && twice) return goTo('device', { inst: h.dataset.inst });
   if (c) { const [r, i] = c.dataset.cell.split(':'); Object.assign(S, { row: +r, inst: i, pat: ROWS[+r][i] }); return ws(); }
-  const h = t.closest('[data-inst]');
   if (h) { S.inst = h.dataset.inst; return ws(); }
   const tl = t.closest('[data-row]');
   if (tl) { S.row = +tl.dataset.row; return ws(); }
-});
-wsEl.addEventListener('dblclick', (e) => {
-  const c = e.target.closest('[data-cell]');
-  if (c) return openCell(c.dataset.cell);
-  const h = e.target.closest('[data-inst]');
-  if (h) return goTo('device', { inst: h.dataset.inst });
 });
 wsEl.addEventListener('change', (e) => { if (e.target.matches('.vsel')) { const i = +e.target.closest('.pane').dataset.i; S.views[i] = e.target.value; ws(); } });
 function openCell(key) {
@@ -465,14 +466,15 @@ topbar(); ws();
 // Device; people joining keep the top bar's height and the Sound button's place.
 if (new URLSearchParams(location.search).has('selftest')) {
   const out = [], ok = (c, l) => out.push(`${c ? 'PASS' : 'FAIL'} nav: ${l}`);
-  const dbl = (el) => el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+  // two real clicks, finding the element again for the second one (the first click redraws it), as a hand would
+  const dbl = (sel) => { document.querySelector(sel).click(); document.querySelector(sel).click(); };
   try {
-    dbl(document.querySelector('[data-cell="1:d"]'));
+    dbl('[data-cell="1:d"]');
     const m = document.querySelector('.pane.maxed');
     ok(m && m.getAttribute('aria-label') === 'Piano roll' && /DRUMS · Fill/.test(m.textContent), 'double-click a pattern: Piano roll, full size, with it');
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     ok(!document.querySelector('.pane.maxed'), 'Esc goes back to all four panels');
-    dbl(document.querySelector('[data-inst="g"]'));
+    dbl('[data-inst="g"]');
     const d = document.querySelector('.pane.maxed');
     ok(d && d.getAttribute('aria-label') === 'Device' && /GARNET/.test(d.textContent), 'double-click an instrument: its Device, full size');
     back();
