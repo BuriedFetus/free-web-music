@@ -637,7 +637,10 @@
    the preset icon) keeps its left end free for the badge. --fit-k is the instrument's scale in the panel. */
 .fwm-devwrap .fwm-fit--fill { height: 100%; }
 .fwm-devwrap .fwm-dev { border-radius: 0; box-shadow: none; min-height: 100%; }
-.fwm-devwrap .fwm-plate, .fwm-devwrap .fwm-who, .fwm-devwrap .fwm-sends, .fwm-devwrap .fwm-devnote, .fwm-devwrap .fwm-geode__foot { display: none; }
+.fwm-devwrap .fwm-plate, .fwm-devwrap .fwm-who, .fwm-devwrap .fwm-devnote, .fwm-devwrap .fwm-geode__foot { display: none; }
+/* SEND knobs on an instrument are optional (UI rule 3): the designer decides per instrument. Hidden until then;
+   to show them on one, add it here, e.g. .fwm-devwrap .fwm-basalt .fwm-sends { display: flex; } */
+.fwm-devwrap .fwm-sends { display: none; }
 .fwm-devwrap .fwm-dev > .fwm-dev__hdr { min-height: calc(44px / var(--fit-k, 1)); padding: 0 0 8px calc((var(--fwm-ph-w) + 10px) / var(--fit-k, 1)); flex-wrap: nowrap; }
 /* Geode: nothing left in its header row; the room fills the height, its TEMPERATURE readout moves clear of the badge */
 .fwm-devwrap .fwm-geode > .fwm-dev__hdr { display: none; }
