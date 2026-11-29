@@ -71,7 +71,7 @@ than one place (see [Duplicates](#duplicates)).
 | Solo, level, pan | Mixer | `project.setMix` |
 | Sends to Reverb / Delay | SEND knobs on every instrument (Geode: none; its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`) |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
-| Presets (factory + my saved ones) | Device panel preset bar (Geode: in the room's screen, top middle) | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
+| Presets (factory + my saved ones) | Device panel preset bar (Geode: below the room, bottom right, above the keys) | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
 | Modulation (LFO → knob) | Basalt, Opal, Quartz | `devices/ModRow.tsx` |
 | Geode tapes (record, file, demo, clear) | Geode panel | `studio/useTapes.ts`, `model/sampleStore.ts`; host side via DeviceView `host.geode` |
 

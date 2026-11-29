@@ -64,12 +64,13 @@ describe('<Studio>', () => {
     expect(screen.getByRole('menu', { name: 'Menu' })).toBeTruthy();
   });
 
-  it('Geode: no SEND knobs on its panel (the door is the sends), the preset sits in the room screen', () => {
+  it('Geode: no SEND knobs on its panel (the door is the sends), the preset sits outside the room, above the keys', () => {
     mount();
     addInst(screen, 'Geode');
     const g = document.querySelector<HTMLElement>('.fwm-devwrap .fwm-geode')!;
     expect(g.querySelector('.fwm-sends')).toBeNull();
-    expect(g.querySelector('.fwm-geode__screen .fwm-preset [aria-label="Next sound"]')).toBeTruthy();
+    expect(g.querySelector('.fwm-geode__screen .fwm-preset')).toBeNull();
+    expect(g.querySelector('.fwm-geode__presets [aria-label="Next sound"]')).toBeTruthy();
   });
 
   it('top bar: Loop is one button that switches TRACK / SONG; people, Play alone and live keys sit in one pop-up', () => {

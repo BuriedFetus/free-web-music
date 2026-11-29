@@ -628,10 +628,6 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
           <div className="fwm-geode__hud"><span>TEMPERATURE</span><b ref={(r) => void (hud.current.t = r)}>WARM</b></div>
           <div className="fwm-geode__hud fwm-geode__hud--r"><span>ROOM</span><b ref={(r) => void (hud.current.r = r)}>12 m</b>
           </div>
-          {/* the preset sits in the room's screen, between the two readouts */}
-          <div className="fwm-preset fwm-geode__presets">
-            <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} />
-          </div>
           {st.state !== 'ready' && !zoom && (
             <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}>
               {st.state === 'empty' ? 'Empty: click Mica to record, or drop an audio file here' : recNote}
@@ -748,6 +744,10 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         </div>
       )}
 
+      {/* the preset: outside the room, bottom right, just above the keys */}
+      <div className="fwm-preset fwm-geode__presets">
+        <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} />
+      </div>
       <PanelKeys host={host} slot={slot} />
       <p className="fwm-geode__foot">The tape stays in your browser and goes straight to the people in this session, never to a server. Mica is our own character.</p>
     </div>

@@ -2,7 +2,7 @@
 
 ## START HERE (2026-11-28, evening): Geode's header row, no harness strip (waiting on the user's look)
 User: Geode's row "GEODE / SEND (Reverb / Delay) / PRESET" takes too much room; the SEND is the door (no need to show it), the name could be smaller, the preset could be in the instrument's screen. And remove the "free-web-music · harness" row ("all the information there isn't useful"), hide it in a sub-menu of the ☰. Done on branch `worktree-geode-header`, on top of the nav-ui top bar (uncommitted in the main checkout, carried over as its own commit):
-- Geode: no SEND knobs on its panel (the door still sets them, same values as the Mixer); the name is a small one-line plate (20 px) with the subtitle beside it; ‹ preset › SAVE sits in the room's screen, top middle, drawn like the dock (below the TEMPERATURE / ROOM readouts when the panel is narrow). The other instruments are unchanged: ask if they should follow.
+- Geode: no SEND knobs on its panel (the door still sets them, same values as the Mixer); the name is a small one-line plate (20 px) with the subtitle beside it; ‹ preset › Save sits below the room, bottom right, just above the keys (first tried inside the room, top middle: the user said no, keep the room clear). The other instruments are unchanged: ask if they should follow.
 - **Host API, new:** `hostMenu?: { label, tip?, body }` on `<Studio>`: the host's own items, shown as one tile in the ☰ menu that opens a sub-menu (← back). The harness puts You are… / how another computer joins / Default · Flat · Brand there, under **Session**; its strip above the studio is gone.
 - The full Vitest run can time out "one octave" (first Geode mount, 5–7 s) on the Pi when every file runs at once; it passes alone.
 
