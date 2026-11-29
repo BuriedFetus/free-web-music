@@ -39,7 +39,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **G7** | **Pointer in the face's own pixels.** A drag or click is handed to the instrument already in the pixels it draws in, whatever the scale. The instrument never reads `clientX` itself. | ✅ `primitives/space.ts` `pointerSpace(el)`: own pixels (`x`, `y`) or fractions (`fx`, `fy`), tested at ×0.5 / ×1 / ×2 with borders. Used by Geode's room, the Fader, the Keys, Garnet's neck and whammy |
 | **G8** | **Playing together.** Parameter changes, presence (who touches which control), other people's held keys and automation recording go through the store and the host. The instrument only calls `store.setParam` and `host.touch` / `host.paramChanged`. | ✅ `useDeviceSync`, `DeviceHost` |
 | **G9** | **Looks.** Themes, skins and each person's look (`docs/THEMING.md`, `docs/LOOKS.md`) restyle the instrument through its tokens, without the instrument doing anything. | ✅ |
-| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | ❌ #24 |
+| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 for every instrument in a small panel and at full size, any screen size; proves itself on planted mistakes. All six pass at 1024×768 and 1920×1080. Not yet: the views (Mixer, Scope…), contrast |
 
 ## The instrument may not
 
@@ -74,7 +74,7 @@ Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not p
 2. The face component, built from the building blocks only (`P4`, `G6`), with its options zone and shape
    (`P5`–`P7`).
 3. The registry entry (`P2`).
-4. Run the checker (#24) and the tests (#25). They report by clause code. When they pass, the instrument keeps
+4. Run the checker (`?e2e=check`, at 1024×768 and 1920×1080) and the tests (#25). They report by clause code. When they pass, the instrument keeps
    every promise above, with no review round needed for them; the review is for taste (does it sound and look
    good), not for "does it fit".
 

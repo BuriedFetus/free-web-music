@@ -43,6 +43,9 @@ full size, at more than one screen size. (Made automatic by the checker, #24.)
 string" test passed on main while dragging a neck that was hidden (0×0, a small panel hides it): the old code divided
 by its height of 0, and the infinities happened to cross all six strings. The safe pointer helper made the test fail,
 which was right. A test that drives an element first asserts the element is on screen and has a size.
+Same day, the instrument checker (#24): its "nothing sticks out" rule passed everywhere because it skipped every
+clipped element, and the panel's Fit box clips everything, so it checked nothing. Its self-test (plant a sentence, a
+part outside the box, a shrunken instrument; all three must be caught) found it. **A check first proves it can fail.**
 
 ## 2026-11-28 / 29: The review round, and notes become rules
 

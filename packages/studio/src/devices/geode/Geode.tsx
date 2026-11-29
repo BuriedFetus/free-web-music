@@ -574,6 +574,13 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         : st.state === 'missing' ? 'Waiting for someone who has this tape to join…'
           : st.state === 'empty' ? (inputs.length ? 'Empty. REC waits for sound from the instrument you pick, then records up to 30 s.' : 'Empty. Add another instrument to record it, or try the demo tape.')
             : `${st.meta.name}: play it with the keys.`;
+  // the pill over the room: a word or a value on screen, the sentence in its tooltip (UI rule 2, contract N4)
+  const recShort = rec
+    ? rec.phase === 'armed' ? 'Waiting…' : rec.phase === 'rec' ? `● ${rec.secs.toFixed(1)} s` : 'Saving…'
+    : g.busy ? 'Busy'
+      : st.state === 'loading' ? `Tape ${Math.round(st.progress * 100)} %`
+        : st.state === 'missing' ? 'Tape coming…'
+          : st.state === 'empty' ? 'Empty' : st.meta.name;
   const trimCv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = trimCv.current;
@@ -621,8 +628,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
           <canvas ref={cv} aria-label="Mica's room" onPointerDown={onDown} onPointerMove={onHover} />
           {/* no TEMPERATURE / ROOM readouts: the thermometer and the room's own size already show them (UI rule 3) */}
           {st.state !== 'ready' && !zoom && (
-            <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}>
-              {st.state === 'empty' ? 'Empty: click Mica to record, or drop an audio file here' : recNote}
+            <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}
+              data-tip={recShort} data-tip-more={st.state === 'empty' && !rec ? 'Click Mica to record, or drop an audio file here.' : recNote}>
+              {recShort}
             </button>
           )}
           {zoom && (

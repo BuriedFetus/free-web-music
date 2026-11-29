@@ -87,6 +87,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'gp') return runGeodeKeep(p, engineRef, ok, out);
   if (role === 'gobj') return runGeodeObjects(p, ok, out);
   if (role === 'manual') return runManual(ok, out);
+  if (role === 'check') return runCheck(ok, out);
   if (role === 'look') return runLook(s.doc, ok, out);
   if (role === 'arrange') return runArrange(p, ok, out);
   if (role === 'ta' || role === 'tb') return runTogether(role, p, s.awareness, engineRef, ok, out);
@@ -1824,6 +1825,110 @@ async function runManual(ok: (c: boolean, l: string) => void, out: string[]) {
     }
   } catch (e) {
     out.push(`FAIL manual: ${String(e)}`);
+  }
+  ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
+  await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+}
+
+/** The instrument checker (issue #24, docs/INSTRUMENT-CONTRACT.md): every instrument, in a small panel and at full
+ *  size, at the screen size the runner set. Failures name the clause they break, so a new instrument (by a person
+ *  or an AI) learns what to fix without a review round:
+ *   G1  it fits and fills: the instrument's parts cover ≥ 90 % of its panel's width or height (scaled, never reflowed)
+ *   N1  nothing sticks out: no visible part outside the panel, or outside the instrument's own box
+ *   N4  no sentences on the face: words only as labels, values and tooltips
+ *  `&info`: report only (INFO instead of FAIL), e.g. at 800×480 until roadmap step 4. */
+async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
+  const errs: string[] = [];
+  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  const infoOnly = new URLSearchParams(location.search).has('info');
+  const report1 = (c: boolean, l: string) => { if (infoOnly) out.push(`INFO check: ${c ? 'ok' : 'would fail'}: ${l}`); else ok(c, l); };
+  const report = report1;
+  const visible = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05;
+  };
+  const name = (el: Element) => {
+    const c = typeof el.className === 'string' ? el.className.split(' ').filter(Boolean)[0] : '';
+    return el.tagName.toLowerCase() + (c ? '.' + c : '') + (el.getAttribute('aria-label') ? `[${el.getAttribute('aria-label')}]` : '');
+  };
+  /** Clipped on purpose inside the face (a scroll area, the neck): an ancestor strictly inside the instrument clips it.
+   *  (Stopping at the panel instead made N1 check nothing: the Fit box clips everything. The self-test caught it.) */
+  const clippedInside = (el: Element, stop: Element) => {
+    for (let a = el.parentElement; a && a !== stop; a = a.parentElement) {
+      const o = getComputedStyle(a);
+      if (o.overflow !== 'visible' || o.overflowX !== 'visible' || o.overflowY !== 'visible') return true;
+    }
+    return false;
+  };
+  let report2: typeof report | null = null; // the self-test listens in
+  const inspect = (inst: string, where: string) => {
+    const report = report2 ?? report1;
+    const wrap = $('.fwm-devwrap');
+    const root = wrap?.querySelector('.fwm-dev');
+    if (!wrap || !root) return report(false, `${inst} ${where}: no instrument in the Device panel`);
+    const P = wrap.getBoundingClientRect();
+    const R = root.getBoundingClientRect();
+    const tag = `${inst}, ${where}, ${innerWidth}×${innerHeight}`;
+    // G1: union of the instrument's visible parts (header row, face, keys) against the panel
+    const parts = [...root.children].filter(visible).map((c) => c.getBoundingClientRect());
+    const u = parts.reduce((a, r) => ({ l: Math.min(a.l, r.left), t: Math.min(a.t, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity });
+    const fw = (u.r - u.l) / P.width, fh = (u.b - u.t) / P.height;
+    report(Math.max(fw, fh) >= 0.9, `G1 fills its panel (${tag}): ${Math.round(fw * 100)} % of the width, ${Math.round(fh * 100)} % of the height`);
+    // N1: visible parts outside the panel or the instrument's box (2 px of rounding allowed)
+    const out1: string[] = [];
+    for (const el of root.querySelectorAll('*')) {
+      if (!visible(el) || clippedInside(el, root)) continue; // only clipping inside the face is on purpose (the Fit box clips everything)
+      const r = el.getBoundingClientRect();
+      const box = r.left < P.left - 2 || r.top < P.top - 2 || r.right > P.right + 2 || r.bottom > P.bottom + 2 ? 'panel'
+        : r.left < R.left - 2 || r.top < R.top - 2 || r.right > R.right + 2 || r.bottom > R.bottom + 2 ? 'instrument' : '';
+      if (box) out1.push(`${name(el)} outside the ${box}`);
+    }
+    report(!out1.length, `N1 nothing sticks out (${tag})${out1.length ? ': ' + [...new Set(out1)].slice(0, 6).join(', ') + (out1.length > 6 ? ` … (${out1.length})` : '') : ''}`);
+    // N4: visible text that reads as a sentence (6 words or more, or 3+ words ending in . ! ?)
+    const sentences: string[] = [];
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement!;
+      if (!visible(el) || el.closest('select, option, [role=tooltip]')) continue;
+      const t = (n.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const words = t ? t.split(' ').length : 0;
+      if (words >= 6 || (words >= 3 && /[.!?]$/.test(t))) sentences.push(`"${t.length > 60 ? t.slice(0, 57) + '…' : t}"`);
+    }
+    report(!sentences.length, `N4 no sentences on the face (${tag})${sentences.length ? ': ' + [...new Set(sentences)].join(', ') : ''}`);
+  };
+  try {
+    await sleep(600);
+    out.push(`INFO check: screen ${innerWidth}×${innerHeight}`);
+    for (const inst of ['Basalt', 'Garnet', 'Opal', 'Quartz', 'Flint', 'Geode']) {
+      await addInst(inst);
+      await sleep(1500); // Fit settles (one refit per frame, the Geode room draws)
+      inspect(inst, 'small panel');
+      dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+      await sleep(1500);
+      inspect(inst, 'full size');
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await sleep(900);
+    }
+    // the checker bites: plant a sentence, a part outside the box and a shrunken instrument; all three must be caught
+    const root = $('.fwm-devwrap .fwm-dev')!;
+    const planted = document.createElement('div');
+    planted.innerHTML = '<span>This is a whole sentence on the face.</span><i style="position:absolute;left:-60px;top:4px;width:30px;height:30px;display:block;background:red"></i>';
+    root.appendChild(planted);
+    const prev = root.style.cssText;
+    root.style.cssText += ';width:40%;min-height:0;height:40%;position:relative';
+    planted.style.cssText = 'position:absolute;left:0;top:0';
+    await sleep(100);
+    const caught: string[] = [];
+    report2 = (c, l) => { if (!c) caught.push(l.slice(0, 2)); };
+    inspect('planted', 'self-test');
+    report2 = null;
+    planted.remove();
+    root.style.cssText = prev;
+    ok(['G1', 'N1', 'N4'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
+  } catch (e) {
+    out.push(`FAIL check: ${String(e)}`);
   }
   ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
   await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
