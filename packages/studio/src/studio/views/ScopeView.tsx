@@ -5,6 +5,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEngine } from '../../engine/EngineProvider';
 import { useStudio } from '../context';
+import { Icon } from '../icons';
+import { usePop } from '../usePop';
 
 const ZOOMS = [5, 10, 20, 40];
 type Mode = 'wave' | 'spec';
@@ -124,7 +126,6 @@ export function ScopeView() {
         g.lineTo(w, h / 2);
         g.stroke();
         g.globalAlpha = 0.6;
-        g.fillText(`${zoom} ms`, w - 46, h - 8);
         g.fillText(`${zoom / 10} ms / div`, 8, h - 8);
         g.globalAlpha = 1;
         if (!b) return;
@@ -223,6 +224,7 @@ export function ScopeView() {
     return () => cancelAnimationFrame(raf);
   }, [engine]);
 
+  const pop = usePop();
   return (
     <div className="fwm-scopev">
       <div className="fwm-scopev__bar">
@@ -230,18 +232,30 @@ export function ScopeView() {
           <option value="master">Master (after effects)</option>
           {tracks.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
         </select>
+        {/* icons, not words (UI rule 2); the time window is a setting, behind ⚙ (rule 4) */}
         <span className="fwm-grp" role="group" aria-label="Mode">
-          <button type="button" className="fwm-tb fwm-tb--xs" aria-pressed={mode === 'wave'} onClick={() => setMode('wave')}>Wave</button>
-          <button type="button" className="fwm-tb fwm-tb--xs" aria-pressed={mode === 'spec'} onClick={() => setMode('spec')}>Spectrum</button>
+          <button type="button" className="fwm-ib" aria-pressed={mode === 'wave'} aria-label="Wave" data-tip="Wave" data-tip-more="The sound's shape over time"
+            onClick={() => setMode('wave')}><Icon id="wave" /></button>
+          <button type="button" className="fwm-ib" aria-pressed={mode === 'spec'} aria-label="Spectrum" data-tip="Spectrum" data-tip-more="How loud each pitch is, low to high"
+            onClick={() => setMode('spec')}><Icon id="spectrum" /></button>
         </span>
+        <button type="button" className="fwm-ib" aria-pressed={frozen} aria-label="Freeze" data-tip="Freeze" data-tip-more="Hold the picture"
+          onClick={() => setFrozen(!frozen)}><Icon id="freeze" /></button>
         {mode === 'wave' && (
-          <span className="fwm-grp" role="group" aria-label="Time across the screen">
-            {ZOOMS.map((z) => (
-              <button key={z} type="button" className="fwm-tb fwm-tb--xs" aria-pressed={zoom === z} onClick={() => setZoom(z)}>{z} ms</button>
-            ))}
+          <span className="fwm-pop" ref={pop.box}>
+            <button type="button" className="fwm-ib" aria-haspopup="dialog" aria-expanded={pop.open} aria-label="Scope settings"
+              data-tip="Settings" data-tip-more={`Time across the screen: ${zoom} ms`} onClick={() => pop.setOpen(!pop.open)}><Icon id="gear" /></button>
+            {pop.open && (
+              <div className="fwm-popbox fwm-menu" style={pop.fixedAt(pop.box.current, 260)} role="dialog" aria-label="Scope settings">
+                <span className="fwm-grp" role="group" aria-label="Time across the screen">
+                  {ZOOMS.map((z) => (
+                    <button key={z} type="button" className="fwm-tb fwm-tb--xs" aria-pressed={zoom === z} onClick={() => { setZoom(z); pop.setOpen(false); }}>{z} ms</button>
+                  ))}
+                </span>
+              </div>
+            )}
           </span>
         )}
-        <button type="button" className="fwm-tb fwm-tb--xs" aria-pressed={frozen} title="Hold the picture" onClick={() => setFrozen(!frozen)}>Freeze</button>
         <span className="fwm-scopev__read" ref={readout} />
       </div>
       <div className="fwm-scopev__screen">

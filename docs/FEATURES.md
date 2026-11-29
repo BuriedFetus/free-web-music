@@ -63,7 +63,7 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement "+ Add instrument" opens that same list in the Device panel; Library "+ Add X to the song" | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
+| Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement "+ Add instrument" opens that same list in the Device panel; Library chapter: + icon ("Add X to the song") | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
 | Remove an instrument | Song arrangement instrument head ×; instrument icon → **right-click a tile** (or Del), "Remove X?" Remove / Keep | `removeInstrument` (AddInstrument.tsx), shared by both, Undo in the toast |
 | Choose which instrument the panels show ⚠ | Song arrangement instrument head; Device and Piano roll header: the instrument icon → its tiles; Mixer channel name | all set `ws.track` (`setWs({ track })`); the icon and tiles are `InstPicker` (studio/AddInstrument.tsx) |
 | Rename an instrument | Song arrangement ✎ or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
@@ -111,10 +111,10 @@ than one place (see [Duplicates](#duplicates)).
 | Action | Where on screen | Code |
 |---|---|---|
 | Master level | Mixer | `project.setMasterLevel` |
-| Effects chain: order, on/off, take out, add back | Effects panel (drag, or ← →) | FxRack.tsx → `project.setFxChain`, `setFx`; values in `model/fx.ts` |
+| Effects chain: order, on/off, take out, add back | Effects panel: drag a card, or ◀ ▶ ×; ⏻ in each card's title row = on / off; the drop zone for taking one out shows only while dragging, or when one is out (it holds them: click = back at the end) | FxRack.tsx → `project.setFxChain`, `setFx`; values in `model/fx.ts` |
 | Reverb, Delay (time, ping-pong), Lo-fi (tape / vinyl), Low-pass | Effects panel | FxRack.tsx → `project.setFx` |
-| Open the effects from the Mixer | Mixer button (maximises the panel) | MixerView `onExpand` |
-| Scope: wave / spectrum, time, hold | Scope panel | ScopeView.tsx |
+| Open the effects from the Mixer | Effects icon on the MASTER strip (the chain in its tooltip; full size) | MixerView `onExpand` |
+| Scope: wave / spectrum, time, hold | Scope bar beside the badge: source, wave / spectrum icons, ❄ Freeze, ⚙ = time across the screen | ScopeView.tsx |
 
 ## Panels (private layout)
 

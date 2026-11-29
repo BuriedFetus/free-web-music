@@ -161,7 +161,7 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
     <div ref={grid} className={'fwm-ws' + (L.max >= 0 ? ' is-max' : '') + (L.wide?.some((k) => k < 2) ? ' is-wide-top' : '') + (L.wide?.some((k) => k >= 2) ? ' is-wide-bot' : '') + (zoom ? ' is-zoom-' + zoom : '')} onAnimationEnd={() => setZoom(null)}
       onPointerLeave={() => (over.current = -1)} style={{ '--c1': L.c1 + '%', '--r1': L.r1 + '%' } as CSSProperties}>
       {L.views.map((v, i) => (
-        <section key={i} className={'fwm-pane' + (v === 'roll' || v === 'device' ? ' has-inst' : '') + (v === 'library' || v === 'mixer' || v === 'fx' || v === 'scope' ? ' pad-badge' : '') + (L.max === i ? ' is-maxed' : '') + (L.wide?.includes(i) ? ' is-wide' : '') + (L.wide?.includes(i ^ 1) ? ' is-hid' : '')} data-i={i} aria-label={VIEWS[v]}
+        <section key={i} className={'fwm-pane' + (v === 'roll' || v === 'device' ? ' has-inst' : '') + (L.max === i ? ' is-maxed' : '') + (L.wide?.includes(i) ? ' is-wide' : '') + (L.wide?.includes(i ^ 1) ? ' is-hid' : '')} data-i={i} aria-label={VIEWS[v]}
           onPointerMove={() => (over.current = i)} onPointerEnter={() => (over.current = i)}>
           <header className="fwm-ph">
             {backTo && L.max === i && (
