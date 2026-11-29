@@ -7,6 +7,7 @@
 // Double-click a cell to open its pattern in the Piano roll (an empty one gets a new pattern); right-click,
 // the ✕ on hover, or Delete empties it. Everything is undoable.
 import { createContext, useContext, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { Fit } from '../Fit';
 import type { Peer } from '../../collab/presence';
 import { deviceEntry } from '../../devices/registry';
 import { askAddInstrument, removeInstrument } from '../AddInstrument';
@@ -134,6 +135,8 @@ export function SeqView({ peers }: { peers: Peer[] }) {
       )}
       {tracks.length === 0 && <p className="fwm-empty">No instruments yet: press + Add instrument.</p>}
       <DragCtx.Provider value={{ drag, verdict, start, justDragged }}>
+      {/* a small panel shows every TRACK and instrument, smaller */}
+      <Fit width="content">
       <div className={'fwm-arrw' + (drag ? ' is-dragging' : '')}>
         <div className="fwm-arr">
           <div className="fwm-arow" style={cols}>
@@ -156,6 +159,7 @@ export function SeqView({ peers }: { peers: Peer[] }) {
             onClick={() => setWs({ row: project.addRow() })}>+ Add TRACK</button>
         </div>
       </div>
+      </Fit>
       </DragCtx.Provider>
       {drag && (
         <div className={'fwm-dragghost' + (verdict(drag).ok ? ' is-ok' : '')}

@@ -1,6 +1,6 @@
 // The preset row every instrument shares: ‹ screen › and Save. The list is the factory presets, then
 // "Mine" (this person's saved sounds, kept by the host or in this browser; never in the shared song).
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { UserPreset } from '../collab/types';
 import type { DeviceStore } from '../model/deviceStore';
 import { defaultPresetCache, type PresetCache } from '../model/myPresets';
@@ -22,11 +22,15 @@ export interface PresetBarProps {
   /** What a preset is called on this instrument (buttons' labels). */
   noun?: string;
   editedClass?: string;
+  /** Only part of the bar: the ‹ screen › stepper, or only Save (Geode keeps them apart). */
+  parts?: 'all' | 'stepper' | 'save';
+  /** Save drawn as this (an icon) instead of the word. */
+  saveIcon?: ReactNode;
 }
 
 const near = (a: Record<string, number>, b: Record<string, number>, ids: string[]) => ids.every((id) => Math.abs((a[id] ?? 0) - (b[id] ?? 0)) < 1e-6);
 
-export function PresetBar({ device, store, host, factory, factoryIx, edited, loadFactory, keep = [], noun = 'sound', editedClass = 'fwm-garnet__edited' }: PresetBarProps) {
+export function PresetBar({ device, store, host, factory, factoryIx, edited, loadFactory, keep = [], noun = 'sound', editedClass = 'fwm-garnet__edited', parts = 'all', saveIcon }: PresetBarProps) {
   const P = usePrimitives();
   const cache: PresetCache = host?.myPresets ?? defaultPresetCache();
   useSyncExternalStore(cache.subscribe, cache.getVersion, cache.getVersion);
@@ -95,15 +99,19 @@ export function PresetBar({ device, store, host, factory, factoryIx, edited, loa
 
   return (
     <>
-      <P.Button variant="hw" label={`Previous ${noun}`} onPress={() => go(at - 1)}>‹</P.Button>
-      <P.Screen variant="preset">
-        {sel ? `★ ${sel.name}` : `${String(factoryIx + 1).padStart(2, '0')} ${factory[factoryIx]?.name ?? ''}`}
-        {(sel ? selEdited : edited) && <small className={editedClass}> edited</small>}
-      </P.Screen>
-      <P.Button variant="hw" label={`Next ${noun}`} onPress={() => go(at + 1)}>›</P.Button>
-      {!host?.preview && (
+      {parts !== 'save' && (
+        <>
+          <P.Button variant="hw" label={`Previous ${noun}`} onPress={() => go(at - 1)}>‹</P.Button>
+          <P.Screen variant="preset">
+            {sel ? `★ ${sel.name}` : `${String(factoryIx + 1).padStart(2, '0')} ${factory[factoryIx]?.name ?? ''}`}
+            {(sel ? selEdited : edited) && <small className={editedClass}> edited</small>}
+          </P.Screen>
+          <P.Button variant="hw" label={`Next ${noun}`} onPress={() => go(at + 1)}>›</P.Button>
+        </>
+      )}
+      {!host?.preview && parts !== 'stepper' && (
         <div className="fwm-psave" ref={box}>
-          <P.Button variant="hw" label={`Save this ${noun}`} pressed={open} onPress={openSave}>Save</P.Button>
+          <P.Button variant="hw" label={`Save this ${noun}`} pressed={open} onPress={openSave}>{saveIcon ?? 'Save'}</P.Button>
           {open && (
             <form className="fwm-psave__pop" role="dialog" aria-label={`Save this ${noun}`}
               onSubmit={(e) => {

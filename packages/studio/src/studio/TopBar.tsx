@@ -86,7 +86,7 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
     <div className="fwm-topbar">
       <div className="fwm-pop" ref={menu.box}>
         <button type="button" className="fwm-ib fwm-ib--bar" aria-label="Menu" aria-haspopup="menu" aria-expanded={menu.open}
-          data-tip="Menu" data-tip-more={`My look, reset the panels, keys${hostMenu ? ', ' + hostMenu.label.toLowerCase() : ''}`} onClick={() => menu.setOpen(!menu.open)}>
+          data-tip="Menu" data-tip-more={`My look, reset the panels, key binds${hostMenu ? ', ' + hostMenu.label.toLowerCase() : ''}`} onClick={() => menu.setOpen(!menu.open)}>
           <Icon id="menu" />
         </button>
         {menu.open && sub === 'host' && hostMenu && (
@@ -99,10 +99,10 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
           </div>
         )}
         {menu.open && sub === 'keys' && (
-          <div className="fwm-popbox fwm-menu fwm-menu--sub" role="dialog" aria-label="Keys">
+          <div className="fwm-popbox fwm-menu fwm-menu--sub" role="dialog" aria-label="Key binds">
             <div className="fwm-menu__head">
               <button type="button" className="fwm-ib" aria-label="Back to the menu" data-tip="Back" onClick={() => setSub(null)}><Icon id="back" /></button>
-              <b>Keys</b>
+              <b>Key binds</b>
             </div>
             <div className="fwm-keys-help" role="note" aria-label="Computer keyboard">
               {pads ? <><span><kbd>A</kbd>…<kbd>K</kbd></span><span>pads</span></> : <><span><kbd>A</kbd>…<kbd>;</kbd></span><span>notes</span></>}
@@ -129,9 +129,9 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
                 onClick={() => { menu.setOpen(false); dispatchEvent(new CustomEvent('fwm:reset-layout')); }}>
                 <Icon id="layout" /><span>Reset panels</span>
               </button>
-              <button type="button" role="menuitem" aria-haspopup="true" aria-label="Keys"
-                data-tip="Keys" data-tip-more="The computer keyboard: notes, play, record, undo…" onClick={() => setSub('keys')}>
-                <Icon id="help" /><span>Keys ›</span>
+              <button type="button" role="menuitem" aria-haspopup="true" aria-label="Key binds"
+                data-tip="Key binds" data-tip-more="The computer keyboard: notes, play, record, undo…" onClick={() => setSub('keys')}>
+                <Icon id="help" /><span>Key binds ›</span>
               </button>
               {hostMenu && (
                 <button type="button" role="menuitem" aria-haspopup="true" aria-label={hostMenu.label}

@@ -133,7 +133,19 @@
 }
 @keyframes fwm-zoom-in { from { transform: scale(0.94); opacity: 0.6; } }
 @keyframes fwm-zoom-out { from { transform: scale(1.04); opacity: 0.6; } }
-.fwm-ph { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid var(--fwm-line); min-height: 48px; container-type: inline-size; }
+/* the panel header is a small badge floating in the panel's top-left corner (no row of its own):
+   👁 and, on the Device and Piano roll, the instrument icon. Each view leaves that corner free. */
+.fwm-pane { position: relative; --fwm-ph-w: 52px; }
+.fwm-pane.has-inst { --fwm-ph-w: 132px; }
+.fwm-ph { position: absolute; top: 6px; left: 6px; z-index: 6; display: flex; align-items: center; gap: 4px; padding: 3px;
+  border: 1px solid var(--fwm-line); border-radius: calc(10px * var(--fwm-round)); background: color-mix(in srgb, var(--fwm-panel) 88%, transparent);
+  box-shadow: 0 calc(2px * var(--fwm-depth)) calc(8px * var(--fwm-depth)) color-mix(in srgb, var(--fwm-ink) 18%, transparent); }
+.fwm-ph .fwm-ib { width: 32px; height: 32px; }
+.fwm-ph .fwm-instbtn { height: 32px; }
+/* the corner each view keeps free for it */
+.fwm-pane .fwm-rl > .fwm-rtb:first-child { padding-left: calc(var(--fwm-ph-w) + 4px); }
+.fwm-pane .fwm-devwrap { padding-top: 46px; }
+.fwm-pane.pad-badge > .fwm-pb { padding-top: 46px; }
 .fwm-ph select, .fwm-rtb select, .fwm-lanehead select, .fwm-songkey select { font-weight: 600; font-size: 14px; background: var(--fwm-bg); border: 1px solid var(--fwm-line); border-radius: 8px; min-height: 34px; padding: 0 6px; }
 .fwm-ctx { font-size: 13px; color: var(--fwm-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .fwm-pb { flex: 1; min-height: 0; overflow: auto; position: relative; scrollbar-width: thin; scrollbar-color: var(--fwm-line) transparent; }
@@ -598,3 +610,24 @@
 .fwm-topbar > .fwm-song { min-width: 112px; flex-shrink: 1; }
 .fwm-topbar > .fwm-songkey { flex-shrink: 4; }
 .fwm-topbar .fwm-songkey select:first-child { flex: none; width: 54px; max-width: none; }
+
+/* small icon buttons in the Piano roll's toolbar (🗑, +, 🔍) */
+.fwm-tb--icon { display: inline-grid; place-items: center; padding: 0 6px; }
+.fwm-tb--icon .fwm-i, .fwm-zoom__v .fwm-i { width: 18px; height: 18px; }
+.fwm-zoom__v { display: inline-grid; place-items: center; }
+/* the instrument tiles: small squares with the name the person gave it */
+.fwm-insts { width: min(360px, 92vw); padding: 10px; }
+.fwm-insts__tiles { grid-template-columns: repeat(auto-fill, 76px); gap: 8px; }
+.fwm-insts__tiles > button, .fwm-insts__tiles > .fwm-insts__confirm, .fwm-insts__tiles > .fwm-addinst { width: 76px; height: 76px; padding: 0; position: relative; display: grid; place-items: center; }
+.fwm-insts__sq { width: 64px; height: 64px; min-width: 0; padding: 4px; display: grid; place-items: center; font: 700 12px/1.1 var(--fwm-font-ui); font-style: normal; text-align: center; overflow-wrap: anywhere; overflow: hidden; }
+.fwm-insts__confirm { gap: 4px; align-content: center; border-color: var(--fwm-rec); padding: 4px; }
+.fwm-insts__confirm b { font-size: 11px; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fwm-insts__confirm span { gap: 4px; }
+.fwm-insts__confirm button { min-height: 30px; width: 30px; padding: 0; display: grid; place-items: center; }
+.fwm-insts__confirm .fwm-i { width: 16px; height: 16px; }
+.fwm-thumb--icon { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 30px; text-align: center; font-family: var(--fwm-font-ui); letter-spacing: 0; font-size: 11px; }
+
+/* Fit: a whole view shrunk to its panel */
+.fwm-fit { position: relative; overflow: hidden; }
+.fwm-fit__in { transform-origin: top left; }
+.fwm-devwrap.is-small .fwm-perf, .fwm-devwrap.is-small .fwm-geode__foot { display: none; }

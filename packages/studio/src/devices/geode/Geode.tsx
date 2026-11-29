@@ -531,6 +531,14 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     </div>
   );
   const POPS: Record<string, () => ReactNode> = {
+    preset: () => (
+      <>
+        <h3>Sound</h3>
+        <div className="fwm-preset fwm-geode__presets">
+          <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} parts="stepper" />
+        </div>
+      </>
+    ),
     temp: () => thermo,
     fan: () => (<><h3>Air · the window</h3>{row('air', 'Window')}<p>More open: a brighter filter, a whistle, and the blinds (and the sound) sway more.</p></>),
     room: () => (<><h3>Room</h3>{row('room', 'Size')}{row('wet', 'Wet')}{row('rug', 'Rug')}<p>Geode's own reverb. The room stretches into the distance as it grows. The rug soaks it up: a darker, shorter tail and duller echoes (drag its corner in the room).</p></>),
@@ -598,10 +606,13 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   return (
     <div className="fwm-dev fwm-geode" data-device="geode" style={tokens as CSSProperties} ref={wrap}>
       <div className="fwm-dev__hdr">
-        <div className="fwm-plate">
-          <b>GEOD<i>E</i></b>
-          <span>{host?.subtitle ? `Sampler · ${host.subtitle}` : 'Sampler · Mica\'s room'}</span>
-        </div>
+        {/* in the studio the panel's instrument icon says which one this is: no name plate */}
+        {!host?.subtitle && (
+          <div className="fwm-plate">
+            <b>GEOD<i>E</i></b>
+            <span>Sampler · Mica's room</span>
+          </div>
+        )}
         <div className="fwm-who" aria-label="People on this device">
           {people.map((p) => (
             <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>{p.name[0]}</div>
@@ -731,8 +742,18 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
               </Fragment>
             ))}
           </div>
-          <div className="fwm-preset fwm-geode__presets">
-            <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} />
+          {/* the sound: an icon like the dock's (its pop-up steps through the presets) and a floppy disk to save */}
+          <div className="fwm-geode__dock fwm-geode__snd" role="toolbar" aria-label="Sound">
+            <button type="button" data-id="preset" aria-label="Sound" aria-expanded={pop === 'preset'}
+              data-tip="Sound" data-tip-more={`${String(presetIx + 1).padStart(2, '0')} ${GEODE_PRESETS[presetIx]?.name ?? ''}${edited ? ' (edited)' : ''}`}
+              onClick={() => { setZoom(false); setPop(pop === 'preset' ? null : 'preset'); }}>
+              <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="7" width="22" height="18" rx="3" /><path d="M10 13h12M10 18h8" /></svg>
+              {String(presetIx + 1).padStart(2, '0')}
+            </button>
+            <span className="fwm-preset fwm-geode__save">
+              <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']}
+                parts="save" saveIcon={<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 5h15l5 5v17H7z" /><rect x="11" y="5" width="9" height="7" /><rect x="11" y="18" width="11" height="8" rx="1" /></svg>} />
+            </span>
           </div>
           </div>
           {debug && <button type="button" className="fwm-geode__flip" onClick={() => setBack(true)} title="Debug: the knobs behind the room">BACK</button>}

@@ -80,7 +80,7 @@ export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: bool
       <button type="button" className="fwm-instbtn" aria-haspopup="dialog" aria-expanded={pop.open}
         aria-label={cur ? `Instrument: ${cur.name}` : 'Instruments'} data-tip={cur ? cur.name : 'Instruments'}
         data-tip-more="Click: the song's instruments, and + to add one" onClick={toggle}>
-        {cur ? <i className="fwm-thumb fwm-thumb--icon" data-device={cur.device} aria-hidden="true">{cur.device.toUpperCase()}</i> : <Icon id="plus" />}
+        {cur ? <i className="fwm-thumb fwm-thumb--icon" data-device={cur.device} aria-hidden="true">{cur.name}</i> : <Icon id="plus" />}
       </button>
       {pop.open && (
         <div className="fwm-popbox fwm-menu fwm-insts" style={pop.fixedAt(pop.box.current)} role="dialog" aria-label={mode === 'add' ? 'Add an instrument' : 'Instruments in the song'}>
@@ -89,10 +89,11 @@ export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: bool
               {tracks.map((t) =>
                 confirm === t.id ? (
                   <div key={t.id} className="fwm-insts__confirm" role="alertdialog" aria-label={`Remove ${t.name}?`}>
-                    <b>Remove {t.name}?</b>
+                    <b>{t.name}</b>
                     <span>
-                      <button type="button" className="is-danger" autoFocus onClick={() => { removeInstrument(st, t.id); setConfirm(null); }}>Remove</button>
-                      <button type="button" onClick={() => setConfirm(null)}>Keep</button>
+                      <button type="button" className="is-danger" aria-label="Remove" data-tip={`Remove ${t.name}`} autoFocus
+                        onClick={() => { removeInstrument(st, t.id); setConfirm(null); }}><Icon id="trash" /></button>
+                      <button type="button" aria-label="Keep" data-tip="Keep it" onClick={() => setConfirm(null)}><Icon id="close" /></button>
                     </span>
                   </div>
                 ) : (
@@ -101,8 +102,7 @@ export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: bool
                     onClick={() => { setWs({ track: t.id }); pop.setOpen(false); }}
                     onContextMenu={(e) => { e.preventDefault(); setConfirm(t.id); }}
                     onKeyDown={(e) => (e.key === 'Delete' || e.key === 'Backspace') && (e.preventDefault(), setConfirm(t.id))}>
-                    <i className="fwm-thumb fwm-thumb--sm" data-device={t.device} aria-hidden="true">{t.device.toUpperCase()}</i>
-                    <span>{t.name}</span>
+                    <i className="fwm-thumb fwm-insts__sq" data-device={t.device} aria-hidden="true">{t.name}</i>
                     {peers.filter((p) => p.track === t.id).map((p) => (
                       <span key={p.clientId} className="fwm-av fwm-av--xs" style={{ background: p.user.color }} title={`${p.user.name} is here`}>{p.user.name[0]}</span>
                     ))}

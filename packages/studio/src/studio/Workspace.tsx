@@ -2,7 +2,6 @@
 // (saved in their browser), so rearranging never changes anyone else's screen.
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import type { Peer } from '../collab/presence';
-import { useStudio } from './context';
 import { DeviceView } from './views/DeviceView';
 import { InstPicker } from './AddInstrument';
 import { Icon, type IconId } from './icons';
@@ -162,7 +161,7 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
     <div ref={grid} className={'fwm-ws' + (L.max >= 0 ? ' is-max' : '') + (L.wide?.some((k) => k < 2) ? ' is-wide-top' : '') + (L.wide?.some((k) => k >= 2) ? ' is-wide-bot' : '') + (zoom ? ' is-zoom-' + zoom : '')} onAnimationEnd={() => setZoom(null)}
       onPointerLeave={() => (over.current = -1)} style={{ '--c1': L.c1 + '%', '--r1': L.r1 + '%' } as CSSProperties}>
       {L.views.map((v, i) => (
-        <section key={i} className={'fwm-pane' + (L.max === i ? ' is-maxed' : '') + (L.wide?.includes(i) ? ' is-wide' : '') + (L.wide?.includes(i ^ 1) ? ' is-hid' : '')} data-i={i} aria-label={VIEWS[v]}
+        <section key={i} className={'fwm-pane' + (v === 'roll' || v === 'device' ? ' has-inst' : '') + (v === 'library' || v === 'mixer' || v === 'fx' || v === 'scope' ? ' pad-badge' : '') + (L.max === i ? ' is-maxed' : '') + (L.wide?.includes(i) ? ' is-wide' : '') + (L.wide?.includes(i ^ 1) ? ' is-hid' : '')} data-i={i} aria-label={VIEWS[v]}
           onPointerMove={() => (over.current = i)} onPointerEnter={() => (over.current = i)}>
           <header className="fwm-ph">
             {backTo && L.max === i && (
@@ -179,12 +178,11 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
               save({ ...L, views, max: bring ? -1 : L.max }); // un-maximise so both show
             }} />
             {v === 'roll' || v === 'device' ? <InstPicker peers={peers} takesAsk={v === 'device'} /> : null}
-            <PaneContext view={v} />
           </header>
           <div className={'fwm-pb' + (v === 'seq' || v === 'roll' || v === 'mixer' || v === 'fx' || v === 'scope' ? ' is-blue' : '')}>
             {v === 'seq' && <SeqView peers={peers} />}
             {v === 'roll' && <RollView peers={peers} />}
-            {v === 'device' && <DeviceView peers={peers} />}
+            {v === 'device' && <DeviceView peers={peers} full={L.max === i} />}
             {v === 'mixer' && <MixerView peers={peers} expanded={L.max === i} onExpand={() => save({ ...L, max: i })} />}
             {v === 'fx' && <FxView peers={peers} />}
             {v === 'scope' && <ScopeView />}
@@ -200,26 +198,6 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
   );
 }
 
-function PaneContext({ view }: { view: ViewId }) {
-  const { project, ws } = useStudio();
-  const n = project.trackIds().length;
-  if (view === 'roll' || view === 'device') {
-    const t = ws.track ? project.track(ws.track) : null;
-    return <span className="fwm-ctx fwm-ctx--name">{t ? t.name : n ? 'Pick an instrument' : 'No instrument yet: click +'}</span>;
-  }
-  const r = project.rows().length;
-  const text =
-    view === 'seq'
-      ? `${n} instrument${n === 1 ? '' : 's'} · ${r} TRACK${r === 1 ? '' : 's'}`
-      : view === 'mixer'
-        ? `${n} channel${n === 1 ? '' : 's'} + master`
-        : view === 'scope'
-          ? 'What you hear, drawn live'
-        : view === 'fx'
-          ? 'Instruments ➜ effects ➜ master'
-        : 'The manual: click an instrument to see how it works';
-  return <span className="fwm-ctx">{text}</span>;
-}
 
 /** The eye at the start of a panel header: which view this panel shows, as tiles (like the ☰ menu). */
 function ViewPicker({ panel, view, onPick }: { panel: number; view: ViewId; onPick(v: ViewId): void }) {

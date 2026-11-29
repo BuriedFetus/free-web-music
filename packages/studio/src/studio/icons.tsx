@@ -27,6 +27,11 @@ const PATHS = {
   vFx: <><rect x="3" y="8" width="5" height="8" rx="1" /><rect x="10" y="8" width="5" height="8" rx="1" /><path d="M8 12h2M15 12h2" /><path d="M17 12h4" /></>,
   vScope: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M5 13c1.5-5 3-5 4.5 0s3 5 4.5 0 3-5 5-1" /></>,
   vLibrary: <><path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2z" /><path d="M20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z" /></>,
+  trash: <><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>,
+  save: <><path d="M5 3h11l3 3v15H5z" /><rect x="8" y="3" width="7" height="5" /><rect x="8" y="13" width="8" height="6" rx="1" /></>,
+  search: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></>,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  presets: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>,
   alone: <><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></>,
 } as const;
 
