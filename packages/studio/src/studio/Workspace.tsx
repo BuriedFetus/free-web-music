@@ -4,17 +4,18 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Poin
 import type { Peer } from '../collab/presence';
 import { useStudio } from './context';
 import { DeviceView } from './views/DeviceView';
-import { AddInstrument, RemoveInstrument } from './AddInstrument';
-import { Icon } from './icons';
+import { InstPicker } from './AddInstrument';
+import { Icon, type IconId } from './icons';
+import { usePop } from './usePop';
 import type { OpenView, ViewId } from './nav';
 import { LibraryView } from './views/LibraryView';
 import { FxView, MixerView } from './views/MixerView';
 import { ScopeView } from './views/ScopeView';
 import { RollView } from './views/RollView';
-import { TrackNameInput } from './views/TrackName';
 import { SeqView } from './views/SeqView';
 
 const VIEWS: Record<ViewId, string> = { seq: 'Song arrangement', roll: 'Piano roll', device: 'Device', mixer: 'Mixer', fx: 'Effects', scope: 'Scope', library: 'Library' };
+const VIEW_ICON: Record<ViewId, IconId> = { seq: 'vSeq', roll: 'vRoll', device: 'vDevice', mixer: 'vMixer', fx: 'vFx', scope: 'vScope', library: 'vLibrary' };
 
 interface Layout {
   views: ViewId[];
@@ -29,7 +30,7 @@ const DEFAULT: Layout = { views: ['seq', 'device', 'roll', 'library'], c1: 48, r
 function load(key: string): Layout {
   try {
     const j = JSON.parse(localStorage.getItem(key) || 'null');
-    if (j && Array.isArray(j.views) && j.views.length === 4 && j.views.every((v: string) => v in VIEWS)) return { ...DEFAULT, ...j };
+    if (j && Array.isArray(j.views) && j.views.length === 4 && j.views.every((v: string) => v in VIEWS)) return { ...DEFAULT, ...j, wide: [] }; // no ⟷ button any more: never keep a panel stuck at its whole row
   } catch {
     /* ignore */
   }
@@ -40,7 +41,7 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
   const key = `fwm.layout.${userId}`;
   const [L, setL] = useState<Layout>(() => load(key));
   // Where Esc / ← goes back to: the layouts before each double-click that went somewhere full size.
-  // Any change made by hand (a panel's view, ⤢, Tab, ⟷) forgets them, so Back never surprises.
+  // Any change made by hand (a panel's view, Tab) forgets them, so Back never surprises.
   const [trail, setTrail] = useState<{ layout: Layout; from: ViewId }[]>([]);
   const save = useCallback(
     (next: Layout, keepTrail = false) => {
@@ -169,35 +170,16 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
                 <Icon id="back" />{VIEWS[backTo]}
               </button>
             )}
-            <select value={v} aria-label={`Panel ${i + 1} view`}
-              onChange={(e) => {
-                const views = L.views.slice();
-                views[i] = e.target.value as ViewId;
-                // Effects brings the Mixer with it: beside it in the same row, unless a Mixer is already open.
-                const bring = views[i] === 'fx' && !views.includes('mixer');
-                if (bring) views[i ^ 1] = 'mixer';
-                save({ ...L, views, max: bring ? -1 : L.max }); // un-maximise so both show
-                e.target.blur();
-              }}>
-              {Object.entries(VIEWS).map(([id, label]) => (
-                <option key={id} value={id}>{label}</option>
-              ))}
-            </select>
-            {v === 'roll' || v === 'device' ? <TrackTabs peers={peers} /> : <PaneContext view={v} />}
-            {v === 'device' && <AddInstrument />}
-            {v === 'device' && <RemoveInstrument />}
-            <button type="button" className="fwm-ib" aria-pressed={!!L.wide?.includes(i)} aria-label={L.wide?.includes(i) ? 'Half width' : 'Whole row'}
-              title={L.wide?.includes(i) ? 'Back to half the width' : `Take the whole row (hides ${VIEWS[L.views[i ^ 1]]})`}
-              onClick={() => {
-                const w = (L.wide ?? []).filter((k) => k !== i && k !== (i ^ 1));
-                save({ ...L, wide: L.wide?.includes(i) ? w : [...w, i] });
-              }}>
-              ⟷
-            </button>
-            <button type="button" className="fwm-ib" aria-pressed={L.max === i} aria-label={L.max === i ? 'Restore panels' : 'Maximise panel'} title={(L.max === i ? 'Show all panels' : 'Full size') + ' (Tab)'}
-              onClick={() => save({ ...L, max: L.max === i ? -1 : i })}>
-              {L.max === i ? '⤡' : '⤢'}
-            </button>
+            <ViewPicker panel={i} view={v} onPick={(id) => {
+              const views = L.views.slice();
+              views[i] = id;
+              // Effects brings the Mixer with it: beside it in the same row, unless a Mixer is already open.
+              const bring = id === 'fx' && !views.includes('mixer');
+              if (bring) views[i ^ 1] = 'mixer';
+              save({ ...L, views, max: bring ? -1 : L.max }); // un-maximise so both show
+            }} />
+            {v === 'roll' || v === 'device' ? <InstPicker peers={peers} takesAsk={v === 'device'} /> : null}
+            <PaneContext view={v} />
           </header>
           <div className={'fwm-pb' + (v === 'seq' || v === 'roll' || v === 'mixer' || v === 'fx' || v === 'scope' ? ' is-blue' : '')}>
             {v === 'seq' && <SeqView peers={peers} />}
@@ -219,8 +201,12 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
 }
 
 function PaneContext({ view }: { view: ViewId }) {
-  const { project } = useStudio();
+  const { project, ws } = useStudio();
   const n = project.trackIds().length;
+  if (view === 'roll' || view === 'device') {
+    const t = ws.track ? project.track(ws.track) : null;
+    return <span className="fwm-ctx fwm-ctx--name">{t ? t.name : n ? 'Pick an instrument' : 'No instrument yet: click +'}</span>;
+  }
   const r = project.rows().length;
   const text =
     view === 'seq'
@@ -235,31 +221,26 @@ function PaneContext({ view }: { view: ViewId }) {
   return <span className="fwm-ctx">{text}</span>;
 }
 
-/** One tab per track, in the Device and Piano roll headers: pick which track this view shows.
- *  Double-click a tab (or F2) to rename that instrument right there. */
-function TrackTabs({ peers }: { peers: Peer[] }) {
-  const { project, ws, setWs } = useStudio();
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const tracks = project.tracks();
-  if (!tracks.length) return <span className="fwm-ctx">No track yet</span>;
+/** The eye at the start of a panel header: which view this panel shows, as tiles (like the ☰ menu). */
+function ViewPicker({ panel, view, onPick }: { panel: number; view: ViewId; onPick(v: ViewId): void }) {
+  const pop = usePop();
   return (
-    <div className="fwm-ttabs" role="tablist" aria-label="Track">
-      {tracks.map((t) =>
-        renaming === t.id ? (
-          <TrackNameInput key={t.id} track={t.id} name={t.name} autoFocus onDone={() => setRenaming(null)} className="fwm-ttab fwm-ttab--edit" />
-        ) : (
-          <button key={t.id} type="button" role="tab" aria-selected={t.id === ws.track} data-device={t.device}
-            className="fwm-ttab" data-tip={t.name} data-tip-more="Click: show it · double-click: rename" data-tip-key="F2"
-            onClick={() => setWs({ track: t.id })} onDoubleClick={() => setRenaming(t.id)}
-            onKeyDown={(e) => e.key === 'F2' && (e.preventDefault(), setRenaming(t.id))}>
-            {t.name}
-            {peers.filter((p) => p.track === t.id).map((p) => (
-              <span key={p.clientId} className="fwm-av fwm-av--xs" style={{ background: p.user.color }} title={`${p.user.name} is here`}>
-                {p.user.name[0]}
-              </span>
+    <div className="fwm-pop" ref={pop.box}>
+      <button type="button" className="fwm-ib fwm-ib--view" aria-haspopup="dialog" aria-expanded={pop.open} aria-label={`Panel ${panel + 1} view: ${VIEWS[view]}`}
+        data-tip={VIEWS[view]} data-tip-more="Click to show something else in this panel" onClick={() => pop.setOpen(!pop.open)}>
+        <Icon id="eye" />
+      </button>
+      {pop.open && (
+        <div className="fwm-popbox fwm-menu fwm-views" style={pop.fixedAt(pop.box.current)} role="dialog" aria-label={`Panel ${panel + 1}: show`}>
+          <div className="fwm-menu__tiles">
+            {(Object.keys(VIEWS) as ViewId[]).map((id) => (
+              <button key={id} type="button" aria-pressed={id === view} aria-label={VIEWS[id]}
+                onClick={() => { pop.setOpen(false); if (id !== view) onPick(id); }}>
+                <Icon id={VIEW_ICON[id]} /><span>{VIEWS[id]}</span>
+              </button>
             ))}
-          </button>
-        ),
+          </div>
+        </div>
       )}
     </div>
   );

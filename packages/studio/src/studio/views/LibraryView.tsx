@@ -1,6 +1,6 @@
 // The Library is the manual: a picture of every instrument (the real panel, not playable here) to click,
 // then a few pages per instrument with numbered spots on the panel. Adding instruments to the song is
-// done from the Device panel (+ Add instrument), or with the Add button on an instrument's pages.
+// done from the Device panel (its instrument icon, then +), or with the Add button on an instrument's pages.
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { DeviceHost } from '../../devices/basalt/Basalt';
 import { LIBRARY, type DeviceEntry } from '../../devices/registry';
@@ -40,7 +40,7 @@ export function LibraryView() {
   return (
     <div className="fwm-man">
       <h2>The manual</h2>
-      <p className="fwm-man__lead">Click an instrument to see how it works. To put one in your song, use <b>+ Add instrument</b> in the Device panel.</p>
+      <p className="fwm-man__lead">Click an instrument to see how it works. To put one in your song, click the instrument icon at the top of the Device panel, then <b>+</b>.</p>
       <div className="fwm-man__grid">
         {LIBRARY.map((d) => {
           const c = MANUAL.find((x) => x.device === d.id);

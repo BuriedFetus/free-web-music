@@ -1,10 +1,13 @@
 # Handoff: Phases 1–3 (engine, collaboration, sequencer)
 
-## START HERE (2026-11-28, evening): Geode's header row, no harness strip (waiting on the user's look)
-User: Geode's row "GEODE / SEND (Reverb / Delay) / PRESET" takes too much room; the SEND is the door (no need to show it), the name could be smaller, the preset could be in the instrument's screen. And remove the "free-web-music · harness" row ("all the information there isn't useful"), hide it in a sub-menu of the ☰. Done on branch `worktree-geode-header`, on top of the nav-ui top bar (uncommitted in the main checkout, carried over as its own commit):
-- Geode: no SEND knobs on its panel (the door still sets them, same values as the Mixer); the name is a small one-line plate (20 px) with the subtitle beside it; ‹ preset › Save sits below the room, bottom right, just above the keys (first tried inside the room, top middle: the user said no, keep the room clear). The other instruments are unchanged: ask if they should follow.
-- **Host API, new:** `hostMenu?: { label, tip?, body }` on `<Studio>`: the host's own items, shown as one tile in the ☰ menu that opens a sub-menu (← back). The harness puts You are… / how another computer joins / Default · Flat · Brand there, under **Session**; its strip above the studio is gone.
-- The full Vitest run can time out "one octave" (first Geode mount, 5–7 s) on the Pi when every file runs at once; it passes alone.
+## START HERE (2026-11-28, night): panel headers and Geode after the user's review notes
+The user reviewed the changes on an interactive page (claude.ai artifact "Geode Header Review": screenshots with my reasons as pins, and their own notes saved in its database; read them with db_list, collection `notes`). Their notes, done on branch `worktree-geode-header`:
+- Geode: the preset lives **in the digital screen** (the black box), bottom right beside the dock, not in the drawn room and not as a row above the keys ("removing agency" from the keys). The dock can still grow: they share a flex row (`.fwm-geode__bottom`); in a narrow panel the preset wraps above the dock. Name small (20 px), no SEND knobs (the door is the sends).
+- Panel headers: 👁 (which view, tiles with icons like the ☰ menu) · instrument icon (Device / Piano roll: the song's instruments as tiles + a **[+]** tile; right-click or Del on a tile asks "Remove X?") · the instrument's name. Gone: the view drop-down, the instrument tabs (and their double-click rename), "+ Add instrument", "Remove", ⟷ (whole row; saved layouts drop it) and ⤢ (Tab does full size).
+- ☰ menu: the keyboard keys moved behind a **Keys ›** ([?]) tile. The user likes the tile panels.
+- **Host API, new:** `hostMenu?: { label, tip?, body }` on `<Studio>`: the host's items as one ☰ tile with a sub-menu. The harness puts You are… / join address / skins there (Session); its strip is gone.
+- Open question for the user: no ⤢ means no full size on a touch screen (Tab is keyboard only); double-click a pattern / instrument still opens full size.
+- The full Vitest run can time out on the Pi when every file runs at once; two slow tests now have a 20 s limit.
 
 ## Earlier (2026-11-28): new machine (Raspberry Pi 5), playing across computers
 - The user moved to a Raspberry Pi 5 (1024×768 screen). Tests and perf in Chromium there: all unit tests pass; the full engine (6 instruments, 48 voices, all effects) uses ~26% of one core; e2e: only the known arrange drag failures and the flaky Garnet strum check fail. Headless Chromium on the Pi needs `--disable-gpu` (else http pages never load).

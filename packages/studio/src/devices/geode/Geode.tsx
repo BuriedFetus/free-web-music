@@ -688,6 +688,8 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
           )}
           {zoom && <button type="button" className="fwm-geode__backbtn" onClick={() => setZoom(false)}>← Back to the room</button>}
           {pop && !zoom && <div className={'fwm-geode__pop' + (pop === 'temp' ? ' is-bare' : '')} role="dialog" aria-label={pop}>{POPS[pop]?.()}</div>}
+          {/* the screen's bottom strip: the dock (it can grow) and, beside it on the right, the preset */}
+          <div className="fwm-geode__bottom">
           <div className="fwm-geode__dock" role="toolbar" aria-label="Geode controls">
             {DOCK.map(([id, l]) => (
               <Fragment key={id}>
@@ -729,6 +731,10 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
               </Fragment>
             ))}
           </div>
+          <div className="fwm-preset fwm-geode__presets">
+            <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} />
+          </div>
+          </div>
           {debug && <button type="button" className="fwm-geode__flip" onClick={() => setBack(true)} title="Debug: the knobs behind the room">BACK</button>}
         </div>
       ) : (
@@ -744,10 +750,6 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         </div>
       )}
 
-      {/* the preset: outside the room, bottom right, just above the keys */}
-      <div className="fwm-preset fwm-geode__presets">
-        <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} />
-      </div>
       <PanelKeys host={host} slot={slot} />
       <p className="fwm-geode__foot">The tape stays in your browser and goes straight to the people in this session, never to a server. Mica is our own character.</p>
     </div>

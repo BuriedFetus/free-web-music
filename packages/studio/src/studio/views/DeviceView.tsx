@@ -65,7 +65,7 @@ export function DeviceView({ peers }: { peers: Peer[] }) {
     }
   }
   if (!t || !entry?.Component || !store || !host)
-    return <p className="fwm-empty">No instrument yet. Click + Add instrument above to bring one in.</p>;
+    return <p className="fwm-empty">No instrument yet. Click the + at the top of this panel to bring one in.</p>;
   const C = entry.Component;
   return (
     <div className="fwm-devwrap">

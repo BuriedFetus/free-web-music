@@ -20,10 +20,28 @@ async function until(what: string, fn: () => boolean, ms = 8000) {
   }
 }
 const $ = <T extends Element = HTMLElement>(sel: string) => document.querySelector<T>(sel);
-/** + Add instrument (Device panel) → pick one. */
+const VIEW_NAMES = { seq: 'Song arrangement', roll: 'Piano roll', device: 'Device', mixer: 'Mixer', fx: 'Effects', scope: 'Scope', library: 'Library' } as const;
+type ViewKey = keyof typeof VIEW_NAMES;
+/** What panel n (1-4) shows, from its 👁 button. */
+const viewOf = (n: number): ViewKey => {
+  const name = $(`[aria-label^="Panel ${n} view: "]`)!.getAttribute('aria-label')!.replace(/^Panel \d view: /, '');
+  return (Object.keys(VIEW_NAMES) as ViewKey[]).find((k) => VIEW_NAMES[k] === name)!;
+};
+/** Panel n (1-4) shows `v`: its 👁 → the tile. */
+async function setView(n: number, v: ViewKey) {
+  ($(`[aria-label^="Panel ${n} view: "]`) as HTMLButtonElement).click();
+  await sleep(30);
+  ($(`[role=dialog][aria-label="Panel ${n}: show"] button[aria-label="${VIEW_NAMES[v]}"]`) as HTMLButtonElement).click();
+  await sleep(30);
+}
+/** The Device panel's instrument icon → [+] → pick one. */
 async function addInst(name: string) {
-  await until('+ Add instrument', () => !!$('.fwm-addinst'), 4000);
-  if (!$('.fwm-addmenu')) ($('.fwm-addinst') as HTMLButtonElement).click();
+  await until('the instrument icon', () => !!$('[aria-label="Device"] .fwm-instbtn'), 4000);
+  if (!$('.fwm-addmenu')) {
+    ($('[aria-label="Device"] .fwm-instbtn') as HTMLButtonElement).click();
+    await sleep(30);
+    ($('.fwm-insts .fwm-addinst') as HTMLButtonElement | null)?.click();
+  }
   await until(`menu item ${name}`, () => !!$(`[role="menuitem"][aria-label="Add ${name}"]`), 2000);
   ($(`[role="menuitem"][aria-label="Add ${name}"]`) as HTMLButtonElement).click();
   await sleep(50);
@@ -245,8 +263,15 @@ async function runSwitch(p: Project, engineRef: { current: Engine | null }, ok: 
     ok(alive() && errs.length === 0, `switch while recording (${errs.join(' | ')})`);
     // Switch on the piano-roll/device tabs too, and on a second TRACK.
     btn('+ Add TRACK')?.click();
-    for (const t of [...document.querySelectorAll<HTMLButtonElement>('.fwm-ttab')].slice(0, 6)) { t.click(); await sleep(40); }
-    ok(alive() && errs.length === 0, `switch via tabs on TRACK 2 (${errs.join(' | ')})`);
+    for (let k = 0; k < 6; k++) {
+      ($('[aria-label="Device"] .fwm-instbtn') as HTMLButtonElement).click();
+      await sleep(20);
+      const tiles = [...document.querySelectorAll<HTMLButtonElement>('.fwm-insts__tiles > button[aria-label^="Show "]')];
+      if (k >= tiles.length) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); break; }
+      tiles[k].click();
+      await sleep(40);
+    }
+    ok(alive() && errs.length === 0, `switch via the instrument tiles on TRACK 2 (${errs.join(' | ')})`);
     const env: Record<string, number> = {};
     const t0 = performance.now();
     while (performance.now() - t0 < 1500) {
@@ -810,9 +835,7 @@ async function runMixer(p: Project, engineRef: { current: Engine | null }, ok: (
     const a = p.addTrack(m, undefined, 0);
     const b = p.addTrack(m, undefined, 0);
     for (const id of [a, b]) for (const st of [0, 2, 4, 6, 8, 10, 12, 14]) p.addNote(id, p.patternList(id)[0].id, { s: st, l: 2, m: id === a ? 36 : 48, v: 0.9 });
-    const sel = $<HTMLSelectElement>('[aria-label="Panel 4 view"]')!;
-    sel.value = 'mixer';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await setView(4, 'mixer');
     await sleep(200);
     ok(document.querySelectorAll('.fwm-strip').length === 3, `the Mixer shows a strip per instrument + master (${document.querySelectorAll('.fwm-strip').length})`);
     btn('Sound')!.click();
@@ -897,20 +920,15 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     // C5: well above the low-pass when it is closed (a bass note's sub oscillator would sit right on it)
     for (const st of [0, 4, 8, 12]) p.addNote(id, p.patternList(id)[0].id, { s: st, l: 1, m: 72, v: 0.9 });
     // Effects in the panel menu brings the Mixer beside it
-    const sel1 = $<HTMLSelectElement>('[aria-label="Panel 1 view"]')!;
-    const was1 = sel1.value;
-    sel1.value = 'fx';
-    sel1.dispatchEvent(new Event('change', { bubbles: true }));
+    const was1 = viewOf(1);
+    await setView(1, 'fx');
     await sleep(150);
-    ok($<HTMLSelectElement>('[aria-label="Panel 2 view"]')!.value === 'mixer' && !!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]'),
+    ok(viewOf(2) === 'mixer' && !!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]'),
       'choosing Effects in a panel shows the chain, with the Mixer beside it');
     ok(!$('.fwm-fxview .fwm-endcap'), 'no INSTRUMENTS / MASTER blocks in the chain');
-    sel1.value = was1;
-    sel1.dispatchEvent(new Event('change', { bubbles: true }));
+    await setView(1, was1);
     await sleep(100);
-    const sel = $<HTMLSelectElement>('[aria-label="Panel 2 view"]')!;
-    sel.value = 'mixer';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    if (viewOf(2) !== 'mixer') await setView(2, 'mixer');
     await sleep(150);
     ($('.fwm-strip__chain') as HTMLButtonElement).click(); // the master's chain button maximises the Mixer
     await sleep(150);
@@ -1018,9 +1036,7 @@ async function runScope(p: Project, engineRef: { current: Engine | null }, ok: (
     const a = p.addTrack(m, undefined, 0);
     const b = p.addTrack(m, undefined, 0);
     for (const st of [0, 2, 4, 6, 8, 10, 12, 14]) p.addNote(a, p.patternList(a)[0].id, { s: st, l: 2, m: 48, v: 0.9 });
-    const sel = $<HTMLSelectElement>('[aria-label="Panel 3 view"]')!;
-    sel.value = 'scope';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await setView(3, 'scope');
     await sleep(200);
     ok(!!$('.fwm-scopev canvas'), 'Scope is a panel view');
     btn('Sound')!.click();
@@ -1050,8 +1066,7 @@ async function runScope(p: Project, engineRef: { current: Engine | null }, ok: (
     await sleep(500);
     ok(/top -?\d+ dB/.test($('.fwm-scopev__read')!.textContent ?? ''), `spectrum shows ("${$('.fwm-scopev__read')!.textContent}")`);
     btn('Stop')!.click();
-    sel.value = 'roll';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    await setView(3, 'roll');
     await sleep(300);
     ok(!engineRef.current?.last?.probe, 'closing the Scope stops the probe (nothing extra sent)');
   } catch (e) {
@@ -1292,7 +1307,9 @@ async function runArrange(p: Project, ok: (c: boolean, l: string) => void, out: 
       fire(window, 'pointerup', 0, 0);
       await sleep(80); }
     ok(pb.scrollHeight <= pb.clientHeight + 1 || pb.scrollTop > top0, `dragging to the edge of the panel scrolls it (${top0} → ${pb.scrollTop})`);
-    ($('[aria-label="Maximise panel"]') as HTMLButtonElement).click(); // the arrangement fills the window: every TRACK in view
+    // Tab with the mouse over the arrangement: it fills the window, every TRACK in view
+    $('.fwm-pane[data-i="0"]')!.dispatchEvent(new PointerEvent('pointermove', { bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
     await sleep(200);
     await dragCell(cellEl(r1, t), cellEl(r2, t));
     ok(p.cell(r2, t) === groove, 'drag a cell to another TRACK: the same pattern plays there');
