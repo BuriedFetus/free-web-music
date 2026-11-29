@@ -84,6 +84,21 @@ The core does no networking. The host owns providers, persistence and storage.
 - Verify: `gh repo view BuriedFetus/free-web-music` and `git status` clean.
 - No code until Phase 0 design is approved.
 
+## Roadmap (2026-11-29): the core first, so the studio can grow without breaking
+The goal is many instruments, eventually AI-generated (VST-like), with nobody reviewing each one's layout. So the
+core must make UI mistakes impossible, not a review round catch them (why: `docs/LESSONS.md`). In this order (GitHub
+milestones):
+
+| Step | Milestone | What |
+|---|---|---|
+| 1 | **Core guarantees: a new instrument can't break the UI** | the instrument shell (#12), safe building blocks (#31), the instrument contract (#32), an automatic checker every instrument must pass (#24), tests that assert the guarantees (#25) |
+| 2 | UI revamp: the instrument is the star | the review rounds still open (#21–#23) and the designer decisions (#16–#20), on top of the core |
+| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33) |
+| 4 | Hardware screen 800×480 (later) | #27, once the feature set is final |
+
+No new instruments or big features before step 1 is done. Bugs found meanwhile are fixed by the core when they
+are of the kind it should prevent (e.g. the Scope wave leaving its window: #31), not patched one by one.
+
 ## Milestones (updated 2026-11-25)
 | Phase | Status |
 |---|---|

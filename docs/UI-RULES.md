@@ -29,5 +29,10 @@ these, everywhere, not only where a note was pinned. The user is QA: propose, sc
 7. **The same everywhere.** Preset, save, people, settings and keys sit in the same place on every instrument
    (the shared shell); each instrument only draws its own face.
 
+8. **Guarantees live in the core, not in a review.** Whatever must hold on screen (stays in its window, fits its
+   panel, a drag lands on what it grabs) is made impossible to break in code: bounded where the value is
+   computed, owned by the shell and the building blocks, asserted by a test and the automatic checker. A review
+   round decides taste; it is not how bugs get caught. Why: `docs/LESSONS.md`.
+
 Words: the **badge** is the floating corner of a panel (👁 view, instrument icon, people). The **options zone**
 is an instrument's row of option icons (Geode's dock).

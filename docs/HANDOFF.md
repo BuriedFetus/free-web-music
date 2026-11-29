@@ -1,6 +1,24 @@
 # Handoff: Phases 1–3 (engine, collaboration, sequencer)
 
-## START HERE (2026-11-29): the UI revamp milestone
+## START HERE (2026-11-29, evening): the core first
+**Read `docs/LESSONS.md` first.** The maintainer and the agent agreed: before new instruments or features, the core
+must make UI mistakes impossible (step 1 of the roadmap in `docs/PLAN.md`, GitHub milestone **"Core guarantees: a
+new instrument can't break the UI"**): the instrument shell (#12), safe building blocks (#31), the instrument
+contract (#32), an automatic checker every instrument must pass (#24), tests that assert the guarantees (#25).
+Goal behind it: AI-generated instruments (step 3, #33) that need no review round. Then the UI revamp review rounds
+(step 2), then 800×480 (step 4, later).
+
+State at the end of 2026-11-29:
+- `main` has the UI revamp rounds 1–7, big-screen scaling, `npm run dev` on the network, Geode's room drags fixed at
+  any scale, double-click a panel's 👁 = full size.
+- **Round 8** (Mixer, Effects, Scope, manual) is on branch `review-views`, not merged; on the review page. Notes so
+  far: the manual is "perfect"; the Scope wave leaves its window → fixed through the core (#31), not patched. Open
+  questions there: big pictures in Effects, the gap before MASTER, the column under the badge.
+- Review page: claude.ai artifact "Geode Header Review" (notes in its database, collection `notes`). Screenshot
+  scripts: `design/review/` (`instruments.mjs`, `views.mjs`, `SIZE=1920x1080` for other screens).
+- Unit tests: 41 known failures from the revamp, to be rewritten as guarantee checks (#25).
+
+## Earlier (2026-11-29, morning): the UI revamp milestone
 GitHub milestone **"UI revamp: the instrument is the star"** (#8–#25) holds the work: rules (`docs/UI-RULES.md`, #8), built-and-awaiting-review items (#9–#11, #13), the instrument shell (#12, the real fix for the CSS stop-gap), open Piano roll / sentence notes (#14, #15), designer decisions (#16–#20, label `designer-decision`), review rounds still to do (#21–#23, label `review-round`), an automatic dead-space check (#24) and the tests (#25). Every UI change ships with a review round: before / after screenshots of every affected screen (full size + small panel) on the review page, the user pins notes. Tests may break during the revamp (agreed).
 
 ## Earlier (2026-11-28, night): panel headers and Geode after the user's review notes
