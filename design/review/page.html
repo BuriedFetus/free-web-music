@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geode Header Review</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm review desk, like a designer's markup tool.
+   IDEA: a light table: the studio's screenshots under glass, numbered pins on them.
+   PICTURE: the screenshot itself, large, with pins.
+   COLOUR and TYPE: the studio's own night blue; Claude's pins blue, your pins amber. Inter.
+   LAYOUT: screens list on top, screenshot left, notes right; stacks on narrow screens. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef1f5,#0b0e14);--panel:light-dark(#ffffff,#141924);--line:light-dark(#d5dbe4,#263042);
+  --ink:light-dark(#141821,#e6ecf5);--mute:light-dark(#5a6475,#8b97aa);
+  --me:light-dark(#1f6fd1,#5fb4ff);--you:light-dark(#c27c00,#ffc04d);--onpin:#0b0e14;--bad:light-dark(#c0392b,#ff6b5e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+header{padding:20px max(3vw,16px) 8px}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.1;margin:0 0 4px;text-wrap:balance}
+header p{margin:0;color:var(--mute);max-width:80ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;padding:12px max(3vw,16px)}
+.tabs button,.seg button,.btn{font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
+.tabs button[aria-pressed=true],.seg button[aria-pressed=true]{background:var(--me);border-color:var(--me);color:#fff}
+.btn:focus-visible,.tabs button:focus-visible,.seg button:focus-visible,.pin:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;padding:0 max(3vw,16px) 32px;align-items:start}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px}
+.bar .hint{color:var(--mute);font-size:14px;flex:1 1 220px}
+.seg{display:flex;gap:4px}
+.shot{position:relative;cursor:crosshair;line-height:0;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.shot img{width:100%;height:auto;display:block;user-select:none;-webkit-user-drag:none}
+.pin{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;
+  font:800 13px/1 Inter,sans-serif;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.5);padding:0;color:var(--onpin)}
+.pin.me{background:var(--me);color:#fff}.pin.you{background:var(--you)}
+.pin.hot{transform:translate(-50%,-50%) scale(1.3);z-index:3}
+.shot .pin.me{width:20px;height:20px;font-size:10px;border-width:1px;opacity:.7}
+.shot .pin.me:hover,.shot .pin.me.hot{opacity:1}
+.shot.nomine .pin.me{display:none}
+.rules{margin:0;padding-left:18px;font-size:14px;color:var(--mute)}
+.rules li{margin:4px 0}.rules b{color:var(--ink)}
+.tabs .older{opacity:.75}
+.compose{position:absolute;z-index:5;width:min(300px,80%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;line-height:1.4;box-shadow:0 8px 30px rgba(0,0,0,.45);cursor:default}
+.compose textarea{width:100%;min-height:80px;font:16px Inter,sans-serif;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px;resize:vertical}
+.compose .row{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}
+.btn.go{background:var(--you);border-color:var(--you);color:var(--onpin)}
+aside{display:grid;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.card h2{font-size:15px;margin:0 0 8px}
+.note{display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.note:first-of-type{border-top:0}
+.note .pin{position:static;transform:none}
+.note.hot{background:color-mix(in srgb,var(--me) 10%,transparent);border-radius:8px}
+.note b{display:block;font-size:14px}
+.note p{margin:2px 0 0;font-size:14px;color:var(--mute);white-space:pre-wrap;overflow-wrap:anywhere}
+.note .acts{display:flex;gap:8px;margin-top:4px}
+.note .acts button{background:none;border:0;padding:0;color:var(--mute);font:600 13px Inter,sans-serif;cursor:pointer;text-decoration:underline}
+.empty{color:var(--mute);font-size:14px;margin:0}
+.status{font-size:13px;color:var(--mute)}
+.status.bad{color:var(--bad)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.pin{width:24px;height:24px;font-size:11px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Round 4: every instrument, before and after the rules</h1>
+  <p>My proposal for all six instruments, using the rules on the right (switch Before / After). Older rounds are behind "Show older rounds", with your notes on them. Real screenshots at your screen size (1024×768). <b style="color:var(--me)">Blue pins</b> are my reasons. <b style="color:var(--you)">Click anywhere on a screenshot</b> to drop an amber pin with your own note. Your notes are saved and I can read them.</p>
+</header>
+<nav class="tabs" id="tabs" aria-label="Screens"></nav>
+<main>
+  <section class="stage">
+    <div class="bar">
+      <span class="hint" id="hint"></span>
+      <div class="seg" id="seg" role="group" aria-label="Before or after"></div>
+      <button class="btn" id="hidemine" type="button" aria-pressed="false">Hide my pins</button>
+    </div>
+    <div class="shot" id="shot"><img id="img" alt=""></div>
+  </section>
+  <aside>
+    <div class="card"><h2>The rules I applied (docs/UI-RULES.md)</h2>
+      <ol class="rules">
+        <li><b>The instrument is the star.</b> It fills the view; no frame inside a frame, no empty rows.</li>
+        <li><b>Icons, not words.</b> No sentences on screen; explanations in tooltips.</li>
+        <li><b>No repeated information.</b> The badge says the name; no name plates.</li>
+        <li><b>Settings behind an icon</b> that opens tiles or a menu (preset, Pattern, ⚙).</li>
+        <li><b>Everything fits</b> its panel, and fills it. Small panels drop the keys.</li>
+        <li><b>Hands keep their room.</b> New controls go into an existing icon's menu.</li>
+        <li><b>The same everywhere:</b> badge, preset, people in the same place on every instrument.</li>
+      </ol>
+      <p class="empty" style="margin-top:6px">Pin a rule you disagree with on any screenshot, e.g. "rule 5 is wrong here".</p></div>
+    <div class="card"><h2>My reasons on this screen</h2><div id="mine"></div></div>
+    <div class="card"><h2>Your notes on this screen</h2><div id="yours"></div>
+      <p class="status" id="status">Loading saved notes…</p></div>
+    <div class="card"><h2>All your notes</h2><p class="empty" id="count">None yet.</p>
+      <button class="btn" id="copy" type="button">Copy all notes as text</button></div>
+  </aside>
+</main>
+<script>
+{
+const VIEWS = [
+  {"id": "r4-basalt", "round": 4, "name": "Basalt", "hint": "Basalt at full size (Tab). Before = today’s studio, After = my proposal.", "shots": {"before": "img/r4b-basalt-full.png", "after": "img/r4a-basalt-full.png"}, "pins": {"after": [[14.5, 11.5, "Badge: 👁 · name · you", "The panel’s corner says which instrument and who is on it. The name plate (BASALT, GARNET…) and the face inside the instrument are gone (rule 3)."], [91.5, 18.5, "Preset: one icon", "The ‹ 01 Lava Bass › Save row is now this icon (01); its menu holds ‹ name ›, 💾 and your presets (rule 4)."], [80, 10, "No SEND knobs", "Reverb / Delay sends live in the Mixer (same values). Rule 3: one place."], [79.5, 30, "Free / Retrig / Poly", "The sentence under them (\"Free: runs on its own…\") is now each button’s tooltip (rule 2)."], [50, 98, "Keys get the leftover height", "Rule 1/5: the instrument fills the view; what is left goes to the keys (up to a sensible size)."]]}},
+  {"id": "r4-basalt-small", "round": 4, "name": "Basalt · small", "hint": "The four panels, Basalt in the Device panel.", "shots": {"before": "img/r4b-basalt-panels.png", "after": "img/r4a-basalt-panels.png"}, "pins": {"after": [[75, 47, "The whole Basalt, smaller", "Rule 5: a small panel shows the whole instrument (no keys), not the top of it. You said you would try this “window in a window” for a few minutes while playing."]]}},
+  {"id": "r4-garnet", "round": 4, "name": "Garnet", "hint": "Garnet at full size (Tab). Before = today’s studio, After = my proposal.", "shots": {"before": "img/r4b-garnet-full.png", "after": "img/r4a-garnet-full.png"}, "pins": {"after": [[14.5, 11.5, "Badge: 👁 · name · you", "The panel’s corner says which instrument and who is on it. The name plate (BASALT, GARNET…) and the face inside the instrument are gone (rule 3)."], [82.5, 14, "Preset: one icon", "Same as every instrument: 01, its menu holds ‹ name › and 💾."], [50, 96, "Honest: still empty here", "About 70 px left under the neck. The neck could grow taller (more room to strum), or nothing. Your call."], [30, 58, "Sentences gone", "\"Chord guide: press a note…\" and \"C major (the song has no key…)\" are no longer on screen (rule 2). Should they become tooltips on Chord guide / the key, or go?"]]}},
+  {"id": "r4-garnet-small", "round": 4, "name": "Garnet · small", "hint": "The four panels, Garnet in the Device panel.", "shots": {"before": "img/r4b-garnet-panels.png", "after": "img/r4a-garnet-panels.png"}, "pins": {"after": [[75, 47, "The whole Garnet, smaller", "Rule 5: a small panel shows the whole instrument (no keys), not the top of it. You said you would try this “window in a window” for a few minutes while playing."]]}},
+  {"id": "r4-opal", "round": 4, "name": "Opal", "hint": "Opal at full size (Tab). Before = today’s studio, After = my proposal.", "shots": {"before": "img/r4b-opal-full.png", "after": "img/r4a-opal-full.png"}, "pins": {"after": [[14.5, 11.5, "Badge: 👁 · name · you", "The panel’s corner says which instrument and who is on it. The name plate (BASALT, GARNET…) and the face inside the instrument are gone (rule 3)."], [87, 16, "Preset: one icon", "Same icon as every instrument."], [51, 68, "Sentence → (?)", "\"Press Assign, then click a knob…\" is now the tooltip of this small (?). While assigning, the \"Now click the knob…\" line still shows (it is live feedback)."], [50, 98, "Keys get the leftover height", "Same rule as Basalt."]]}},
+  {"id": "r4-opal-small", "round": 4, "name": "Opal · small", "hint": "The four panels, Opal in the Device panel.", "shots": {"before": "img/r4b-opal-panels.png", "after": "img/r4a-opal-panels.png"}, "pins": {"after": [[75, 47, "The whole Opal, smaller", "Rule 5: a small panel shows the whole instrument (no keys), not the top of it. You said you would try this “window in a window” for a few minutes while playing."]]}},
+  {"id": "r4-quartz", "round": 4, "name": "Quartz", "hint": "Quartz at full size (Tab). Before = today’s studio, After = my proposal.", "shots": {"before": "img/r4b-quartz-full.png", "after": "img/r4a-quartz-full.png"}, "pins": {"after": [[14.5, 11.5, "Badge: 👁 · name · you", "The panel’s corner says which instrument and who is on it. The name plate (BASALT, GARNET…) and the face inside the instrument are gone (rule 3)."], [86.5, 16, "Preset: one icon", "Same icon as every instrument."], [58.5, 70.4, "Sentence → (?)", "Same as Opal: the Assign explanation is a tooltip."], [50, 98, "Keys get the leftover height", "Same rule as Basalt."]]}},
+  {"id": "r4-quartz-small", "round": 4, "name": "Quartz · small", "hint": "The four panels, Quartz in the Device panel.", "shots": {"before": "img/r4b-quartz-panels.png", "after": "img/r4a-quartz-panels.png"}, "pins": {"after": [[75, 47, "The whole Quartz, smaller", "Rule 5: a small panel shows the whole instrument (no keys), not the top of it. You said you would try this “window in a window” for a few minutes while playing."]]}},
+  {"id": "r4-flint", "round": 4, "name": "Flint", "hint": "Flint at full size (Tab). Before = today’s studio, After = my proposal.", "shots": {"before": "img/r4b-flint-full.png", "after": "img/r4a-flint-full.png"}, "pins": {"after": [[14.5, 11.5, "Badge: 👁 · name · you", "The panel’s corner says which instrument and who is on it. The name plate (BASALT, GARNET…) and the face inside the instrument are gone (rule 3)."], [94, 19, "Preset (kit): one icon", "Same icon; for Flint it holds the kits."], [44.5, 52, "Pads grow", "Rule 1: the pads are what you play, so they take the height."], [73, 80, "Honest: empty here", "The right side has room left. Idea: this is where a pad’s own controls could grow (bigger knobs), or the pad’s steps. Your call."], [22, 97, "Sentences gone", "\"Accent: how much louder…\", \"Round and warm…\" (now the tooltip of each Character) and \"Sample: later…\" are off the screen."]]}},
+  {"id": "r4-flint-small", "round": 4, "name": "Flint · small", "hint": "The four panels, Flint in the Device panel.", "shots": {"before": "img/r4b-flint-panels.png", "after": "img/r4a-flint-panels.png"}, "pins": {"after": [[75, 47, "The whole Flint, smaller", "Rule 5: a small panel shows the whole instrument (no keys), not the top of it. You said you would try this “window in a window” for a few minutes while playing."]]}},
+  {"id": "r4-geode", "round": 4, "name": "Geode", "hint": "Geode at full size (Tab). Before = today’s studio, After = my proposal.", "shots": {"before": "img/r4b-geode-full.png", "after": "img/r4a-geode-full.png"}, "pins": {"after": [[14.5, 11.5, "Badge: 👁 · name · you", "The panel’s corner says which instrument and who is on it. The name plate (BASALT, GARNET…) and the face inside the instrument are gone (rule 3)."], [81.8, 62, "Preset: one dock icon", "Your round-3 note: one icon, in the dock; its menu holds ‹ name › and 💾. Called Preset (not Sound)."], [33, 12, "TEMPERATURE moved", "It slid right so the badge does not cover it. No top padding, no empty row (your 5 km notes)."], [69, 61, "Question: this status line", "\"Empty: click Mica to record…\" is the only hint for a new person. Keep it (it disappears once there is a tape), or move it into Mica’s tooltip?"], [50, 98, "Keys: full width", "No frame, no footer sentence, no side bands: the room and the keys use the whole view."]]}},
+  {"id": "r4-geode-small", "round": 4, "name": "Geode · small", "hint": "The four panels, Geode in the Device panel.", "shots": {"before": "img/r4b-geode-panels.png", "after": "img/r4a-geode-panels.png"}, "pins": {"after": [[75, 47, "The whole Geode, smaller", "Rule 5: a small panel shows the whole instrument (no keys), not the top of it. You said you would try this “window in a window” for a few minutes while playing."]]}},
+  { id: 'r3-panels', name: 'Round 3 · Four panels', hint: 'After your round-2 notes. The normal studio (Mixer in panel 4).', shots: { after: 'img/r3-studio-mixer.png' },
+    pins: { after: [
+      [3.5, 11.5, '👁 is a floating badge', 'Your note: a full row for one icon was too much. The 👁 (and the instrument icon) now float in the panel\'s corner; there is no header row any more.'],
+      [24, 22, 'Every TRACK, smaller', 'Your note: scaling. The Song arrangement shrinks to fit its panel, so every TRACK and instrument shows, even if small.'],
+      [75, 33, 'The whole instrument', 'Your note: the instrument scales to its panel. Small panels hide the keys; full size (Tab) shows them.'],
+      [20, 54, 'Piano roll toolbar', 'One row: 🗑 · + · Groove ▾ · Snap · Fold · − 🔍 + · Lanes. No "Basalt · TRACK 1 plays", no pattern buttons, no Copy (see "Round 3 · Piano roll").'],
+      [55, 54, 'Room for the badge', 'Views without a toolbar (Mixer, Library, Effects, Scope) start just under the 👁.'],
+    ] } },
+  { id: 'r3-geode', name: 'Round 3 · Geode', hint: 'Geode at full size (Tab).', shots: { after: 'img/r3-geode.png' },
+    pins: { after: [
+      [74.5, 57, 'Preset icon', 'Your note: the preset as an icon, here. 01 = the sound now; click it for the pop-up (next screen).'],
+      [79.3, 57, '💾 Save', 'Your note: a button with a floppy disk. It opens the same Save box as before (name, save as new, my presets).'],
+      [16, 16.5, 'No name plate', 'Your note: the GEODE name and "Sampler · Geode" are gone; the badge (top left) says which instrument this is.'],
+    ] } },
+  { id: 'r3-sound', name: 'Round 3 · Sound pop-up', hint: 'Click the preset icon.', shots: { after: 'img/r3-geode-sound.png' },
+    pins: { after: [[33, 50, '‹ 01 Cosy Room ›', 'Steps through the sounds, like the other dock pop-ups. Click the icon again (or Esc) to close.']] } },
+  { id: 'r3-roll', name: 'Round 3 · Piano roll', hint: 'Full size, with the Pattern menu open.', shots: { after: 'img/r3-roll.png' },
+    pins: { after: [
+      [16.4, 11, '🗑 Trash', 'Your note: a trash icon. It takes the pattern out of this TRACK (the TRACK goes silent); the pattern itself stays in the menu.'],
+      [20.4, 11, '+ New', 'Your note: just [+].'],
+      [26.5, 11, 'Groove ▾ = Pattern menu', 'Your notes: one drop-down for the pattern options, showing the current pattern\'s name.'],
+      [11, 17.2, 'The patterns, in the menu', 'Your note: with 10 patterns the buttons took too much space. They live in the Pattern menu now, with Duplicate.'],
+      [17.3, 17.2, 'Duplicate', 'Your note: Copy is called Duplicate and sits in the Pattern menu. The old "Duplicate pattern" (twice as long) is renamed Double length (below).'],
+      [44.5, 11, 'Fold', 'Your note: just "Fold".'],
+      [78.6, 11, '− 🔍 +', 'Your note: a magnifying glass between − and +. The percentage is in its tooltip.'],
+    ] } },
+  { id: 'r3-insts', name: 'Round 3 · Instruments', hint: 'Click the instrument icon in the badge.', shots: { after: 'img/r3-insts.png' },
+    pins: { after: [[72, 20.5, 'Small squares, your names', 'Your notes: smaller, and the name you gave it (call one "Kick 2" and the tile says Kick 2). No extra label under it.']] } },
+  { id: 'r3-confirm', name: 'Round 3 · Remove?', hint: 'Right-click a tile.', shots: { after: 'img/r3-confirm.png' },
+    pins: { after: [[57, 20.8, '🗑 / ✕', 'Your notes: the name, a trash bin to remove, an ✕ to cancel. Same small square as the tile.']] } },
+  { id: 'r3-menu', name: 'Round 3 · ☰ menu', hint: 'Click ☰.', shots: { after: 'img/r3-menu.png' },
+    pins: { after: [[42.4, 15, 'Key binds', 'Your note: renamed from Keys.']] } },
+  { id: 'r2-geode', name: 'Round 2 · Geode', hint: 'After your notes. The Device panel at full size (Tab).', shots: { after: 'img/r2-geode.png' },
+    pins: { after: [
+      [82.3, 69, 'Preset: in the digital screen', 'Your note: the preset belongs in the instrument\'s screen (the black box), not in the drawn room. It sits bottom right, beside the dock: ‹ › and SAVE under the name.'],
+      [9.3, 69, 'Dock: room to grow', 'Your note: the dock can grow. The dock and the preset share one row; if the dock gets more icons, the preset moves above it instead of squeezing it.'],
+      [50, 90, 'Keys: full height again', 'Your note: the row I had put above the keys took space from them. It is gone, so the keys are as big as before.'],
+      [6, 17, 'Name: still small', 'Unchanged from round 1.'],
+      [3.4, 11.2, 'New panel header', 'See "Round 2 · Views" and "Instruments": 👁, the instrument icon, then its name.'],
+    ] } },
+  { id: 'r2-views', name: 'Round 2 · Views (👁)', hint: 'Click the 👁 at the start of any panel header.', shots: { after: 'img/r2-views.png' },
+    pins: { after: [
+      [51.5, 11.2, '👁 replaces "Device ▾"', 'Your note: smaller, an icon to switch view (an eye), opening panels like the ☰ menu with pictures instead of a name list.'],
+      [87.5, 21.5, 'The one shown now', 'Outlined. Effects still brings the Mixer beside it.'],
+    ] } },
+  { id: 'r2-insts', name: 'Round 2 · Instruments', hint: 'Click the instrument icon (here GEODE) in the Device or Piano roll header.', shots: { after: 'img/r2-insts.png' },
+    pins: { after: [
+      [55.7, 11.2, 'Instrument icon', 'Your note: an instrument icon; clicking it shows the song\'s instruments and the [+]. It replaces the row of tabs. The name beside it says which one is shown.'],
+      [60.6, 33, '[+] add one', 'Your note: a small [+]. It opens the list of instruments to add, in the same pop-up (next screens). "+ Add instrument" and "Remove" are gone from the header.'],
+      [90, 18, 'The one shown now', 'Outlined. Click another tile to switch. People on an instrument show as a small face on its tile.'],
+    ] } },
+  { id: 'r2-confirm', name: 'Round 2 · Remove?', hint: 'Right-click an instrument tile (or press Del on it).', shots: { after: 'img/r2-confirm.png' },
+    pins: { after: [
+      [54, 18.5, 'Right-click asks first', 'Your note: right-click deletes, with an "are you sure". Remove takes it out of the song (Undo in the message that follows still brings it back); Keep cancels.'],
+    ] } },
+  { id: 'r2-add', name: 'Round 2 · Add list', hint: 'The [+] tile.', shots: { after: 'img/r2-addlist.png' },
+    pins: { after: [
+      [55.4, 18.6, '← back to the tiles', 'The add list opens inside the same pop-up. The Song arrangement\'s own "+ Add instrument" opens this same list.'],
+    ] } },
+  { id: 'r2-panels', name: 'Round 2 · Four panels', hint: 'The normal studio.', shots: { after: 'img/r2-studio.png' },
+    pins: { after: [
+      [30, 11.2, 'Header: short now', 'Your notes: gone are + Add instrument, Remove, ⟷ and ⤢ (Tab does full size). Each header is 👁, the instrument icon where it matters, and a few words.'],
+      [77, 41, 'Small panel: a weak spot', 'The dock already did not fit in a small panel. The preset wraps above it, over the room. Ideas welcome: hide it here, or a small "sound" icon in the dock?'],
+      [95, 11.2, 'Question: touch screens', 'Without ⤢ there is no full size on a touch screen (Tab needs a keyboard). Double-clicking a pattern or instrument still opens full size. Is that enough?'],
+    ] } },
+  { id: 'r2-menu', name: 'Round 2 · ☰ menu', hint: 'Click ☰.', shots: { after: 'img/r2-menu.png', },
+    pins: { after: [
+      [42.4, 15, 'Keys › (your [?])', 'Your note: a [?] icon that shows the keys, instead of the list written in the menu.'],
+      [10, 30, 'Session ›', 'From round 1: the old top row, hidden here.'],
+    ] } },
+  { id: 'r2-keys', name: 'Round 2 · Keys', hint: '☰ → Keys.', shots: { after: 'img/r2-keys.png' },
+    pins: { after: [[25, 23, 'Only when you ask', 'The same key caps as before, behind the [?] tile. ← goes back to the menu.']] } },
+  { id: 'geode', name: 'Round 1 · Geode at full size', hint: 'The Device panel at full size (Tab).', shots: { after: 'img/after-geode.png' },
+    pins: { after: [
+      [2.6, 14.5, 'Name, smaller', 'GEODE is now 20 px on one line (was 40 px on two). You asked for it smaller; the person avatar stays beside it.'],
+      [88, 19.5, 'SEND knobs: gone', 'They were here. The door (pin 3) sets the same Reverb and Delay sends, and the Mixer still shows them. Nothing was lost, so I didn\'t show them twice.'],
+      [55.3, 47.5, 'The door = the sends', 'Pull it left to open: Reverb and Delay go up. Push it back to close.'],
+      [68.5, 84.4, 'Preset: outside the room', 'Your second ask: bottom right, just above the keys, out of the room. It sits on its own short row, right-aligned, in the usual instrument look (screen + ‹ › + Save).'],
+      [49, 95, 'Keys came up', 'The old header was about 190 px tall (big name, SEND knobs, preset row). Now about 30 px, plus the 50 px preset row: the keys sit ~140 px higher, on screen at 1024×768.'],
+    ] } },
+  { id: 'panels', name: 'Round 1 · Four panels', hint: 'The normal studio, with Geode in the Device panel.', shots: { before: 'img/before-studio.png', after: 'img/after-studio.png' },
+    pins: {
+      before: [
+        [9, 3, 'The old row', '"free-web-music · harness", who you are, how to join, the skins. You said none of it is useful day to day.'],
+        [87, 31, 'SEND knobs', 'Took the top right of Geode.'],
+        [80, 41, 'Preset row', 'Pushed the room below the panel\'s fold: you saw only the room\'s top edge.'],
+      ],
+      after: [
+        [2.7, 3.5, 'Old row: in ☰', 'The top bar is now the first row. Everything from the old row is in ☰ → Session.'],
+        [55, 20.6, 'Room right under the name', 'In the small panel the room now starts right away, instead of below the fold.'],
+        [73, 48.8, 'Preset is below the fold here', 'Honest downside: in the small panel you have to scroll down to reach the preset (it\'s below the room now). At full size it\'s on screen. Tell me if that bothers you.'],
+      ] } },
+  { id: 'menu', name: 'Round 1 · ☰ menu', hint: 'Click ☰ (top left).', shots: { before: 'img/before-menu.png', after: 'img/after-menu.png' },
+    pins: { before: [[42, 15.6, 'Two tiles', 'My look and Reset panels only.']],
+      after: [[42.4, 15.6, 'New tile: Session ›', 'Opens a sub-menu (next screen). The host app decides the label and what\'s inside: here the harness, later your friend\'s app. The studio itself never needs to know about it.']] } },
+  { id: 'session', name: 'Round 1 · Session', hint: 'The sub-menu.', shots: { after: 'img/after-session.png' },
+    pins: { after: [
+      [4, 11, '← Back', 'Returns to the menu; Esc or a click outside closes everything.'],
+      [12, 21, 'The old row\'s content', 'Who you are, how another computer joins, and the Default / Flat / Brand skins. The "free-web-music · harness" name is small at the bottom.'],
+    ] } },
+];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let view = VIEWS[0], side = 'after', hot = null, notes = [], db = null, col = null, showOld = false, hideMine = false;
+try { const h = location.hash.slice(1); const v = VIEWS.find((x) => x.id === h); if (v) view = v; } catch {}
+
+const LS = 'geode-review-notes';
+const lsLoad = () => { try { return JSON.parse(localStorage.getItem(LS) || '[]'); } catch { return []; } };
+const lsSave = () => { try { localStorage.setItem(LS, JSON.stringify(notes)); } catch {} };
+
+function render() {
+  const shown = VIEWS.filter((v) => v.round === 4 || showOld || v === view);
+  $('tabs').innerHTML = shown.map((v) => `<button type="button" class="${v.round === 4 ? '' : 'older'}" data-v="${v.id}" aria-pressed="${v === view}">${esc(v.name)}${countFor(v.id) ? ` · ${countFor(v.id)}` : ''}</button>`).join('')
+    + `<button type="button" data-old="1" aria-pressed="${showOld}">${showOld ? 'Hide older rounds' : 'Show older rounds'}</button>`;
+  $('shot').classList.toggle('nomine', hideMine);
+  $('hidemine').setAttribute('aria-pressed', String(hideMine));
+  $('hidemine').textContent = hideMine ? 'Show my pins' : 'Hide my pins';
+  const sides = Object.keys(view.shots);
+  if (!view.shots[side]) side = 'after';
+  $('seg').innerHTML = sides.length > 1 ? ['before', 'after'].map((s) => `<button type="button" data-s="${s}" aria-pressed="${s === side}">${s === 'before' ? 'Before' : 'After'}</button>`).join('') : '';
+  $('hint').textContent = view.hint + ' Click the picture to add a note.';
+  $('img').src = view.shots[side];
+  $('img').alt = `${view.name}, ${side}`;
+  const mine = view.pins[side] || [];
+  const yours = notes.filter((n) => n.view === view.id && n.side === side).sort((a, b) => a.at - b.at);
+  const shot = $('shot');
+  shot.querySelectorAll('.pin').forEach((p) => p.remove());
+  mine.forEach(([x, y, t], i) => shot.insertAdjacentHTML('beforeend', `<button type="button" class="pin me${hot === 'm' + i ? ' hot' : ''}" data-k="m${i}" style="left:${x}%;top:${y}%" aria-label="${esc(t)}">${i + 1}</button>`));
+  yours.forEach((n, i) => shot.insertAdjacentHTML('beforeend', `<button type="button" class="pin you${hot === n.id ? ' hot' : ''}" data-k="${esc(n.id)}" style="left:${+n.x}%;top:${+n.y}%" aria-label="Your note ${i + 1}">${String.fromCharCode(65 + (i % 26))}</button>`));
+  $('mine').innerHTML = mine.length ? mine.map(([, , t, d], i) => `<div class="note${hot === 'm' + i ? ' hot' : ''}" data-k="m${i}"><span class="pin me">${i + 1}</span><div><b>${esc(t)}</b><p>${esc(d)}</p></div></div>`).join('') : '<p class="empty">Nothing on this one.</p>';
+  $('yours').innerHTML = yours.length ? yours.map((n, i) => `<div class="note${hot === n.id ? ' hot' : ''}" data-k="${esc(n.id)}"><span class="pin you">${String.fromCharCode(65 + (i % 26))}</span><div><p>${esc(n.text)}</p><div class="acts"><button type="button" data-edit="${esc(n.id)}">Edit</button><button type="button" data-del="${esc(n.id)}">Delete</button></div></div></div>`).join('') : '<p class="empty">Click the screenshot where you want to comment.</p>';
+  $('count').textContent = notes.length ? `${notes.length} note${notes.length > 1 ? 's' : ''} across ${new Set(notes.map((n) => n.view)).size} screen(s).` : 'None yet.';
+}
+const countFor = (id) => notes.filter((n) => n.view === id).length;
+
+function compose(x, y, existing) {
+  closeCompose();
+  const shot = $('shot');
+  const left = Math.min(x, 60), top = Math.min(y, 70);
+  shot.insertAdjacentHTML('beforeend', `<form class="compose" id="compose" style="left:${left}%;top:${top}%">
+    <textarea id="ctext" aria-label="Your note" placeholder="What should change here?"></textarea>
+    <div class="row"><button type="button" class="btn" id="ccancel">Cancel</button><button type="submit" class="btn go">Save note</button></div></form>`);
+  $('ctext').value = existing ? existing.text : '';
+  $('ctext').focus();
+  $('ccancel').onclick = (e) => { e.stopPropagation(); closeCompose(); };
+  $('compose').onclick = (e) => e.stopPropagation();
+  $('compose').onsubmit = async (e) => {
+    e.preventDefault();
+    const text = $('ctext').value.trim();
+    if (!text) return closeCompose();
+    const n = existing ? { ...existing, text } : { id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), view: view.id, side, x: +x.toFixed(2), y: +y.toFixed(2), text, at: Date.now() };
+    closeCompose();
+    notes = existing ? notes.map((m) => (m.id === n.id ? n : m)) : [...notes, n];
+    hot = n.id;
+    render();
+    await persist(n);
+  };
+}
+const closeCompose = () => $('compose')?.remove();
+
+async function persist(n, del) {
+  lsSave();
+  if (!col) return;
+  try {
+    if (del) await col.doc(n.id).delete();
+    else await col.doc(n.id).set({ view: n.view, side: n.side, x: n.x, y: n.y, text: n.text, at: n.at });
+    setStatus('Saved. Claude can read it.');
+  } catch (e) {
+    setStatus('Could not save to the shared notes (' + (e && e.code || 'error') + '). It is kept in this browser; use Copy all notes.', true);
+  }
+}
+const setStatus = (t, bad) => { $('status').textContent = t; $('status').className = 'status' + (bad ? ' bad' : ''); };
+
+$('hidemine').onclick = () => { hideMine = !hideMine; render(); };
+$('tabs').onclick = (e) => {
+  if (e.target.closest('[data-old]')) { showOld = !showOld; render(); return; }
+  const b = e.target.closest('[data-v]'); if (!b) return;
+  view = VIEWS.find((v) => v.id === b.dataset.v); hot = null; closeCompose();
+  try { history.replaceState(null, '', '#' + view.id); } catch {}
+  render();
+};
+$('seg').onclick = (e) => { const b = e.target.closest('[data-s]'); if (!b) return; side = b.dataset.s; hot = null; closeCompose(); render(); };
+$('shot').onclick = (e) => {
+  const p = e.target.closest('.pin');
+  if (p) { hot = p.dataset.k; render(); document.querySelector(`.note[data-k="${CSS.escape(hot)}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); return; }
+  if (e.target.closest('#compose')) return;
+  const r = $('img').getBoundingClientRect();
+  compose(((e.clientX - r.left) / r.width) * 100, ((e.clientY - r.top) / r.height) * 100);
+};
+document.querySelector('aside').onclick = (e) => {
+  const ed = e.target.closest('[data-edit]'), dl = e.target.closest('[data-del]');
+  if (ed) { const n = notes.find((m) => m.id === ed.dataset.edit); if (n) compose(n.x, n.y, n); return; }
+  if (dl) { const n = notes.find((m) => m.id === dl.dataset.del); notes = notes.filter((m) => m !== n); render(); if (n) persist(n, true); return; }
+  const c = e.target.closest('.note[data-k]'); if (c) { hot = c.dataset.k; render(); }
+};
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCompose(); });
+$('copy').onclick = async () => {
+  const txt = VIEWS.map((v) => {
+    const ns = notes.filter((n) => n.view === v.id);
+    return ns.length ? `## ${v.name}\n` + ns.map((n) => `- (${n.side}, at ${Math.round(n.x)}% across, ${Math.round(n.y)}% down) ${n.text}`).join('\n') : '';
+  }).filter(Boolean).join('\n\n') || 'No notes.';
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy failed: select the notes by hand'; }
+  setTimeout(() => ($('copy').textContent = 'Copy all notes as text'), 2000);
+};
+
+notes = lsLoad();
+render();
+const timer = setTimeout(() => setStatus('Shared notes not reachable yet; your notes are kept in this browser.', true), 10000);
+(async () => {
+  try { db = window.claude?.use ? await window.claude.use('db') : null; } catch { db = null; }
+  if (!db) { clearTimeout(timer); setStatus('Notes are kept in this browser only. Use Copy all notes to send them to me.', true); return; }
+  col = db.collection('notes');
+  col.onSnapshot((snap) => {
+    clearTimeout(timer);
+    const remote = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    const ids = new Set(remote.map((n) => n.id));
+    const localOnly = notes.filter((n) => !ids.has(n.id));
+    notes = [...remote, ...localOnly];
+    lsSave();
+    localOnly.forEach((n) => persist(n));
+    setStatus(snap.metadata.fromCache ? 'Loading saved notes…' : 'Notes are saved where Claude can read them.');
+    render();
+  }, (e) => { clearTimeout(timer); setStatus('Shared notes unavailable (' + (e && e.code) + '). Kept in this browser; use Copy all notes.', true); });
+})();
+}
+</script>
+</body>
+</html>
