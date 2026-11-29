@@ -136,7 +136,7 @@
 /* the panel header is a small badge floating in the panel's top-left corner (no row of its own):
    👁 and, on the Device and Piano roll, the instrument icon. Each view leaves that corner free. */
 .fwm-pane { position: relative; --fwm-ph-w: 52px; }
-.fwm-pane.has-inst { --fwm-ph-w: 132px; }
+.fwm-pane.has-inst { --fwm-ph-w: 170px; }
 .fwm-ph { position: absolute; top: 6px; left: 6px; z-index: 6; display: flex; align-items: center; gap: 4px; padding: 3px;
   border: 1px solid var(--fwm-line); border-radius: calc(10px * var(--fwm-round)); background: color-mix(in srgb, var(--fwm-panel) 88%, transparent);
   box-shadow: 0 calc(2px * var(--fwm-depth)) calc(8px * var(--fwm-depth)) color-mix(in srgb, var(--fwm-ink) 18%, transparent); }
@@ -144,7 +144,6 @@
 .fwm-ph .fwm-instbtn { height: 32px; }
 /* the corner each view keeps free for it */
 .fwm-pane .fwm-rl > .fwm-rtb:first-child { padding-left: calc(var(--fwm-ph-w) + 4px); }
-.fwm-pane .fwm-devwrap { padding-top: 46px; }
 .fwm-pane.pad-badge > .fwm-pb { padding-top: 46px; }
 .fwm-ph select, .fwm-rtb select, .fwm-lanehead select, .fwm-songkey select { font-weight: 600; font-size: 14px; background: var(--fwm-bg); border: 1px solid var(--fwm-line); border-radius: 8px; min-height: 34px; padding: 0 6px; }
 .fwm-ctx { font-size: 13px; color: var(--fwm-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
@@ -155,7 +154,7 @@
 .fwm-hint { font-size: 13px; opacity: .8; margin: 8px 0 0; }
 
 /* device panel */
-.fwm-devwrap { padding: 10px; }
+.fwm-devwrap { padding: 0; height: 100%; }
 .fwm-devwrap .fwm-secs { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
 .fwm-devnote { font-size: 13px; color: var(--fwm-mute); margin: 8px 2px 0; }
 .fwm-thumb { min-width: 80px; height: 42px; flex: none; border-radius: calc(6px * var(--fwm-round)); border: 0; cursor: pointer; padding: 0 8px; position: relative;
@@ -631,3 +630,30 @@
 .fwm-fit { position: relative; overflow: hidden; }
 .fwm-fit__in { transform-origin: top left; }
 .fwm-devwrap.is-small .fwm-perf, .fwm-devwrap.is-small .fwm-geode__foot { display: none; }
+
+/* ---------- the instrument shell in the studio (docs/UI-RULES.md) ----------
+   The instrument fills its panel: no case inside the panel, no name plate (the badge says it), people in the
+   badge, no SEND knobs (the Mixer has them; Geode's door), no sentences. What stays of the header row (Scope,
+   the preset icon) keeps its left end free for the badge. --fit-k is the instrument's scale in the panel. */
+.fwm-devwrap .fwm-fit--fill { height: 100%; }
+.fwm-devwrap .fwm-dev { border-radius: 0; box-shadow: none; min-height: 100%; }
+.fwm-devwrap .fwm-plate, .fwm-devwrap .fwm-who, .fwm-devwrap .fwm-sends, .fwm-devwrap .fwm-devnote, .fwm-devwrap .fwm-geode__foot { display: none; }
+.fwm-devwrap .fwm-dev > .fwm-dev__hdr { min-height: calc(44px / var(--fit-k, 1)); padding: 0 0 8px calc((var(--fwm-ph-w) + 10px) / var(--fit-k, 1)); flex-wrap: nowrap; }
+/* Geode: nothing left in its header row; the room fills the height, its TEMPERATURE readout moves clear of the badge */
+.fwm-devwrap .fwm-geode > .fwm-dev__hdr { display: none; }
+.fwm-fit--fill .fwm-geode { height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
+.fwm-fit--fill .fwm-geode__screen { height: auto; min-height: 0; }
+.fwm-devwrap .fwm-geode__hud:not(.fwm-geode__hud--r) { left: calc((var(--fwm-ph-w) + 4px) / var(--fit-k, 1)); top: 14px; }
+/* the badge's faces: who is on this instrument */
+.fwm-ph .fwm-av { width: 24px; height: 24px; font-size: 11px; border-width: 1px; }
+/* the preset icon and its menu (every instrument) */
+.fwm-presetpick { position: relative; flex: none; }
+.fwm-presetbtn { display: grid; justify-items: center; gap: 2px; min-width: 52px; height: 52px; padding: 4px 6px; border: 0; cursor: pointer;
+  border-radius: calc(10px * var(--fwm-round)); background: var(--dev-lcd); color: var(--dev-lcdink); font: 600 12px var(--fwm-font-screen); }
+.fwm-presetbtn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.fwm-presetbtn[aria-expanded=true] { outline: 2px solid var(--dev-acc); outline-offset: 1px; }
+.fwm-presetmenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; display: flex; align-items: center; gap: 6px; padding: 8px;
+  border-radius: calc(12px * var(--fwm-round)); background: var(--dev-case); border: 1px solid var(--dev-edge, var(--fwm-line));
+  box-shadow: 0 calc(10px * var(--fwm-depth)) calc(28px * var(--fwm-depth)) rgba(0,0,0,calc(.45 * var(--fwm-depth))); }
+.fwm-presetmenu .fwm-lcd { min-width: 14ch; white-space: nowrap; }
+.fwm-floppy { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }

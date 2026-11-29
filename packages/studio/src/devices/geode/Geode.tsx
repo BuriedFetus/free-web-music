@@ -531,14 +531,6 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     </div>
   );
   const POPS: Record<string, () => ReactNode> = {
-    preset: () => (
-      <>
-        <h3>Sound</h3>
-        <div className="fwm-preset fwm-geode__presets">
-          <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} parts="stepper" />
-        </div>
-      </>
-    ),
     temp: () => thermo,
     fan: () => (<><h3>Air · the window</h3>{row('air', 'Window')}<p>More open: a brighter filter, a whistle, and the blinds (and the sound) sway more.</p></>),
     room: () => (<><h3>Room</h3>{row('room', 'Size')}{row('wet', 'Wet')}{row('rug', 'Rug')}<p>Geode's own reverb. The room stretches into the distance as it grows. The rug soaks it up: a darker, shorter tail and duller echoes (drag its corner in the room).</p></>),
@@ -741,18 +733,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
               )}
               </Fragment>
             ))}
-          </div>
-          {/* the sound: an icon like the dock's (its pop-up steps through the presets) and a floppy disk to save */}
-          <div className="fwm-geode__dock fwm-geode__snd" role="toolbar" aria-label="Sound">
-            <button type="button" data-id="preset" aria-label="Sound" aria-expanded={pop === 'preset'}
-              data-tip="Sound" data-tip-more={`${String(presetIx + 1).padStart(2, '0')} ${GEODE_PRESETS[presetIx]?.name ?? ''}${edited ? ' (edited)' : ''}`}
-              onClick={() => { setZoom(false); setPop(pop === 'preset' ? null : 'preset'); }}>
-              <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="7" width="22" height="18" rx="3" /><path d="M10 13h12M10 18h8" /></svg>
-              {String(presetIx + 1).padStart(2, '0')}
-            </button>
-            <span className="fwm-preset fwm-geode__save">
-              <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']}
-                parts="save" saveIcon={<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 5h15l5 5v17H7z" /><rect x="11" y="5" width="9" height="7" /><rect x="11" y="18" width="11" height="8" rx="1" /></svg>} />
+            {/* the preset: one icon in the dock; its menu holds ‹ name › and 💾 */}
+            <span className="fwm-preset fwm-geode__preset">
+              <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} asIcon />
             </span>
           </div>
           </div>

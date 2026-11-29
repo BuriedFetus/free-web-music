@@ -76,12 +76,16 @@ export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: bool
   const cats = [...new Set(LIBRARY.map((d) => d.category))];
 
   return (
-    <div className="fwm-pop fwm-instpick" ref={pop.box}>
+    <div className="fwm-pop fwm-instpick" ref={pop.box} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
       <button type="button" className="fwm-instbtn" aria-haspopup="dialog" aria-expanded={pop.open}
         aria-label={cur ? `Instrument: ${cur.name}` : 'Instruments'} data-tip={cur ? cur.name : 'Instruments'}
         data-tip-more="Click: the song's instruments, and + to add one" onClick={toggle}>
         {cur ? <i className="fwm-thumb fwm-thumb--icon" data-device={cur.device} aria-hidden="true">{cur.name}</i> : <Icon id="plus" />}
       </button>
+      {/* who is on this instrument: you, then the others (they used to sit inside the instrument) */}
+      {cur && [{ id: 'me', name: st.user.name, color: st.user.color }, ...peers.filter((p) => p.track === cur.id).map((p) => ({ id: String(p.clientId), name: p.user.name, color: p.user.color }))].map((f) => (
+        <span key={f.id} className="fwm-av" style={{ background: f.color }} title={f.name}>{f.name[0]}</span>
+      ))}
       {pop.open && (
         <div className="fwm-popbox fwm-menu fwm-insts" style={pop.fixedAt(pop.box.current)} role="dialog" aria-label={mode === 'add' ? 'Add an instrument' : 'Instruments in the song'}>
           {mode === 'song' ? (

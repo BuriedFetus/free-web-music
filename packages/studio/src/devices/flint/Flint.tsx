@@ -80,7 +80,7 @@ export function Flint({ store, host, slot, computerKeys = true, user = { name: '
         </div>
         <Sends host={host} />
         <div className="fwm-preset">
-          <PresetBar device="flint" store={store} host={host} factory={FLINT_KITS} factoryIx={kitIx} edited={edited} loadFactory={(i) => loadKit(i)} noun="kit" editedClass="fwm-flint__edited" />
+          <PresetBar device="flint" store={store} host={host} factory={FLINT_KITS} factoryIx={kitIx} edited={edited} loadFactory={(i) => loadKit(i)} noun="kit" editedClass="fwm-flint__edited" asIcon />
         </div>
       </div>
 

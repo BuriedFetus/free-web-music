@@ -56,7 +56,7 @@ export function Quartz({ store, host, slot, user = { name: 'You', color: 'var(--
         </div>
         <Sends host={host} />
         <div className="fwm-preset">
-          <PresetBar device="quartz" store={store} host={host} factory={QUARTZ_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" />
+          <PresetBar device="quartz" store={store} host={host} factory={QUARTZ_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" asIcon />
           <Scope engine={status === 'on' && !host?.preview ? engine : null} note={null} label="Keys" />
         </div>
       </div>

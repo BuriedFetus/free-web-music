@@ -181,7 +181,7 @@ export function Basalt({ store, host, slot, computerKeys = true, user = { name: 
         <Scope engine={status === 'on' && !host?.preview ? engine : null} note={top} />
         <Sends host={host} />
         <div className="fwm-preset">
-          <PresetBar device="basalt" store={store} host={host} factory={BASALT_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" />
+          <PresetBar device="basalt" store={store} host={host} factory={BASALT_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" asIcon />
         </div>
       </div>
 
