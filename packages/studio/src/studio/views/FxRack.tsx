@@ -10,6 +10,7 @@ import {
 import { usePrimitives } from '../../theme/Theme';
 import { useStudio } from '../context';
 import { toPresence } from './common';
+import { Icon } from '../icons';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const LOFI_LABELS: Record<LofiKey, string> = { wow: 'Wow', flutter: 'Flutter', saturation: 'Saturation', age: 'Age', noise: 'Noise', crackle: 'Crackle', mix: 'Mix' };
@@ -137,17 +138,14 @@ export function FxRack({ peers }: { peers: Peer[] }) {
         <div className="fwm-fxu__h" draggable onDragStart={startDrag(id)} onDragEnd={endDrag}
           title={`Drag to move ${name} in the chain, or onto the shelf to take it out`}>
           <span className="fwm-fxu__grip" aria-hidden="true">⠿</span>
-          <b>{name}</b>
+          <b data-tip={name} data-tip-more={SUB[id]}>{name}</b>
+          <button type="button" className="fwm-fxu__on" aria-pressed={on} aria-label={`${name} ${on ? 'on' : 'off'}`}
+            data-tip={on ? 'On' : 'Off'} onClick={() => project.setFx(id + '.on', !on)}><Icon id="power" /></button>
           <span className="fwm-fxu__mv">
             <button type="button" disabled={i === 0} aria-label={`Move ${name} earlier`} title="Earlier in the chain" onClick={() => move(id, i - 1)}>◀</button>
             <button type="button" disabled={i === chain.length - 1} aria-label={`Move ${name} later`} title="Later in the chain" onClick={() => move(id, i + 1)}>▶</button>
             <button type="button" aria-label={`Take ${name} out of the chain`} title="Take out of the chain (to the shelf)" onClick={() => move(id, null)}>×</button>
           </span>
-        </div>
-        <div className="fwm-fxu__s">
-          <small>{SUB[id]}</small>
-          <button type="button" className="fwm-tb fwm-tb--xs fwm-fxu__on" aria-pressed={on} aria-label={`${name} ${on ? 'on' : 'off'}`}
-            onClick={() => project.setFx(id + '.on', !on)}>{on ? 'On' : 'Off'}</button>
         </div>
         {body(id)}
       </div>
@@ -177,7 +175,9 @@ export function FxRack({ peers }: { peers: Peer[] }) {
         ))}
         {!chain.length && <div className={'fwm-endcap' + (drop === 0 ? ' is-drop' : '')}><small>No effects: drag one here from below</small></div>}
       </div>
-      <div className={'fwm-shelf' + (drop === 'shelf' ? ' is-over' : '')}
+      {/* the shelf only when it holds something or while an effect is dragged (no standing sentence, UI rule 2) */}
+      {(shelf.length > 0 || drag) && <div className={'fwm-shelf' + (drop === 'shelf' ? ' is-over' : '')}
+        data-tip="Not in the chain" data-tip-more="Click one to add it back at the end, or drag it into the chain"
         onDragOver={(e) => {
           if (!drag) return;
           e.preventDefault();
@@ -189,12 +189,12 @@ export function FxRack({ peers }: { peers: Peer[] }) {
           move(drag, null);
           endDrag();
         }}>
-        <span>{shelf.length ? 'Not in the chain (drag back in, or click):' : 'Drag an effect here to take it out of the chain'}</span>
+        {!shelf.length && <span>Drop here to take it out</span>}
         {shelf.map((id) => (
           <button key={id} type="button" className="fwm-fxchip" draggable onDragStart={startDrag(id)} onDragEnd={endDrag}
             title={`Add ${FX_NAMES[id]} back at the end of the chain`} onClick={() => move(id, chain.length)}>{FX_NAMES[id]}</button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

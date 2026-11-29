@@ -8,6 +8,7 @@ import { createDeviceStore } from '../../model/deviceStore';
 import { addInstrument } from '../AddInstrument';
 import { useStudio } from '../context';
 import { MANUAL, locate, type Chapter } from '../manual';
+import { Icon } from '../icons';
 
 /** The panels here are pictures: notes go nowhere, nothing reaches the engine (slot -1). */
 const PREVIEW_HOST: DeviceHost = {
@@ -39,8 +40,9 @@ export function LibraryView() {
   if (open && ch) return <ChapterView ch={ch} page={open.page} setPage={(page) => setOpen({ device: open.device, page })} back={() => setOpen(null)} />;
   return (
     <div className="fwm-man">
-      <h2>The manual</h2>
-      <p className="fwm-man__lead">Click an instrument to see how it works. To put one in your song, click the instrument icon at the top of the Device panel, then <b>+</b>.</p>
+      {/* the how-to is the (?)'s tooltip, not a sentence on screen (UI rule 2) */}
+      <h2>The manual <span className="fwm-tipdot" data-tip="The manual" data-tip-more="Click an instrument to see how it works. To put one in your song: the instrument icon at the top of the Device panel, then +."
+        aria-label="Click an instrument to see how it works">?</span></h2>
       <div className="fwm-man__grid">
         {LIBRARY.map((d) => {
           const c = MANUAL.find((x) => x.device === d.id);
@@ -89,14 +91,14 @@ function ChapterView({ ch, page, setPage, back }: { ch: Chapter; page: number; s
   return (
     <div className="fwm-man fwm-man--ch">
       <nav className="fwm-man__nav" aria-label={`${d.name} manual`}>
-        <button type="button" className="fwm-btn-ui fwm-btn-ui--sm" onClick={back}>‹ All instruments</button>
+        <button type="button" className="fwm-ib" aria-label="All instruments" data-tip="All instruments" onClick={back}><Icon id="back" /></button>
         <b>{d.name}</b>
         <div className="fwm-man__tabs" role="tablist" aria-label="Pages">
           {ch.pages.map((p, i) => (
             <button key={p.title} type="button" role="tab" aria-selected={i === page} onClick={() => setPage(i)}>{i + 1}. {p.title}</button>
           ))}
         </div>
-        <button type="button" className="fwm-btn-ui fwm-btn-ui--sm fwm-man__add" onClick={() => addInstrument(st, d)}>+ Add {d.name} to the song</button>
+        <button type="button" className="fwm-ib fwm-man__add" aria-label={`Add ${d.name} to the song`} data-tip={`Add ${d.name} to the song`} onClick={() => addInstrument(st, d)}><Icon id="plus" /></button>
       </nav>
       <div className="fwm-man__body">
         <div className="fwm-man__stage" ref={stage}>
