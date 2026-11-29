@@ -1738,11 +1738,14 @@ async function runGeodeObjects(p: Project, ok: (c: boolean, l: string) => void, 
     const cv = $('.fwm-devwrap canvas[aria-label="Mica\'s room"]') as HTMLCanvasElement & { fwmRoom?: { spots(): Record<string, [number, number]> } };
     await until('the room', () => !!cv.fwmRoom && cv.clientWidth > 0, 3000);
     const at = (k: string) => {
+      // spots are in the room's own pixels; the studio scales the instrument (Fit), so map them to the screen
       const r = cv.getBoundingClientRect(), [x, y] = cv.fwmRoom!.spots()[k];
-      return [r.left + x, r.top + y];
+      return [r.left + (x * r.width) / cv.clientWidth, r.top + (y * r.height) / cv.clientHeight];
     };
-    const drag = async (k: string, dx: number, dy: number) => {
+    const drag = async (k: string, dx: number, dy: number) => { // dx, dy: in room pixels, like the spots
       const [x, y] = at(k);
+      const z = cv.getBoundingClientRect().width / cv.clientWidth;
+      dx *= z; dy *= z;
       const ev = (type: string, cx: number, cy: number) => cv.dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: cx, clientY: cy, pointerId: 7, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
       ev('pointerdown', x, y);
       for (let i = 1; i <= 6; i++) {
@@ -1752,6 +1755,18 @@ async function runGeodeObjects(p: Project, ok: (c: boolean, l: string) => void, 
       ev('pointerup', x + dx, y + dy);
       await sleep(150);
     };
+    const dev = () => p.deviceStore(gid, deviceEntry('geode')!.manifest!)!;
+    // twice: in its panel, then full size. The studio scales the instrument (Fit), so the room's pixels and the
+    // screen's differ; at full size on a big screen by ×1.7. Drags must still land on the objects.
+    for (const where of ['in its panel', 'full size'] as const) {
+    if (where === 'full size') {
+      dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+      await sleep(1800);
+      dev().setParam('rug', 0); dev().setParam('width', 0.5); dev().setParam('mode', 0);
+      await sleep(200);
+    }
+    const k = (cv.getBoundingClientRect().width / cv.clientWidth).toFixed(2);
+    out.push(`INFO gobj: ${where}, room drawn at ×${k}`);
     const r0 = store().rug ?? 0;
     await drag('rug', 140, 30);
     ok((store().rug ?? 0) > r0 + 0.2, `dragging the rug's corner out makes it bigger (${r0.toFixed(2)} → ${(store().rug ?? 0).toFixed(2)})`);
@@ -1767,6 +1782,7 @@ async function runGeodeObjects(p: Project, ok: (c: boolean, l: string) => void, 
     ok(mix.rev > 0.7 && mix.dly > 0.4, `pulling the door left opens it: the SEND knobs go up (reverb ${mix.rev.toFixed(2)}, delay ${mix.dly.toFixed(2)})`);
     await drag('door', 400, 0);
     ok(p.mix(gid).rev < 0.05, `pushing it back closes it (reverb ${p.mix(gid).rev.toFixed(2)})`);
+    }
   } catch (e) {
     out.push(`FAIL gobj: ${String(e)}`);
   }

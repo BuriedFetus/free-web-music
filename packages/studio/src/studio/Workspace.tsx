@@ -169,7 +169,12 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
                 <Icon id="back" />{VIEWS[backTo]}
               </button>
             )}
-            <ViewPicker panel={i} view={v} onPick={(id) => {
+            <ViewPicker panel={i} view={v} onFull={() => {
+              const cur = live.current;
+              back.current = -1;
+              save({ ...cur, max: cur.max === i ? -1 : i });
+              setZoom(cur.max === i ? 'out' : 'in');
+            }} onPick={(id) => {
               const views = L.views.slice();
               views[i] = id;
               // Effects brings the Mixer with it: beside it in the same row, unless a Mixer is already open.
@@ -200,12 +205,16 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
 
 
 /** The eye at the start of a panel header: which view this panel shows, as tiles (like the ☰ menu). */
-function ViewPicker({ panel, view, onPick }: { panel: number; view: ViewId; onPick(v: ViewId): void }) {
+function ViewPicker({ panel, view, onPick, onFull }: { panel: number; view: ViewId; onPick(v: ViewId): void; onFull(): void }) {
   const pop = usePop();
   return (
     <div className="fwm-pop" ref={pop.box}>
       <button type="button" className="fwm-ib fwm-ib--view" aria-haspopup="dialog" aria-expanded={pop.open} aria-label={`Panel ${panel + 1} view: ${VIEWS[view]}`}
-        data-tip={VIEWS[view]} data-tip-more="Click to show something else in this panel" onClick={() => pop.setOpen(!pop.open)}>
+        data-tip={VIEWS[view]} data-tip-more="Click: show something else here · double-click: full size and back (or Tab)"
+        onClick={(e) => {
+          // the second click of a double-click: full size (or back), for every view, without a keyboard (#20)
+          if (e.detail >= 2) { pop.setOpen(false); onFull(); } else pop.setOpen(!pop.open);
+        }}>
         <Icon id="eye" />
       </button>
       {pop.open && (
