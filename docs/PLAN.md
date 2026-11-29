@@ -91,7 +91,7 @@ milestones):
 
 | Step | Milestone | What |
 |---|---|---|
-| 1 | **Core guarantees: a new instrument can't break the UI** | the instrument shell (#12), safe building blocks (#31), the instrument contract (#32), an automatic checker every instrument must pass (#24), tests that assert the guarantees (#25) |
+| 1 | **Core guarantees: a new instrument can't break the UI** | the instrument shell (#12), safe building blocks (#31), the instrument contract (#32, written: `docs/INSTRUMENT-CONTRACT.md`), an automatic checker every instrument must pass (#24), tests that assert the guarantees (#25) |
 | 2 | UI revamp: the instrument is the star | the review rounds still open (#21–#23) and the designer decisions (#16–#20), on top of the core |
 | 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33) |
 | 4 | Hardware screen 800×480 (later) | #27, once the feature set is final |

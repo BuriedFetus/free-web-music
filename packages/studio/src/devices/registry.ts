@@ -1,4 +1,5 @@
 // The device library. Adding a device = a manifest + DSP in the engine + a UI component + an entry here.
+// What each part must do, and what the core does for it: docs/INSTRUMENT-CONTRACT.md.
 import type { ComponentType } from 'react';
 import type { DeviceId, DeviceManifest } from '@fwm/engine';
 import basaltManifest from '@fwm/engine/devices/basalt.json';

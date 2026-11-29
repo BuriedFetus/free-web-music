@@ -4,7 +4,7 @@
 **Read `docs/LESSONS.md` first.** The maintainer and the agent agreed: before new instruments or features, the core
 must make UI mistakes impossible (step 1 of the roadmap in `docs/PLAN.md`, GitHub milestone **"Core guarantees: a
 new instrument can't break the UI"**): the instrument shell (#12), safe building blocks (#31), the instrument
-contract (#32), an automatic checker every instrument must pass (#24), tests that assert the guarantees (#25).
+contract (#32, written 2026-11-29: `docs/INSTRUMENT-CONTRACT.md`, its "Today" column says what is left), an automatic checker every instrument must pass (#24), tests that assert the guarantees (#25).
 Goal behind it: AI-generated instruments (step 3, #33) that need no review round. Then the UI revamp review rounds
 (step 2), then 800×480 (step 4, later).
 

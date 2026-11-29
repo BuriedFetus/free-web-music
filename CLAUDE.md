@@ -5,6 +5,7 @@ A collaborative, device-based music studio for the browser. This repo is the **c
 - Plan, phases, progress: `docs/PLAN.md` (its **Roadmap**: the core first, then the rest)
 - **Lessons learned: `docs/LESSONS.md`. Read it before planning.** The big one: whatever must hold on screen is guaranteed by the core (shell, building blocks, checker, tests), not caught in a review.
 - UI rules (from the maintainer's reviews): `docs/UI-RULES.md`. Every UI change is checked against them everywhere, and shown as a before / after review round.
+- **Instrument contract: `docs/INSTRUMENT-CONTRACT.md`.** What a new instrument provides, what the core guarantees, what it may not do (clause codes P/G/N). Read it before writing or changing an instrument.
 - **Feature map:** `docs/FEATURES.md`: every action a person can do, where it is on screen and the code that does it. Read it before adding anything.
 - Theming contract (tokens, skins, replaceable controls): `docs/THEMING.md`
 - Each person's own look (a stylesheet only they see, written by their AI agent from the brief in **My look**): `docs/LOOKS.md`. Never put a look in the shared Yjs doc.
