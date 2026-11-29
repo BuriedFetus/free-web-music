@@ -75,7 +75,8 @@ describe('<Geode>', () => {
     const store = mount();
     store.setParam('px', 0.2);
     store.setParam('end', 0.6);
-    fireEvent.click(screen.getByRole('button', { name: 'Next sound' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preset' })); // the icon in the dock opens ‹ name ›
+    fireEvent.click(screen.getByRole('button', { name: 'Next preset' }));
     expect(store.getState().params.temp).toBeCloseTo(GEODE_PRESETS[1].params.temp);
     expect(store.getState().params.px).toBeCloseTo(0.2);
     expect(store.getState().params.end).toBeCloseTo(0.6);

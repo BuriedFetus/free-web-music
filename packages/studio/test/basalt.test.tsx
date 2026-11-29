@@ -45,6 +45,7 @@ describe('<Basalt>', () => {
     const store = mount();
     fireEvent.click(screen.getByRole('button', { name: 'Square' }));
     expect(store.getState().params.wave).toBe(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Preset' })); // one icon; its menu holds ‹ name › and save
     fireEvent.click(screen.getByRole('button', { name: 'Next preset' }));
     expect(screen.getByText(/02 Rubber Sub/)).toBeTruthy();
     expect(store.getState().params.wave).toBe(3);
