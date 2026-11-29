@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode lan",
+    "dev:local": "vite",
     "dev:lan": "vite --mode lan",
     "lan": "vite build && vite preview --mode lan",
     "build": "vite build",

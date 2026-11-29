@@ -9,6 +9,7 @@
   ],
   "scripts": {
     "dev": "npm run dev -w apps/harness",
+    "dev:local": "npm run dev:local -w apps/harness",
     "dev:lan": "npm run dev:lan -w apps/harness",
     "lan": "npm run lan -w apps/harness",
     "build": "npm run build:engine && npm run build -w apps/harness",
