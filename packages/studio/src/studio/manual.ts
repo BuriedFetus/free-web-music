@@ -166,7 +166,7 @@ export const MANUAL: Chapter[] = [
         spots: [
           { at: '.fwm-geode__screen@0.5,0.62', title: 'Mica', text: 'She makes the sound. Click her to open her memory; drag her around the room to move the sound left, right, near or far.' },
           { at: '.fwm-geode__dock', title: 'The dock', text: 'Every control is one of these icons. Click one to open it, click again (or press Escape) to close it.' },
-          { at: '.fwm-geode__hud', title: 'Temperature', text: 'How warm the room is right now, from FREEZING to HOT. It changes the whole sound.' },
+          { at: '[data-id="temp"]', title: 'Temperature', text: 'How warm the room is, from freezing to hot: the thermometer shows it. It changes the whole sound.' },
           SOUNDS,
         ],
       },

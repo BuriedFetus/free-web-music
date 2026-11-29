@@ -629,7 +629,7 @@
 /* Fit: a whole view shrunk to its panel */
 .fwm-fit { position: relative; overflow: hidden; }
 .fwm-fit__in { transform-origin: top left; }
-.fwm-devwrap.is-small .fwm-perf, .fwm-devwrap.is-small .fwm-geode__foot { display: none; }
+.fwm-devwrap.is-small .fwm-perf, .fwm-devwrap.is-small .fwm-geode__foot, .fwm-devwrap.is-small .fwm-garnet__neckwrap { display: none; } /* the neck is Garnet's keys */
 
 /* ---------- the instrument shell in the studio (docs/UI-RULES.md) ----------
    The instrument fills its panel: no case inside the panel, no name plate (the badge says it), people in the
@@ -639,14 +639,16 @@
 .fwm-devwrap .fwm-dev { border-radius: 0; box-shadow: none; min-height: 100%; }
 .fwm-devwrap .fwm-plate, .fwm-devwrap .fwm-who, .fwm-devwrap .fwm-devnote, .fwm-devwrap .fwm-geode__foot { display: none; }
 /* SEND knobs on an instrument are optional (UI rule 3): the designer decides per instrument. Hidden until then;
-   to show them on one, add it here, e.g. .fwm-devwrap .fwm-basalt .fwm-sends { display: flex; } */
+   to show them on one, add it here, e.g. .fwm-devwrap [data-device="opal"] .fwm-sends { display: flex; } */
 .fwm-devwrap .fwm-sends { display: none; }
+/* the designer's picks (round 4): Basalt (under Output) and Garnet (the top strip) have room for SEND */
+.fwm-devwrap [data-device="basalt"] .fwm-sends, .fwm-devwrap [data-device="garnet"] .fwm-sends { display: flex; }
+.fwm-devwrap [data-device="basalt"] .fwm-sends { margin: 12px 0 0; align-self: flex-start; }
 .fwm-devwrap .fwm-dev > .fwm-dev__hdr { min-height: calc(44px / var(--fit-k, 1)); padding: 0 0 8px calc((var(--fwm-ph-w) + 10px) / var(--fit-k, 1)); flex-wrap: nowrap; }
-/* Geode: nothing left in its header row; the room fills the height, its TEMPERATURE readout moves clear of the badge */
+/* Geode: nothing left in its header row; the room fills the height */
 .fwm-devwrap .fwm-geode > .fwm-dev__hdr { display: none; }
 .fwm-fit--fill .fwm-geode { height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
 .fwm-fit--fill .fwm-geode__screen { height: auto; min-height: 0; }
-.fwm-devwrap .fwm-geode__hud:not(.fwm-geode__hud--r) { left: calc((var(--fwm-ph-w) + 4px) / var(--fit-k, 1)); top: 14px; }
 /* the badge's faces: who is on this instrument */
 .fwm-ph .fwm-av { width: 24px; height: 24px; font-size: 11px; border-width: 1px; }
 /* the preset icon and its menu (every instrument) */

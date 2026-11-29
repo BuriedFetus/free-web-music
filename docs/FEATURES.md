@@ -69,9 +69,9 @@ than one place (see [Duplicates](#duplicates)).
 | Rename an instrument | Song arrangement ✎ or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
 | Mute | Song arrangement instrument head; Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
-| Sends to Reverb / Delay | SEND knobs on every instrument (Geode: none; its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`) |
+| Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; the others only in the Mixer (Geode: its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`) |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
-| Presets (factory + my saved ones) | Device panel preset bar (Geode: below the room, bottom right, above the keys) | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
+| Presets (factory + my saved ones) | One preset icon on each instrument (its menu: ‹ name ›, 💾 Save, my presets); Geode: the dock's last icon | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
 | Modulation (LFO → knob) | Basalt, Opal, Quartz | `devices/ModRow.tsx` |
 | Geode tapes (record, file, demo, clear) | Geode panel | `studio/useTapes.ts`, `model/sampleStore.ts`; host side via DeviceView `host.geode` |
 

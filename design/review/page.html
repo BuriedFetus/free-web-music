@@ -67,8 +67,8 @@ aside{display:grid;gap:12px}
 </head>
 <body>
 <header>
-  <h1>Round 4: every instrument, before and after the rules</h1>
-  <p>My proposal for all six instruments, using the rules on the right (switch Before / After). Older rounds are behind "Show older rounds", with your notes on them. Real screenshots at your screen size (1024×768). <b style="color:var(--me)">Blue pins</b> are my reasons. <b style="color:var(--you)">Click anywhere on a screenshot</b> to drop an amber pin with your own note. Your notes are saved and I can read them.</p>
+  <h1>Round 5: your round-4 notes (Geode readouts, SEND on Basalt and Garnet)</h1>
+  <p>Before = round 4, After = now. Only the screens that changed. Older rounds are behind "Show older rounds", with your notes on them. Real screenshots at your screen size (1024×768). <b style="color:var(--me)">Blue pins</b> are my reasons. <b style="color:var(--you)">Click anywhere on a screenshot</b> to drop an amber pin with your own note. Your notes are saved and I can read them.</p>
 </header>
 <nav class="tabs" id="tabs" aria-label="Screens"></nav>
 <main>
@@ -85,7 +85,7 @@ aside{display:grid;gap:12px}
       <ol class="rules">
         <li><b>The instrument is the star.</b> It fills the view; no frame inside a frame, no empty rows.</li>
         <li><b>Icons, not words.</b> No sentences on screen; explanations in tooltips.</li>
-        <li><b>No repeated information.</b> The badge says the name; no name plates.</li>
+        <li><b>No repeated information within one view.</b> The badge says the name; a readout the picture already shows goes. A <i>control</i> may live in two views (SEND); you decide per instrument.</li>
         <li><b>Settings behind an icon</b> that opens tiles or a menu (preset, Pattern, ⚙).</li>
         <li><b>Everything fits</b> its panel, and fills it. Small panels drop the keys.</li>
         <li><b>Hands keep their room.</b> New controls go into an existing icon's menu.</li>
@@ -102,6 +102,12 @@ aside{display:grid;gap:12px}
 <script>
 {
 const VIEWS = [
+  {"id": "r5-geode", "round": 5, "name": "Geode", "hint": "Geode at full size. Before = round 4, After = now.", "shots": {"before": "img/r4a-geode-full.png", "after": "img/r5a-geode-full.png"}, "pins": {"after": [[30, 15, "TEMPERATURE gone", "Your note: the Temp icon (and the thermometer when it is open) already shows it. Rule 3, as a rule: a readout the picture already shows goes. The manual’s Temperature spot now points at the Temp icon."], [87, 15, "ROOM 10 m gone", "Your note: the room growing shows it. Same rule."]]}},
+  {"id": "r5-basalt", "round": 5, "name": "Basalt", "hint": "Basalt at full size. Before = round 4, After = now.", "shots": {"before": "img/r4a-basalt-full.png", "after": "img/r5a-basalt-full.png"}, "pins": {"after": [[79, 47, "SEND under Output", "Your note: room for Reverb / Delay here. Same values as the Mixer’s sends: turning one here moves it there."], [97, 75, "Bigger, to the bottom", "A bug the SEND knobs showed: the fit only ever shrank. At ~1000 px Output wrapped to a second row, it shrank to fit that, and never grew back. It now looks for the biggest size that fits, so Basalt (and Opal, Quartz) fill more of the view."], [70, 58, "Your macro worry", "Noted on the SEND issue: many modulation rows could crowd LFO 1 and push the keys down. To look at when we review modulation; nothing changed yet."]]}},
+  {"id": "r5-garnet", "round": 5, "name": "Garnet", "hint": "Garnet at full size. Before = round 4, After = now.", "shots": {"before": "img/r4a-garnet-full.png", "after": "img/r5a-garnet-full.png"}, "pins": {"after": [[40, 13, "SEND in the top strip", "Your note: room here. It sat there already, hidden; now it shows."], [50, 96.5, "Less empty under the neck", "The strip took ~20 px, so the empty band under the neck went from ~70 to ~50 px (issue: Garnet’s neck space)."]]}},
+  {"id": "r5-garnet-small", "round": 5, "name": "Garnet · small", "hint": "The four panels, Garnet in the Device panel. Before = round 4, After = now.", "shots": {"before": "img/r4a-garnet-panels.png", "after": "img/r5a-garnet-panels.png"}, "pins": {"after": [[53, 44, "Neck hidden when small", "It was cut in half before. The neck is Garnet’s keys, and small panels drop the keys (rule 5)."], [97, 46, "Question: this strip", "A ~40 px strip is left at the bottom: the panel’s width sets the size and nothing in Garnet stretches. Let the knobs grow, or leave it?"]]}},
+  {"id": "r5-opal", "round": 5, "name": "Opal (side effect)", "hint": "Opal at full size. Before = round 4, After = now. Not from a note: the fit fix found a bigger size.", "shots": {"before": "img/r4a-opal-full.png", "after": "img/r5a-opal-full.png"}, "pins": {"after": [[97, 30, "Bigger", "Same fit fix as Basalt: the controls are about 10 % bigger, the keys still reach the bottom. Quartz too."]]}},
+  {"id": "r5-quartz", "round": 5, "name": "Quartz (side effect)", "hint": "Quartz at full size. Before = round 4, After = now.", "shots": {"before": "img/r4a-quartz-full.png", "after": "img/r5a-quartz-full.png"}, "pins": {"after": [[97, 30, "Bigger", "Same fit fix as Basalt."]]}},
   {"id": "r4-basalt", "round": 4, "name": "Basalt", "hint": "Basalt at full size (Tab). Before = today’s studio, After = my proposal.", "shots": {"before": "img/r4b-basalt-full.png", "after": "img/r4a-basalt-full.png"}, "pins": {"after": [[14.5, 11.5, "Badge: 👁 · name · you", "The panel’s corner says which instrument and who is on it. The name plate (BASALT, GARNET…) and the face inside the instrument are gone (rule 3)."], [91.5, 18.5, "Preset: one icon", "The ‹ 01 Lava Bass › Save row is now this icon (01); its menu holds ‹ name ›, 💾 and your presets (rule 4)."], [80, 10, "No SEND knobs", "Reverb / Delay sends live in the Mixer (same values). Rule 3: one place."], [79.5, 30, "Free / Retrig / Poly", "The sentence under them (\"Free: runs on its own…\") is now each button’s tooltip (rule 2)."], [50, 98, "Keys get the leftover height", "Rule 1/5: the instrument fills the view; what is left goes to the keys (up to a sensible size)."]]}},
   {"id": "r4-basalt-small", "round": 4, "name": "Basalt · small", "hint": "The four panels, Basalt in the Device panel.", "shots": {"before": "img/r4b-basalt-panels.png", "after": "img/r4a-basalt-panels.png"}, "pins": {"after": [[75, 47, "The whole Basalt, smaller", "Rule 5: a small panel shows the whole instrument (no keys), not the top of it. You said you would try this “window in a window” for a few minutes while playing."]]}},
   {"id": "r4-garnet", "round": 4, "name": "Garnet", "hint": "Garnet at full size (Tab). Before = today’s studio, After = my proposal.", "shots": {"before": "img/r4b-garnet-full.png", "after": "img/r4a-garnet-full.png"}, "pins": {"after": [[14.5, 11.5, "Badge: 👁 · name · you", "The panel’s corner says which instrument and who is on it. The name plate (BASALT, GARNET…) and the face inside the instrument are gone (rule 3)."], [82.5, 14, "Preset: one icon", "Same as every instrument: 01, its menu holds ‹ name › and 💾."], [50, 96, "Honest: still empty here", "About 70 px left under the neck. The neck could grow taller (more room to strum), or nothing. Your call."], [30, 58, "Sentences gone", "\"Chord guide: press a note…\" and \"C major (the song has no key…)\" are no longer on screen (rule 2). Should they become tooltips on Chord guide / the key, or go?"]]}},
@@ -225,7 +231,7 @@ const lsLoad = () => { try { return JSON.parse(localStorage.getItem(LS) || '[]')
 const lsSave = () => { try { localStorage.setItem(LS, JSON.stringify(notes)); } catch {} };
 
 function render() {
-  const shown = VIEWS.filter((v) => v.round === 4 || showOld || v === view);
+  const shown = VIEWS.filter((v) => v.round === 5 || showOld || v === view);
   $('tabs').innerHTML = shown.map((v) => `<button type="button" class="${v.round === 4 ? '' : 'older'}" data-v="${v.id}" aria-pressed="${v === view}">${esc(v.name)}${countFor(v.id) ? ` · ${countFor(v.id)}` : ''}</button>`).join('')
     + `<button type="button" data-old="1" aria-pressed="${showOld}">${showOld ? 'Hide older rounds' : 'Show older rounds'}</button>`;
   $('shot').classList.toggle('nomine', hideMine);

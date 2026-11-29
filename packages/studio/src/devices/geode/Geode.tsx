@@ -20,7 +20,6 @@ import type { GeodeHost } from './types';
 
 const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'Motion', amp: 'Breath env', filt: '—' };
 const DIVS = [1 / 16, 1 / 8, 3 / 16, 1 / 4, 1 / 2];
-const BANDS = ['FREEZING', 'CHILL', 'WARM', 'HOT'];
 const MT = [['Window', 1], ['Pitch', 2], ['Pan', 4], ['Grain position', 8], ['Echo', 16], ['Room', 32], ['Crunch', 64]] as const;
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 /** Pointer capture, when the pointer is a real one (tests send synthetic pointers). */
@@ -200,7 +199,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   };
   const live$ = useRef({ params: state.params, zoom, rec, peaks, tape, door, drag: null as null | { x: number; z: number }, engine: live, slot, lastTick: null as unknown });
   live$.current = { ...live$.current, params: state.params, zoom, rec, peaks, tape, door, engine: live, slot };
-  const hud = useRef<{ t: HTMLElement | null; r: HTMLElement | null; th: SVGRectElement | null; bulb: SVGCircleElement | null }>({ t: null, r: null, th: null, bulb: null });
+  const hud = useRef<{ th: SVGRectElement | null; bulb: SVGCircleElement | null }>({ th: null, bulb: null });
   useEffect(() => {
     const canvas = cv.current;
     const el = wrap.current;
@@ -257,11 +256,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         rug: val('rug'), width: val('width'), door: L.door, rev: Math.round(L.params.mode ?? 0) === 1,
       };
       pt.frame(input, now / 1000, dt);
-      // HUD and the thermometer follow the eased values
+      // the thermometer follows the eased value
       const t = input.temp;
       const h = hud.current;
-      if (h.t) h.t.textContent = BANDS[Math.min(3, Math.floor(t * 3.999))];
-      if (h.r) h.r.textContent = GEODE_FORMAT.room(input.room);
       if (h.th) {
         const hh = 160 * t;
         h.th.setAttribute('y', String(180 - hh));
@@ -628,9 +625,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
             if (f && !rec) void g.file(f);
           }}>
           <canvas ref={cv} aria-label="Mica's room" onPointerDown={onDown} onPointerMove={onHover} />
-          <div className="fwm-geode__hud"><span>TEMPERATURE</span><b ref={(r) => void (hud.current.t = r)}>WARM</b></div>
-          <div className="fwm-geode__hud fwm-geode__hud--r"><span>ROOM</span><b ref={(r) => void (hud.current.r = r)}>12 m</b>
-          </div>
+          {/* no TEMPERATURE / ROOM readouts: the thermometer and the room's own size already show them (UI rule 3) */}
           {st.state !== 'ready' && !zoom && (
             <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}>
               {st.state === 'empty' ? 'Empty: click Mica to record, or drop an audio file here' : recNote}

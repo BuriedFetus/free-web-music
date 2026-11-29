@@ -342,9 +342,6 @@
 .fwm-geode__screen { position: relative; width: 100%; height: clamp(240px, 56.25cqw, 58vh); border-radius: calc(12px * var(--fwm-round)); overflow: hidden;
   background: var(--dev-geode-bg); box-shadow: 0 0 0 1px var(--dev-edge); color: var(--dev-geode-ink); font-family: var(--fwm-font-ui); }
 .fwm-geode__screen > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.fwm-geode__hud { position: absolute; left: 16px; top: 12px; font-size: 12px; letter-spacing: .12em; color: var(--dev-geode-line); pointer-events: none; }
-.fwm-geode__hud b { display: block; font-size: 28px; font-weight: 300; letter-spacing: 0; line-height: 1; color: var(--dev-geode-ink); }
-.fwm-geode__hud--r { left: auto; right: 16px; text-align: right; }
 /* a slim header: the name small, no SEND knobs (the door in the room is the sends) */
 .fwm-geode > .fwm-dev__hdr { padding: 0 6px; gap: 10px; }
 .fwm-geode .fwm-plate { flex-direction: row; align-items: baseline; gap: 10px; }
@@ -449,7 +446,6 @@
   .fwm-geode__dock .fwm-geode__roombtns button { width: 20px; height: 20px; font-size: 13px; }
   .fwm-geode__dock svg { width: 24px; height: 24px; }
   .fwm-geode__pop { bottom: 62px; left: 8px; width: calc(100% - 16px); }
-  .fwm-geode__hud b { font-size: 20px; }
   .fwm-geode__big button { width: 58px; height: 58px; font-size: 9px; }
   .fwm-geode__big svg { width: 22px; height: 22px; }
   .fwm-geode__menu { top: 30%; }

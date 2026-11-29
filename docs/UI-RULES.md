@@ -9,10 +9,13 @@ these, everywhere, not only where a note was pinned. The user is QA: propose, sc
    "how it works" lines, no counts nobody acts on. Explanations go in tooltips (`data-tip`), and only if needed.
 3. **No repeated information within one view.** On one screen, a fact shows once: the corner badge says which
    instrument; nothing else on that screen repeats its name (no name plates, no "Basalt · TRACK 1 plays").
+   A readout of something the picture already shows goes too (Geode's TEMPERATURE / ROOM words: the thermometer
+   and the room's size show them).
    A *control* may live in more than one view when that saves switching views (e.g. Reverb / Delay SEND on an
    instrument and in the Mixer: same values, both work).
    - **SEND knobs on an instrument are optional.** The designer (the user) decides per instrument whether there is
      room for them. Until decided they are hidden in the studio (the Mixer has them; Geode's door is its sends).
+     Decided so far (round 4): Basalt (under Output) and Garnet (the top strip) show them.
 4. **One pattern for choices and settings: an icon that opens tiles** (like the ☰ menu). Options and settings sit
    behind an icon (⚙, Pattern ▾, the preset icon), not open on screen. Lists of many things (patterns,
    instruments) live in a menu, never as a row of buttons.

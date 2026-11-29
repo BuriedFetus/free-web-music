@@ -1,7 +1,8 @@
-// usage: node insts.mjs <port> <url> <outprefix> <mode: new|old>
+// usage: node instruments.mjs <port> <url> <outprefix> <mode: new|old> [Basalt,Garnet…] [stay]
+// The optional list limits the instruments (Basalt is always there); `stay` leaves the last one at full size, to measure it.
 // For each instrument: add it (or pick it), screenshot the four panels and the Device panel at full size.
 import { writeFileSync } from 'node:fs';
-const [port, url, out, mode] = process.argv.slice(2);
+const [port, url, out, mode, only, stay] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let tabs;
 for (let i = 0; i < 40; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); break; } catch { await sleep(250); } }
@@ -46,7 +47,8 @@ await send('Page.navigate', { url });
 await sleep(2500);
 await ev(`localStorage.clear()`);
 await send('Page.reload'); await sleep(3500);
-for (const name of ['Basalt', 'Garnet', 'Opal', 'Quartz', 'Flint', 'Geode']) {
+const NAMES = only ? only.split(',') : ['Basalt', 'Garnet', 'Opal', 'Quartz', 'Flint', 'Geode'];
+for (const name of NAMES) {
   if (name !== 'Basalt') {
     if (mode === 'new') {
       await realClick('[aria-label="Device"] .fwm-instbtn'); await sleep(400);
@@ -61,6 +63,7 @@ for (const name of ['Basalt', 'Garnet', 'Opal', 'Quartz', 'Flint', 'Geode']) {
   await shot(`${name.toLowerCase()}-panels`);
   await setMax(1);
   await shot(`${name.toLowerCase()}-full`);
+  if (stay && name === NAMES.at(-1)) break;
   await setMax(null);
 }
 ws.close();

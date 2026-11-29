@@ -22,16 +22,23 @@ export function Fit({ width, min = 0.2, children }: { width: number | 'content';
       const ah = box.clientHeight - top;
       if (aw <= 0 || ah <= 0) return;
       if (fill) {
-        // start from the width; if the instrument is still taller than the panel (nothing in it stretches),
-        // shrink more until its height fits too. Measured on the element itself, a few rounds (a wider layout is shorter).
-        let k = Math.max(min, Math.min(1, aw / width));
-        for (let n = 0; n < 4; n++) {
+        // the largest scale whose layout (aw / k wide) is no taller than the panel. Measured on the element itself.
+        // Searched, not shrunk step by step: a wider layout can be much shorter (sections that wrapped onto a second
+        // row go back to one), so the first overshoot must not stick (Basalt with its SEND knobs, round 5).
+        const fits = (k: number) => {
           i.style.width = aw / k + 'px';
           i.style.height = 'auto';
           const nh = (i.firstElementChild as HTMLElement | null)?.scrollHeight ?? i.scrollHeight;
-          const kh = ah / nh;
-          if (kh >= k - 0.005) break;
-          k = Math.max(min, kh);
+          return nh * k <= ah + 1;
+        };
+        let k = Math.max(min, Math.min(1, aw / width));
+        if (!fits(k)) {
+          let lo = min, hi = k;
+          for (let n = 0; n < 9; n++) {
+            const mid = (lo + hi) / 2;
+            if (fits(mid)) lo = mid; else hi = mid;
+          }
+          k = lo;
         }
         i.style.width = aw / k + 'px'; // what React sets too (it may skip the render when nothing changed)
         i.style.height = ah / k + 'px';
