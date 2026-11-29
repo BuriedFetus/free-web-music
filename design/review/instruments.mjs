@@ -3,6 +3,7 @@
 // For each instrument: add it (or pick it), screenshot the four panels and the Device panel at full size.
 import { writeFileSync } from 'node:fs';
 const [port, url, out, mode, only, stay, probe] = process.argv.slice(2);
+const [SW, SH] = (process.env.SIZE || '1024x768').split('x').map(Number); // SIZE=1920x1080: any screen size
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let tabs;
 for (let i = 0; i < 40; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); break; } catch { await sleep(250); } }
@@ -41,7 +42,7 @@ const tabOver = async (i) => {
   await key('Tab', 'Tab', 9);
   await sleep(1300);
 };
-await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 768, deviceScaleFactor: 1, mobile: false });
+await send('Emulation.setDeviceMetricsOverride', { width: SW, height: SH, deviceScaleFactor: 1, mobile: false });
 await send('Page.navigate', { url: 'about:blank' });
 await send('Page.navigate', { url });
 await sleep(2500);

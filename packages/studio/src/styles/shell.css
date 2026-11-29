@@ -651,7 +651,9 @@
 /* Geode: nothing left in its header row; the room fills the height */
 .fwm-devwrap .fwm-geode > .fwm-dev__hdr { display: none; }
 .fwm-fit--fill .fwm-geode { height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
-.fwm-fit--fill .fwm-geode__screen { height: auto; min-height: 0; }
+/* the room is Geode's star: it keeps at least this much (layout px), so on a big screen Fit stops growing Geode before the
+   dock and keys squeeze the room (at 1920×1080 scaled by width alone, the room was ~40 % of the height) */
+.fwm-fit--fill .fwm-geode__screen { height: auto; min-height: 380px; }
 /* the badge's faces: who is on this instrument */
 .fwm-ph .fwm-av { width: 24px; height: 24px; font-size: 11px; border-width: 1px; }
 /* the preset icon and its menu (every instrument) */

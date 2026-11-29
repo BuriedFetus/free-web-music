@@ -1,11 +1,13 @@
 // Makes a whole view fit its panel (UI rule 5: everything fits, and fills).
 //   width = 'content': its own size, shrunk until all of it shows (the arrangement: every TRACK, smaller)
-//   width = a number (fill): laid out at least that wide, shrunk only when the panel is narrower, and then given
-//     the panel's whole height at that scale, so the instrument's main area grows into it (an instrument).
+//   width = a number (fill): laid out that wide and scaled to the panel's width, down on a small panel and up (to
+//     `max`) on a big screen, then shrunk more if it is taller than the panel; given the panel's whole height at that
+//     scale, so the instrument's main area grows into it (an instrument). On a big monitor an instrument gets bigger,
+//     not wider (stretched knobs and an empty band under keys that stopped growing).
 // --fit-k on the inner box is the scale, so floating things (the panel's badge) can be kept clear of in CSS.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 
-export function Fit({ width, min = 0.2, children }: { width: number | 'content'; min?: number; children: ReactNode }) {
+export function Fit({ width, min = 0.2, max = 2, children }: { width: number | 'content'; min?: number; max?: number; children: ReactNode }) {
   const outer = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const fill = typeof width === 'number';
@@ -35,7 +37,7 @@ export function Fit({ width, min = 0.2, children }: { width: number | 'content';
           const nh = (i.firstElementChild as HTMLElement | null)?.scrollHeight ?? i.scrollHeight;
           return nh * k <= ah + 1;
         };
-        let k = Math.max(min, Math.min(1, aw / width));
+        let k = Math.max(min, Math.min(max, aw / width));
         if (!fits(k)) {
           let lo = min, hi = k;
           for (let n = 0; n < 9; n++) {
@@ -67,11 +69,11 @@ export function Fit({ width, min = 0.2, children }: { width: number | 'content';
     ro.observe(box);
     if (fill) { watch(); mo.observe(i, { childList: true }); } else ro.observe(i);
     return () => { ro.disconnect(); mo.disconnect(); cancelAnimationFrame(raf); };
-  }, [width, min, fill]);
+  }, [width, min, max, fill]);
   return (
     <div ref={outer} className={'fwm-fit' + (fill ? ' fwm-fit--fill' : '')} style={{ height: g.oh }}>
       <div ref={inner} className="fwm-fit__in"
-        style={{ width: fill ? g.w : 'max-content', height: fill ? g.h : undefined, transform: g.k < 1 ? `scale(${g.k})` : undefined, '--fit-k': g.k } as CSSProperties}>
+        style={{ width: fill ? g.w : 'max-content', height: fill ? g.h : undefined, transform: g.k !== 1 ? `scale(${g.k})` : undefined, '--fit-k': g.k } as CSSProperties}>
         {children}
       </div>
     </div>

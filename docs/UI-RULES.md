@@ -20,8 +20,10 @@ these, everywhere, not only where a note was pinned. The user is QA: propose, sc
    behind an icon (⚙, Pattern ▾, the preset icon), not open on screen. Lists of many things (patterns,
    instruments) live in a menu, never as a row of buttons.
 5. **Everything fits.** Views shrink to their panel (all TRACKs, the whole instrument), and fill it: a full-size
-   view uses the whole screen. Small panels drop what you can't play there (the keys). Targets: 1024×768 (the
-   Pi), later maybe 800×480.
+   view uses the whole screen. Small panels drop what you can't play there (the keys). On a big screen an
+   instrument grows (bigger, not wider), keeping its main area's share (Geode's room). An instrument is scaled,
+   never reflowed. Checked at 1024×768 (the Pi), 1366×768, 1920×1080 (`SIZE=… design/review/instruments.mjs`);
+   800×480 later (milestone "Hardware screen 800×480").
 6. **Hands keep their room.** Never take space from playing controls to add something. A new control goes into
    an existing icon's menu or the options zone (Geode's dock), decided with the user first.
 7. **The same everywhere.** Preset, save, people, settings and keys sit in the same place on every instrument
