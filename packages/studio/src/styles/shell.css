@@ -644,24 +644,18 @@
 /* Fit: a whole view shrunk to its panel */
 .fwm-fit { position: relative; overflow: hidden; }
 .fwm-fit__in { transform-origin: top left; }
-.fwm-devwrap.is-small .fwm-perf, .fwm-devwrap.is-small .fwm-geode__foot, .fwm-devwrap.is-small .fwm-garnet__neckwrap { display: none; } /* the neck is Garnet's keys */
 
-/* ---------- the instrument shell in the studio (docs/UI-RULES.md) ----------
-   The instrument fills its panel: no case inside the panel, no name plate (the badge says it), people in the
-   badge, no SEND knobs (the Mixer has them; Geode's door), no sentences. What stays of the header row (Scope,
-   the preset icon) keeps its left end free for the badge. --fit-k is the instrument's scale in the panel. */
+/* ---------- the instrument shell in the studio (docs/INSTRUMENT-CONTRACT.md, devices/Shell.tsx) ----------
+   The shell leaves out what the panel's badge already shows (name plate, people), the sentences (standalone only)
+   and, in a small panel, the keys: nothing here hides them. This CSS only fits the frame: no case inside the panel,
+   the header row (Scope, the preset icon) keeps its left end free for the badge. --fit-k is the scale in the panel. */
 .fwm-devwrap .fwm-fit--fill { height: 100%; }
 .fwm-devwrap .fwm-dev { border-radius: 0; box-shadow: none; min-height: 100%; }
-.fwm-devwrap .fwm-plate, .fwm-devwrap .fwm-who, .fwm-devwrap .fwm-devnote, .fwm-devwrap .fwm-geode__foot { display: none; }
-/* SEND knobs on an instrument are optional (UI rule 3): the designer decides per instrument. Hidden until then;
-   to show them on one, add it here, e.g. .fwm-devwrap [data-device="opal"] .fwm-sends { display: flex; } */
-.fwm-devwrap .fwm-sends { display: none; }
-/* the designer's picks (round 4): Basalt (under Output) and Garnet (the top strip) have room for SEND */
-.fwm-devwrap [data-device="basalt"] .fwm-sends, .fwm-devwrap [data-device="garnet"] .fwm-sends { display: flex; }
+/* SEND knobs are optional (UI rule 3): the designer picks per instrument with `sendKnobs` in devices/registry.ts
+   (round 4: Basalt under Output, Garnet in the top strip); the shell draws them only there */
 .fwm-devwrap [data-device="basalt"] .fwm-sends { margin: 12px 0 0; align-self: flex-start; }
 .fwm-devwrap .fwm-dev > .fwm-dev__hdr { min-height: calc(44px / var(--fit-k, 1)); padding: 0 0 8px calc((var(--fwm-ph-w) + 10px) / var(--fit-k, 1)); flex-wrap: nowrap; }
-/* Geode: nothing left in its header row; the room fills the height */
-.fwm-devwrap .fwm-geode > .fwm-dev__hdr { display: none; }
+/* Geode: no header row in the studio (the shell leaves it out); the room fills the height */
 .fwm-fit--fill .fwm-geode { height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
 /* the room is Geode's star: it keeps at least this much (layout px), so on a big screen Fit stops growing Geode before the
    dock and keys squeeze the room (at 1920×1080 scaled by width alone, the room was ~40 % of the height) */
@@ -682,8 +676,6 @@
 .fwm-presetmenu .fwm-lcd { min-width: 14ch; white-space: nowrap; }
 .fwm-floppy { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 
-/* rule 2: no sentences on the instruments in the studio (they are in tooltips) */
-.fwm-devwrap .fwm-garnet__hint, .fwm-devwrap .fwm-garnet__legend { display: none; }
 .fwm-tipdot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font: 700 11px var(--fwm-font-ui); opacity: .6; cursor: help; }
 .fwm-segtip { display: contents; }
 /* Flint fills its panel: the pads (what you play) grow into the height */

@@ -20,10 +20,10 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **P1** | **A manifest** (`packages/engine/devices/<id>.json`): id, name, kind, its parameters (id, label, section, type, range, default, unit, `mod`). Every knob, switch and dial on the face is one parameter of it. | ✅ |
 | **P2** | **A registry entry** (`packages/studio/src/devices/registry.ts`): name, one-line kind, category, piano-roll range, root note, `layout` (`piano` or `pads`), presets. | ✅ |
 | **P3** | **Its sound** (Rust DSP in `packages/engine/src/`, with tests in `packages/engine/tests/`; rebuild with `packages/engine/build.sh`) and **factory presets** (a list of parameter values with a name). | ✅ |
-| **P4** | **Its face**: the main playing area (the room, the neck, the oscillator rows, the pads). Drawn only with the building blocks (`G6`) and `--dev-*` tokens, inside one root element. | 🟡 today the component also draws its header (P5 is mixed in); the shell (#12) splits it |
-| **P5** | **Its options zone** (optional): one place on the face for the instrument's own small settings, like Geode's dock. The preset icon goes there. Without one, the shell puts the preset icon in its standard place. | ❌ #12 |
+| **P4** | **Its face**: the main playing area (the room, the neck, the oscillator rows, the pads). Drawn only with the building blocks (`G6`) and `--dev-*` tokens, inside one root element. | ✅ the face is the children of `<Shell>` (`devices/Shell.tsx`); the header, keys and standalone extras are the shell's |
+| **P5** | **Its options zone** (optional): one place on the face for the instrument's own small settings, like Geode's dock. The preset icon goes there. Without one, the shell puts the preset icon in its standard place. | ✅ `presetInFace` + `<ShellPresetIcon/>` (Geode's dock); `sendsInFace` + `<ShellSends/>` (Basalt's Output) |
 | **P6** | **Its preferred shape**: the width it is designed at (today 980 px for every instrument) and, optionally, a minimum height of a part that must not get squashed (like Geode's screen, 380 px). Never a size in screen pixels: the core scales it (`G1`). | 🟡 one width for all in `DeviceView`, Geode's minimum in `shell.css`; #12 moves both into the entry |
-| **P7** | **What it shows when small** (optional): which parts of the face are hidden in a small panel (Garnet's neck is its keys). By default nothing is hidden: the whole face is scaled down. | 🟡 a CSS list in `shell.css` (`.is-small`); #12 makes it a declared part |
+| **P7** | **What it shows when small** (optional): which parts of the face are hidden in a small panel (Garnet's neck is its keys). By default nothing is hidden: the whole face is scaled down. | ✅ the shell's `keys` slot is left out in a small panel (`host.small`); the face itself is scaled, never cut |
 | **P8** | **A skin** (`packages/studio/src/skins/<id>.css`): only the `--dev-*` tokens that differ from `device-base.css`, inside `:where(...)`. | ✅ |
 
 ## The core guarantees
@@ -31,10 +31,10 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | Code | Promise | Today |
 |---|---|---|
 | **G1** | **It fits.** The face is shown whole in any panel and on any screen, from a small panel to a big monitor: scaled, never reflowed (the layout you designed is the layout people see, just bigger or smaller), and it fills the panel as far as its shape allows. | ✅ `studio/Fit.tsx` (fill mode, binary search for the largest scale that fits, refits on resize) |
-| **G2** | **The frame.** The panel, its corner badge (👁 view, instrument picker, people), the name and the track name come from the shell. The instrument draws no name plate and no avatars. | 🟡 the instrument still renders them and `shell.css` hides them; #12 |
-| **G3** | **Preset.** One preset icon with its menu (factory presets, my saved presets, save, edited marker), in the options zone or the standard place. | 🟡 each instrument places `<PresetBar asIcon>` itself; #12 |
-| **G4** | **SEND.** Reverb / Delay send knobs when the designer turns them on for the instrument (UI rule 3), wired to the Mixer. | 🟡 each instrument places `<Sends>`, `shell.css` shows them for Basalt and Garnet; #12 makes it one flag |
-| **G5** | **Keys.** At full size the shell shows the on-screen keys (piano or pads, from `layout`) with the octave buttons, lit by computer keys and other people; in a small panel they are hidden. Computer keys play the focused instrument. | 🟡 `PanelKeys` placed by each instrument; #12 |
+| **G2** | **The frame.** The panel, its corner badge (👁 view, instrument picker, people), the name and the track name come from the shell. The instrument draws no name plate and no avatars. | ✅ `<Shell>`: no name plate or avatars when `host.framed` (the studio's panels); standalone pages and the manual still show them |
+| **G3** | **Preset.** One preset icon with its menu (factory presets, my saved presets, save, edited marker), in the options zone or the standard place. | ✅ `<Shell preset={…}>` builds the one preset icon and its menu (`PresetBar`) |
+| **G4** | **SEND.** Reverb / Delay send knobs when the designer turns them on for the instrument (UI rule 3), wired to the Mixer. | ✅ registry `sendKnobs` (Basalt, Garnet) → `host.sendKnobs`; the shell draws SEND only then (`noSendKnobs`: Geode, whose door is the sends) |
+| **G5** | **Keys.** At full size the shell shows the on-screen keys (piano or pads, from `layout`) with the octave buttons, lit by computer keys and other people; in a small panel they are hidden. Computer keys play the focused instrument. | ✅ the shell's `keys` slot (`PanelKeys`, Basalt's keys strip, Garnet's neck): at full size, not in a small panel |
 | **G6** | **Safe building blocks.** Knob, Fader, Button, Keys, pads, Screen (and the scope inside it) hold their own bounds by construction: a value can't draw outside its box, a wave can't leave its window, at any scale (checked at ×0.5, ×1, ×2). | 🟡 the wave: ✅ `primitives/trace.ts` (Scope view and small scopes; gain never above the fit, every point clamped; tested quiet → loud). Fader ✅ tested at ×0.5 / ×1 / ×2. Keys and pads use fractions of their box (safe). The Knob reads drag *distance* in screen pixels on purpose (same feel at any size). Left for the shell (#12): no free text slot on a face. |
 | **G7** | **Pointer in the face's own pixels.** A drag or click is handed to the instrument already in the pixels it draws in, whatever the scale. The instrument never reads `clientX` itself. | ✅ `primitives/space.ts` `pointerSpace(el)`: own pixels (`x`, `y`) or fractions (`fx`, `fy`), tested at ×0.5 / ×1 / ×2 with borders. Used by Geode's room, the Fader, the Keys, Garnet's neck and whammy |
 | **G8** | **Playing together.** Parameter changes, presence (who touches which control), other people's held keys and automation recording go through the store and the host. The instrument only calls `store.setParam` and `host.touch` / `host.paramChanged`. | ✅ `useDeviceSync`, `DeviceHost` |
@@ -59,10 +59,12 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 
 Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not patched on its own:
 
-- **Every instrument** draws its own header (name plate, people, SEND, preset, small scope): `G2`–`G5`, `N5`. The
-  shell (#12) removes them; until then `shell.css` hides what the panel shows elsewhere.
-- **Garnet** keeps its neck view in `localStorage` itself (`fwm.garnet.neck`): `N7`. Moves to a core view setting
-  with #12.
+- ~~Every instrument draws its own header~~ (`G2`–`G5`, `N5`): all six on `<Shell>` since #12; the CSS that hid the
+  parts (`.fwm-devwrap .fwm-plate { display: none }`…) is gone.
+- ~~Garnet keeps its neck view in `localStorage` itself~~ (`N7`): `devices/viewSetting.ts` `useViewSetting` since #12
+  (reads the old key once).
+- **The manual's pictures** are not framed: they still show the name plate, people and SEND on every instrument,
+  because its pages explain them. Whether they should look like the studio's panels is the maintainer's call.
 - ~~Garnet's neck and whammy read `clientX`~~ (`N3`): on `pointerSpace` since #31.
 - ~~The Scope can draw outside its window after a loud onset~~ (`G6`, `N8`): `primitives/trace.ts` since #31.
 
@@ -76,8 +78,9 @@ Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not p
    every promise above, with no review round needed for them; the review is for taste (does it sound and look
    good), not for "does it fit".
 
-Until #12, #31 and #24 are done, a new instrument still copies a header from an existing one (Opal is the
-cleanest) and gets checked by hand. That's the reason the roadmap builds the core before new instruments.
+Today (#12 and #31 done): the face goes inside `<Shell>` (`devices/Shell.tsx`; Opal is the simplest example), drawn
+with the primitives, `pointerSpace` and `trace`. Until the checker (#24) exists, the "does it fit, no dead space, no
+stray text" part is still checked by hand.
 
 ## Changing this contract
 

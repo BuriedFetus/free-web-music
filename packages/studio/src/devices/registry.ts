@@ -36,6 +36,8 @@ export interface DeviceEntry {
   manifest?: DeviceManifest;
   Component?: ComponentType<DeviceProps>;
   presets?: Preset[];
+  /** SEND knobs on its panel in the studio (the designer's pick, UI rule 3). */
+  sendKnobs?: boolean;
   /** How notes are edited and played: a piano roll and piano keys, or drum pads (grid + A–K keys). */
   layout?: 'piano' | 'pads';
 }
@@ -43,11 +45,11 @@ export interface DeviceEntry {
 export const LIBRARY: DeviceEntry[] = [
   {
     id: 'basalt', name: 'Basalt', kind: 'Mono bass synth', category: 'Synths', roll: { low: 24, high: 60 }, rootNote: 36,
-    available: true, manifest: basaltManifest as DeviceManifest, Component: Basalt, presets: BASALT_PRESETS,
+    available: true, manifest: basaltManifest as DeviceManifest, Component: Basalt, presets: BASALT_PRESETS, sendKnobs: true,
   },
   {
     id: 'garnet', name: 'Garnet', kind: 'String synth: strum & pick', category: 'Strings', roll: { low: 40, high: 84 }, rootNote: 52,
-    available: true, manifest: garnetManifest as DeviceManifest, Component: Garnet, presets: GARNET_PRESETS,
+    available: true, manifest: garnetManifest as DeviceManifest, Component: Garnet, presets: GARNET_PRESETS, sendKnobs: true,
   },
   { id: 'cobalt', name: 'Cobalt', kind: 'Chip lead + arpeggiator', category: 'Synths', roll: { low: 60, high: 96 }, rootNote: 72, available: false, soon: 'Phase 5' },
   {

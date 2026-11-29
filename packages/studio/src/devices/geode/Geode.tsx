@@ -4,7 +4,7 @@
 // 30 s), trim it, remove it, play it, choose how it plays. The back of the device (every knob behind
 // the macros, the Temperature scales, the compressor, modulation) is hidden: ?geodeback shows its handle.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { PresetBar } from '../PresetBar';
+import { Shell, ShellPresetIcon } from '../Shell';
 import type { Engine, ModSourceId } from '@fwm/engine';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
@@ -141,7 +141,6 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     [store, host],
   );
   const touch = (id: string | null) => host?.touch(id);
-  const people = host?.people ?? [{ userId: 'me', name: user.name, color: user.color }];
   const [assign, setAssign] = useAssign();
   const ctx: ParamCtx = { store, slot, assign, setAssign, host };
 
@@ -597,22 +596,13 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   const tapeSecs = tape ? tape.frames / tape.sr : 0;
 
   return (
-    <div className="fwm-dev fwm-geode" data-device="geode" style={tokens as CSSProperties} ref={wrap}>
-      <div className="fwm-dev__hdr">
-        {/* in the studio the panel's instrument icon says which one this is: no name plate */}
-        {!host?.subtitle && (
-          <div className="fwm-plate">
-            <b>GEOD<i>E</i></b>
-            <span>Sampler · Mica's room</span>
-          </div>
-        )}
-        <div className="fwm-who" aria-label="People on this device">
-          {people.map((p) => (
-            <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>{p.name[0]}</div>
-          ))}
-        </div>
-        {/* no SEND knobs here: the door in the room is the sends */}
-      </div>
+    <Shell device="geode" className="fwm-geode" tokens={tokens as CSSProperties} store={store} host={host} user={user} rootRef={wrap}
+      plate={host?.subtitle ? undefined : { name: <>GEOD<i>E</i></>, kind: "Sampler", alone: "Sampler · Mica's room" }}
+      preset={{ factory: GEODE_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "preset", keep: ["px", "pz", "start", "end"] }} presetInFace noSendKnobs
+      keys={<PanelKeys host={host} slot={slot} />}
+      alone={<p className="fwm-geode__foot">The tape stays in your browser and goes straight to the people in this session, never to a server. Mica is our own character.</p>}>
+      {/* the plate: none in the studio (the badge says it) nor in the manual; the preset icon sits in the dock (the
+          options zone); no SEND knobs: the door in the room is the sends */}
 
       {!back ? (
         <div className={'fwm-geode__screen' + (dropping ? ' is-drop' : '')}
@@ -734,7 +724,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
             ))}
             {/* the preset: one icon in the dock; its menu holds ‹ name › and 💾 */}
             <span className="fwm-preset fwm-geode__preset">
-              <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} asIcon />
+              <ShellPresetIcon />
             </span>
           </div>
           </div>
@@ -753,9 +743,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         </div>
       )}
 
-      <PanelKeys host={host} slot={slot} />
-      <p className="fwm-geode__foot">The tape stays in your browser and goes straight to the people in this session, never to a server. Mica is our own character.</p>
-    </div>
+    </Shell>
   );
 }
 

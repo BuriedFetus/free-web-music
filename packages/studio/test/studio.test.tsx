@@ -281,7 +281,8 @@ describe('<Studio>', () => {
     fireEvent.blur(input);
     expect(p.track(id)!.name).toBe('Bass');
     expect(within(screen.getByRole('region', { name: 'Device' })).getByRole('button', { name: 'Instrument: Bass' })).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Device' })).getByText(/Mono bass synth · Bass$/)).toBeTruthy();
+    // the badge says it once; the instrument draws no name plate of its own in the studio (UI rule 3, the shell)
+    expect(within(screen.getByRole('region', { name: 'Device' })).queryByText(/Mono bass synth/)).toBeNull();
   });
 
   it('piano roll: pick a key, fold to it', () => {
@@ -541,7 +542,7 @@ describe('<Studio>', () => {
     fireEvent.click(A.getByRole('button', { name: 'Select Flint' }));
     expect(shown(A)).toMatch(/Flint|Drums/); // Ann's own panels follow her click
     expect(shown(B)).toBe('Instrument: Basalt'); // Bob's stay where he left them
-    expect(within(B.getByRole('region', { name: 'Device' })).getByText(/Mono bass synth/)).toBeTruthy();
+    expect(B.getByRole('region', { name: 'Device' }).querySelector('[data-device="basalt"]')).toBeTruthy(); // Basalt's face
   });
   it('Tab zooms: the panel under the mouse goes full size, Tab shows all panels, Tab goes back into the same one', () => {
     mount();

@@ -21,6 +21,9 @@ const PREVIEW_HOST: DeviceHost = {
   subtitle: 'manual',
   preview: true,
   sends: { rev: 0.2, dly: 0.1, set: () => {} },
+  // the manual's pictures are not framed (they show the name plate and people) and show SEND on every instrument,
+  // as its pages explain them; whether they should look like the studio's panels is the maintainer's call
+  sendKnobs: true,
 };
 
 /** Memoised: a picture never needs to redraw when the studio does (every knob turn re-renders the studio). */

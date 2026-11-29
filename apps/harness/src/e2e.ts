@@ -1101,6 +1101,9 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     await sleep(300);
     await addInst('Garnet');
     await sleep(300);
+    // full size: the shell shows an instrument's keys (Garnet's neck, Opal's keys) only there, as a person sees them
+    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+    await sleep(1500);
     const id = p.trackIds()[0];
     ok(!!$('.fwm-garnet'), 'Garnet shows in the Device panel');
     ok(heads() === 'C Dm Em F G Am B°', `no song key: the chords of C major (${heads()})`);
@@ -1135,10 +1138,8 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     const starts = rec.map((n) => n.s).sort((a, b) => a - b);
     ok(starts.length === 6 && starts[5] - starts[0] > 0 && starts[5] - starts[0] < 0.8 && starts[0] === Math.round(starts[0]), `strummed: the first note on the grid, the rest a few ms apart (5 gaps of 13 ms ≈ 0.53 steps at 120 BPM) (${starts.map((x) => x.toFixed(3)).join(' ')})`);
 
-    // drag down across the strings at one fret: each string plucks once. A small panel hides the neck (it is
-    // Garnet's keys), so open it full size first: on main this drag "passed" on a hidden 0×0 neck, by dividing by 0.
-    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
-    await sleep(1500);
+    // drag down across the strings at one fret: each string plucks once. The neck is on screen (full size, above):
+    // before, this drag "passed" on a hidden 0×0 neck in a small panel, by dividing by 0.
     const r = dev().querySelector('.fwm-garnet__neck')!.getBoundingClientRect();
     ok(r.width > 50 && r.height > 50, `the neck is on screen at full size (${Math.round(r.width)}×${Math.round(r.height)})`);
     const x = r.left + (r.width * 3.5) / 13;
@@ -1198,8 +1199,8 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     ok(gRoles() === 'alt:BG root:C second:E', `guide after E: C stays the root, Em's G and B purple (${gRoles()})`);
     const rns = [...new Set([...dev().querySelectorAll('.fwm-garnet__rn-badge')].map((e) => e.textContent))].sort().join(' ');
     ok(rns === 'I V iii vii°', `Roman numerals on every guided note: C = I, E = iii, G = V, B = vii° (${rns})`);
-    const legend = $('.fwm-garnet__legend')?.textContent ?? '';
-    ok(legend.includes('Root C') && legend.includes('Next: Em (iii)'), `the legend says what the colours mean (${legend})`);
+    // the legend is a sentence: only when Garnet stands alone, never in the studio (UI rule 2; the shell's `alone`)
+    ok(!dev().querySelector('.fwm-garnet__legend'), 'no legend sentence in the studio');
     await tapKey('g'); // G: one of the purple notes → E becomes the root
     ok(gRoles().includes('root:E'), `a purple note makes E the root (${gRoles()})`);
     ([...dev().querySelectorAll('.fwm-garnet__chords .fwm-garnet__ch')][3] as HTMLButtonElement).click(); // F
@@ -1363,6 +1364,9 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
   try {
     await sleep(300);
     await addInst('Opal');
+    // full size: the shell shows an instrument's keys (Garnet's neck, Opal's keys) only there, as a person sees them
+    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+    await sleep(1500);
     await sleep(400);
     ok(!!$('.fwm-opal') && p.trackIds().length === 1, 'Opal shows in the Device panel');
     ok(document.querySelectorAll('.fwm-opal [role=slider]').length >= 20, `every control is there (${document.querySelectorAll('.fwm-opal [role=slider]').length} dials)`);
