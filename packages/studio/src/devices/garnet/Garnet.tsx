@@ -14,6 +14,7 @@ import { Scope } from '../Scope';
 import { Sends } from '../Sends';
 import { CHORD_TYPES, FRETS, NO_GUIDE, TUNING, chordLabel, chordsOfKey, guideRoles, guideStep, triadOf, inScale, neckKey, noteName, type ChordType, type Guide, type GuideRole } from './music';
 import { GARNET_FORMAT, GARNET_PRESETS } from './presets';
+import { pointerSpace, type PointerXY } from '../../primitives/space';
 
 type Mode = 'chords' | 'notes';
 interface NeckView {
@@ -378,9 +379,9 @@ function Neck({ mode, lock, guide, songKey, chords, peerNotes, mine, roles, badg
   const [hit, setHit] = useState<number | null>(null);
 
   const at = (e: PointerEvent) => {
-    const r = neck.current!.getBoundingClientRect();
-    const s = 5 - Math.max(0, Math.min(5, Math.floor(((e.clientY - r.top) / r.height) * 6)));
-    const c = Math.max(0, Math.min(cols - 1, Math.floor(((e.clientX - r.left) / r.width) * cols)));
+    const sp = pointerSpace(neck.current!);
+    const s = 5 - Math.min(5, Math.floor(sp.fy(e) * 6));
+    const c = Math.min(cols - 1, Math.floor(sp.fx(e) * cols));
     return { s, c };
   };
   /** What string `s` plays in column `c`: a note, null (not in this chord: the hand mutes it) or undefined (off the scale, locked). */
@@ -503,10 +504,7 @@ function Neck({ mode, lock, guide, songKey, chords, peerNotes, mine, roles, badg
 function Whammy({ value, set, host }: { value: number; set(v: number): void; host?: DeviceHost }) {
   const ref = useRef<HTMLDivElement>(null);
   const [down, setDown] = useState(false);
-  const at = (x: number) => {
-    const r = ref.current!.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (x - r.left) / r.width));
-  };
+  const at = (e: PointerXY) => pointerSpace(ref.current!).fx(e);
   const release = () => {
     setDown(false);
     set(0.5);
@@ -526,9 +524,9 @@ function Whammy({ value, set, host }: { value: number; set(v: number): void; hos
           }
           setDown(true);
           host?.touch('wham');
-          set(at(e.clientX));
+          set(at(e));
         }}
-        onPointerMove={(e) => down && set(at(e.clientX))}
+        onPointerMove={(e) => down && set(at(e))}
         onPointerUp={release} onPointerCancel={release}
         onKeyDown={(e) => {
           if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') set(Math.max(0, value - 0.1));

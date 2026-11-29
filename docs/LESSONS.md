@@ -39,6 +39,11 @@ core does.
 **The rule.** After any sizing, scaling or layout change, run the drag and click tests too, in a small panel and at
 full size, at more than one screen size. (Made automatic by the checker, #24.)
 
+**And check the test drives something you can see.** 2026-11-29 (#31): Garnet's "drag across the neck plucks each
+string" test passed on main while dragging a neck that was hidden (0×0, a small panel hides it): the old code divided
+by its height of 0, and the infinities happened to cross all six strings. The safe pointer helper made the test fail,
+which was right. A test that drives an element first asserts the element is on screen and has a size.
+
 ## 2026-11-28 / 29: The review round, and notes become rules
 
 **What happened.** Early review rounds failed: notes were fixed one by one where they were pinned; screenshots were

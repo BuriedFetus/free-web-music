@@ -17,6 +17,7 @@ import { PanelKeys } from '../PanelKeys';
 import { GEODE_FORMAT, GEODE_PRESETS, fmtOf } from './presets';
 import { readPalette, RoomPainter, tapePeaks, type Palette, type RoomInput } from './room';
 import type { GeodeHost } from './types';
+import { pointerSpace } from '../../primitives/space';
 
 const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'Motion', amp: 'Breath env', filt: '—' };
 const DIVS = [1 / 16, 1 / 8, 3 / 16, 1 / 4, 1 / 2];
@@ -61,13 +62,6 @@ const ICONS: Record<string, ReactNode> = {
 };
 /** What dragging a dock icon up / down sets. */
 const DRAG: Record<string, string> = { temp: 'temp', fan: 'air', room: 'wet', echo: 'ewet', breath: 'breath', lamp: 'light', grains: 'grains', crunch: 'crunch', motion: 'mdepth' };
-/** Screen → room pixels for one gesture: the room's box on screen is scaled when the studio fits the instrument. */
-function roomSpace(el: HTMLElement) {
-  const r = el.getBoundingClientRect();
-  const sx = r.width ? el.clientWidth / r.width : 1, sy = r.height ? el.clientHeight / r.height : 1;
-  return { X: (e: { clientX: number }) => (e.clientX - r.left) * sx, Y: (e: { clientY: number }) => (e.clientY - r.top) * sy };
-}
-
 const DOCK: [string, string][] = [['mica', 'Mica'], ['motion', 'Motion'], ['temp', 'Temp'], ['fan', 'Air'], ['room', 'Room'], ['echo', 'Echo'], ['breath', 'Breath'], ['lamp', 'Light'], ['grains', 'Grains'], ['crunch', 'Crunch']];
 
 /** Standalone (no studio): a tape kept in the panel, the demo tape only. */
@@ -298,7 +292,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     const pt = painter.current;
     if (!pt) return;
     if (status !== 'on' && status !== 'loading') void start();
-    const { X, Y } = roomSpace(ev.currentTarget);
+    const { x: X, y: Y } = pointerSpace(ev.currentTarget); // room pixels at any scale (primitives/space.ts)
     const px = X(ev), py = Y(ev);
     if (pt.hitMica(px, py)) {
       capture(ev);
@@ -431,7 +425,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   const onHover = (ev: RPointerEvent<HTMLCanvasElement>) => {
     const pt = painter.current;
     if (!pt || ev.buttons) return;
-    const { X, Y } = roomSpace(ev.currentTarget);
+    const { x: X, y: Y } = pointerSpace(ev.currentTarget); // room pixels at any scale (primitives/space.ts)
     const px = X(ev), py = Y(ev);
     ev.currentTarget.style.cursor = pt.hitMica(px, py) ? 'grab' : pt.wallU(px, py) != null || pt.hitMirror(px, py) || pt.hitDoor(px, py) ? 'ew-resize' : pt.hitRug(px, py) ? 'nwse-resize' : pt.hitLamp(px, py) || pt.hitWindow(px, py) || pt.hitBackWall(px, py) ? 'ns-resize' : '';
   };

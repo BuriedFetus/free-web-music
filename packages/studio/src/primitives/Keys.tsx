@@ -1,4 +1,5 @@
 import { useRef, type PointerEvent } from 'react';
+import { pointerSpace } from './space';
 import type { KeysProps } from './types';
 
 const BLACK = new Set([1, 3, 6, 8, 10]);
@@ -18,9 +19,8 @@ export function Keys({ low, high, held, peerHeld = [], onNoteOn, onNoteOff, scal
   const noteAt = (e: PointerEvent): { note: number; vel: number } | null => {
     const el = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>('[data-note]');
     if (!el) return null;
-    const r = el.getBoundingClientRect();
     const n = Number(el.dataset.note);
-    return { note: scale ? scale.snap(n) : n, vel: Math.min(1, Math.max(0.35, 0.35 + 0.75 * ((e.clientY - r.top) / r.height))) };
+    return { note: scale ? scale.snap(n) : n, vel: Math.min(1, Math.max(0.35, 0.35 + 0.75 * pointerSpace(el).fy(e))) };
   };
   const press = (e: PointerEvent) => {
     const hit = noteAt(e);

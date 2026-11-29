@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useEngine } from '../../engine/EngineProvider';
 import { useStudio } from '../context';
 import { Icon } from '../icons';
+import { nextGain, peak, trigger, traceY, type TraceFit } from '../../primitives/trace';
 import { usePop } from '../usePop';
 
 const ZOOMS = [5, 10, 20, 40];
@@ -78,7 +79,7 @@ export function ScopeView() {
     let raf = 0;
     let held: Float32Array | null = null;
     let drawnFrozen = '';
-    let gain = 1;
+    let gain: number | null = null;
     const spec = new Float32Array(N / 2).fill(-120);
     const re = new Float32Array(N);
     const im = new Float32Array(N);
@@ -131,22 +132,16 @@ export function ScopeView() {
         if (!b) return;
         const win = Math.min(N - 1200, Math.round((zoom / 1000) * fs));
         // trigger: the latest rising zero crossing that leaves a full window after it
-        let st = N - win - 1;
-        for (let i = N - win - 1; i > Math.max(1, N - win - 1200); i--) {
-          if (b[i - 1] <= 0 && b[i] > 0) {
-            st = i;
-            break;
-          }
-        }
-        let pk = 0;
-        for (let i = st; i < st + win; i++) pk = Math.max(pk, Math.abs(b[i]));
-        const target = (h / 2 - 8) / Math.max(0.02, pk);
-        gain = gain + (target - gain) * 0.15; // follows the level smoothly
+        const st = trigger(b, win, 1200);
+        const pk = peak(b, st, win);
+        // bounded by construction (primitives/trace.ts): smaller at once when louder, eases up when quieter
+        const fit: TraceFit = { h, margin: 8, floor: 0.02, ease: 0.15 };
+        gain = nextGain(gain, pk, fit);
         g.beginPath();
         const step = Math.max(1, Math.floor(win / (w * 2)));
         for (let i = 0; i < win; i += step) {
           const x = (i / win) * w;
-          const y = h / 2 - b[st + i] * gain;
+          const y = traceY(b[st + i], gain, fit);
           if (i) g.lineTo(x, y);
           else g.moveTo(x, y);
         }
@@ -203,7 +198,7 @@ export function ScopeView() {
           let db = -120;
           for (let k = k0; k < k1 && k < N / 2; k++) db = Math.max(db, spec[k]);
           top = Math.max(top, db);
-          g.lineTo(x, Math.max(0, yOf(db)));
+          g.lineTo(x, Math.min(h, Math.max(0, yOf(db)))); // inside the window, always
         }
         g.lineTo(w, h);
         g.closePath();

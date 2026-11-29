@@ -1085,7 +1085,7 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
   window.addEventListener('error', (e) => errs.push(String(e.message)));
   const heads = () => [...dev().querySelectorAll('.fwm-garnet__chords .fwm-garnet__ch b')].map((b) => b.textContent).join(' ');
   const ptr = (type: string, x: number, y: number) => {
-    const el = $('.fwm-garnet__neck')!;
+    const el = dev().querySelector<HTMLElement>('.fwm-garnet__neck')!;
     el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true }));
   };
   const peak = async (ms: number) => {
@@ -1135,8 +1135,12 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     const starts = rec.map((n) => n.s).sort((a, b) => a - b);
     ok(starts.length === 6 && starts[5] - starts[0] > 0 && starts[5] - starts[0] < 0.8 && starts[0] === Math.round(starts[0]), `strummed: the first note on the grid, the rest a few ms apart (5 gaps of 13 ms ≈ 0.53 steps at 120 BPM) (${starts.map((x) => x.toFixed(3)).join(' ')})`);
 
-    // drag down across the strings at one fret: each string plucks once
-    const r = $('.fwm-garnet__neck')!.getBoundingClientRect();
+    // drag down across the strings at one fret: each string plucks once. A small panel hides the neck (it is
+    // Garnet's keys), so open it full size first: on main this drag "passed" on a hidden 0×0 neck, by dividing by 0.
+    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+    await sleep(1500);
+    const r = dev().querySelector('.fwm-garnet__neck')!.getBoundingClientRect();
+    ok(r.width > 50 && r.height > 50, `the neck is on screen at full size (${Math.round(r.width)}×${Math.round(r.height)})`);
     const x = r.left + (r.width * 3.5) / 13;
     const ringing0 = dev().querySelectorAll('.fwm-garnet__str.is-ringing').length;
     dev().querySelectorAll('.fwm-garnet__str').forEach((e) => e.classList.remove('is-ringing'));

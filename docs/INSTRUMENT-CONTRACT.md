@@ -35,8 +35,8 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **G3** | **Preset.** One preset icon with its menu (factory presets, my saved presets, save, edited marker), in the options zone or the standard place. | 🟡 each instrument places `<PresetBar asIcon>` itself; #12 |
 | **G4** | **SEND.** Reverb / Delay send knobs when the designer turns them on for the instrument (UI rule 3), wired to the Mixer. | 🟡 each instrument places `<Sends>`, `shell.css` shows them for Basalt and Garnet; #12 makes it one flag |
 | **G5** | **Keys.** At full size the shell shows the on-screen keys (piano or pads, from `layout`) with the octave buttons, lit by computer keys and other people; in a small panel they are hidden. Computer keys play the focused instrument. | 🟡 `PanelKeys` placed by each instrument; #12 |
-| **G6** | **Safe building blocks.** Knob, Fader, Button, Keys, pads, Screen (and the scope inside it) hold their own bounds by construction: a value can't draw outside its box, a wave can't leave its window, at any scale (checked at ×0.5, ×1, ×2). | ❌ #31 (the Scope overshoot is the known case) |
-| **G7** | **Pointer in the face's own pixels.** A drag or click is handed to the instrument already in the pixels it draws in, whatever the scale. The instrument never reads `clientX` itself. | 🟡 fixed by hand in Geode (`roomSpace`) and the Fader (PR #30); #31 makes it one helper |
+| **G6** | **Safe building blocks.** Knob, Fader, Button, Keys, pads, Screen (and the scope inside it) hold their own bounds by construction: a value can't draw outside its box, a wave can't leave its window, at any scale (checked at ×0.5, ×1, ×2). | 🟡 the wave: ✅ `primitives/trace.ts` (Scope view and small scopes; gain never above the fit, every point clamped; tested quiet → loud). Fader ✅ tested at ×0.5 / ×1 / ×2. Keys and pads use fractions of their box (safe). The Knob reads drag *distance* in screen pixels on purpose (same feel at any size). Left for the shell (#12): no free text slot on a face. |
+| **G7** | **Pointer in the face's own pixels.** A drag or click is handed to the instrument already in the pixels it draws in, whatever the scale. The instrument never reads `clientX` itself. | ✅ `primitives/space.ts` `pointerSpace(el)`: own pixels (`x`, `y`) or fractions (`fx`, `fy`), tested at ×0.5 / ×1 / ×2 with borders. Used by Geode's room, the Fader, the Keys, Garnet's neck and whammy |
 | **G8** | **Playing together.** Parameter changes, presence (who touches which control), other people's held keys and automation recording go through the store and the host. The instrument only calls `store.setParam` and `host.touch` / `host.paramChanged`. | ✅ `useDeviceSync`, `DeviceHost` |
 | **G9** | **Looks.** Themes, skins and each person's look (`docs/THEMING.md`, `docs/LOOKS.md`) restyle the instrument through its tokens, without the instrument doing anything. | ✅ |
 | **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | ❌ #24 |
@@ -63,9 +63,8 @@ Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not p
   shell (#12) removes them; until then `shell.css` hides what the panel shows elsewhere.
 - **Garnet** keeps its neck view in `localStorage` itself (`fwm.garnet.neck`): `N7`. Moves to a core view setting
   with #12.
-- **Garnet**'s neck and whammy read `clientX`: `N3`. They use a fraction of the width, so they work at any scale,
-  but they should take the core's pointer helper (#31) like everything else.
-- **The Scope** can draw outside its window after a loud onset: `G6`, `N8`. Fixed by the screen block (#31).
+- ~~Garnet's neck and whammy read `clientX`~~ (`N3`): on `pointerSpace` since #31.
+- ~~The Scope can draw outside its window after a loud onset~~ (`G6`, `N8`): `primitives/trace.ts` since #31.
 
 ## Adding an instrument (once step 1 is done)
 
