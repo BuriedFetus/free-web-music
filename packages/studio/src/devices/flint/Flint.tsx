@@ -116,7 +116,6 @@ export function Flint({ store, host, slot, computerKeys = true, user = { name: '
             <FlintKnob store={store} host={host} id="accent" set={set} />
             <FlintKnob store={store} host={host} id="lvl" set={set} />
           </div>
-          <p className="fwm-silk fwm-hint">Accent: how much louder accented steps play, for the whole kit.</p>
         </section>
 
         <section className="fwm-sec">
@@ -134,19 +133,19 @@ export function Flint({ store, host, slot, computerKeys = true, user = { name: '
             <span className="fwm-silk">Character</span>
             <div className="fwm-seg" role="group" aria-label={`Pad ${sel + 1} character`}>
               {CHARACTERS.map((c, i) => (
-                <P.Button key={c} variant="seg" label={c} pressed={selChar === i}
-                  onPress={() => { set(`p${sel + 1}.model`, i); noteOn(FIRST_PAD + sel, 0.9); }} />
+                <span key={c} className="fwm-segtip" data-tip={c} data-tip-more={CHARACTER_HINT[i]}>
+                  <P.Button variant="seg" label={c} pressed={selChar === i}
+                    onPress={() => { set(`p${sel + 1}.model`, i); noteOn(FIRST_PAD + sel, 0.9); }} />
+                </span>
               ))}
             </div>
           </div>
-          <p className="fwm-silk fwm-hint">{CHARACTER_HINT[selChar]}</p>
           <div className="fwm-row">
             {(['tune', 'decay', 'tone', 'level'] as const).map((k) => (
               <FlintKnob key={k + sel} store={store} host={host} id={`p${sel + 1}.${k}`} set={set}
                 onEnd={() => noteOn(FIRST_PAD + sel, 0.9)} />
             ))}
           </div>
-          <p className="fwm-flint__later">Sample: later. The goal is a pad that plays your own sound without anyone having to download it from a server.</p>
         </section>
       </div>
     </div>

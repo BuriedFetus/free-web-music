@@ -15,8 +15,11 @@ export function Fit({ width, min = 0.2, children }: { width: number | 'content';
     if (!o || !i || typeof ResizeObserver === 'undefined') return;
     const box = (o.closest('.fwm-pb') as HTMLElement | null) ?? o.parentElement!;
     const fit = () => {
+      // layout sizes, not getBoundingClientRect: the panels' zoom animation scales them while it runs
       const aw = o.clientWidth;
-      const ah = box.getBoundingClientRect().bottom - o.getBoundingClientRect().top;
+      let top = 0;
+      for (let e: HTMLElement | null = o; e && e !== box; e = e.offsetParent as HTMLElement | null) top += e.offsetTop;
+      const ah = box.clientHeight - top;
       if (aw <= 0 || ah <= 0) return;
       if (fill) {
         // start from the width; if the instrument is still taller than the panel (nothing in it stretches),

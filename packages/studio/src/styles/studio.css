@@ -357,7 +357,7 @@
 .fwm-geode__bottom .fwm-geode__dock { position: static; transform: none; max-width: 100%; }
 /* the preset icon, as the dock's last icon; its menu opens upward, in the room's colours */
 .fwm-geode__preset { display: contents; }
-.fwm-geode__dock .fwm-presetbtn { width: 58px; height: 60px; background: none; color: var(--dev-geode-line); font: 500 10px var(--fwm-font-ui); letter-spacing: .06em; }
+.fwm-geode__dock .fwm-presetbtn { width: 58px; height: 60px; background: none; box-shadow: none; color: var(--dev-geode-line); font: 500 10px var(--fwm-font-ui); letter-spacing: .06em; }
 .fwm-geode__dock .fwm-presetbtn:hover, .fwm-geode__dock .fwm-presetbtn[aria-expanded=true] { background: color-mix(in srgb, var(--dev-geode-line) 14%, transparent); color: var(--dev-geode-ink); outline: 0; }
 .fwm-geode__dock .fwm-presetbtn svg { width: 30px; height: 30px; stroke-width: 1.6; }
 .fwm-geode__dock .fwm-presetmenu { top: auto; bottom: calc(100% + 12px); background: var(--dev-geode-panel); border-color: var(--dev-geode-edge); }

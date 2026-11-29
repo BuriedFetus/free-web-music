@@ -649,7 +649,9 @@
 /* the preset icon and its menu (every instrument) */
 .fwm-presetpick { position: relative; flex: none; }
 .fwm-presetbtn { display: grid; justify-items: center; gap: 2px; min-width: 52px; height: 52px; padding: 4px 6px; border: 0; cursor: pointer;
-  border-radius: calc(10px * var(--fwm-round)); background: var(--dev-lcd); color: var(--dev-lcdink); font: 600 12px var(--fwm-font-screen); }
+  border-radius: calc(10px * var(--fwm-round)); color: var(--dev-btnink); font: 700 12px var(--fwm-font-ui);
+  background: linear-gradient(var(--dev-btn), color-mix(in srgb, var(--dev-btn2) calc(var(--fwm-depth) * 100%), var(--dev-btn)));
+  box-shadow: 0 calc(2px * var(--fwm-depth)) 0 var(--dev-btnedge); }
 .fwm-presetbtn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 .fwm-presetbtn[aria-expanded=true] { outline: 2px solid var(--dev-acc); outline-offset: 1px; }
 .fwm-presetmenu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; display: flex; align-items: center; gap: 6px; padding: 8px;
@@ -657,3 +659,18 @@
   box-shadow: 0 calc(10px * var(--fwm-depth)) calc(28px * var(--fwm-depth)) rgba(0,0,0,calc(.45 * var(--fwm-depth))); }
 .fwm-presetmenu .fwm-lcd { min-width: 14ch; white-space: nowrap; }
 .fwm-floppy { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+
+/* rule 2: no sentences on the instruments in the studio (they are in tooltips) */
+.fwm-devwrap .fwm-garnet__hint, .fwm-devwrap .fwm-garnet__legend { display: none; }
+.fwm-tipdot { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid currentColor; font: 700 11px var(--fwm-font-ui); opacity: .6; cursor: help; }
+.fwm-segtip { display: contents; }
+/* Flint fills its panel: the pads (what you play) grow into the height */
+.fwm-fit--fill .fwm-flint { display: flex; flex-direction: column; height: 100%; }
+.fwm-fit--fill .fwm-flint__body { flex: 1; min-height: 0; }
+.fwm-fit--fill .fwm-flint__body > .fwm-sec:first-child { display: flex; flex-direction: column; }
+.fwm-fit--fill .fwm-flint .fwm-pads { flex: 1; grid-auto-rows: minmax(0, 1fr); }
+/* instruments with keys: leftover height goes to the keys (what you play), up to a sensible size */
+.fwm-fit--fill .fwm-dev:not(.fwm-geode):not(.fwm-flint) { display: flex; flex-direction: column; height: 100%; }
+.fwm-fit--fill .fwm-dev:not(.fwm-geode) > .fwm-perf { flex: 1 1 auto; min-height: 0; max-height: 320px; }
+.fwm-fit--fill .fwm-dev > .fwm-perf .fwm-keys { height: auto; min-height: 140px; }
+.fwm-fit--fill .fwm-flint .fwm-pads > * { height: 100%; min-height: 0; }
