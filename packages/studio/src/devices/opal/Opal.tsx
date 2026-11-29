@@ -60,7 +60,7 @@ export function Opal({ store, host, slot, user = { name: 'You', color: 'var(--fw
         </div>
         <Sends host={host} />
         <div className="fwm-preset">
-          <PresetBar device="opal" store={store} host={host} factory={OPAL_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" />
+          <PresetBar device="opal" store={store} host={host} factory={OPAL_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" asIcon />
           <Scope engine={status === 'on' && !host?.preview ? engine : null} note={null} label="Pad" />
         </div>
       </div>

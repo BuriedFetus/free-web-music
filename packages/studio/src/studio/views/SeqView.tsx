@@ -7,9 +7,12 @@
 // Double-click a cell to open its pattern in the Piano roll (an empty one gets a new pattern); right-click,
 // the ✕ on hover, or Delete empties it. Everything is undoable.
 import { createContext, useContext, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { Fit } from '../Fit';
 import type { Peer } from '../../collab/presence';
 import { deviceEntry } from '../../devices/registry';
-import { askAddInstrument } from '../AddInstrument';
+import { askAddInstrument, removeInstrument } from '../AddInstrument';
+import { Icon } from '../icons';
+import { openView } from '../nav';
 import { BAR, PAD_NOTE, PADS, type SongRow, type TrackInfo } from '../../model/project';
 import { useStudio } from '../context';
 import { usePlayNext, usePlayRow, usePlayStep } from './common';
@@ -127,21 +130,13 @@ export function SeqView({ peers }: { peers: Peer[] }) {
 
   return (
     <div className="fwm-sq">
-      <div className="fwm-sqh">
-        <label>
-          Swing{' '}
-          <input type="range" min={0} max={60} value={Math.round(project.swing * 100)} aria-label="Swing"
-            onChange={(e) => project.setSwing(Number(e.target.value) / 100)} />
-        </label>
-        <span>{Math.round(project.swing * 100)}%</span>
-        <button type="button" className="fwm-tb fwm-tb--xs fwm-sqhelp" aria-pressed={help} aria-label="How the Song arrangement works"
-          title="How the Song arrangement works" onClick={() => setHelp((h) => !h)}>?</button>
-      </div>
       {help && (
         <p className="fwm-sqtip">Click a cell to edit its pattern in the Piano roll. Drag it to another TRACK or instrument (hold Ctrl for a separate copy), or onto + Add TRACK. Double-click a cell to open its pattern (an empty one gets a new pattern); right-click or ✕ empties it. A TRACK lasts as long as its longest pattern.</p>
       )}
       {tracks.length === 0 && <p className="fwm-empty">No instruments yet: press + Add instrument.</p>}
       <DragCtx.Provider value={{ drag, verdict, start, justDragged }}>
+      {/* a small panel shows every TRACK and instrument, smaller */}
+      <Fit width="content">
       <div className={'fwm-arrw' + (drag ? ' is-dragging' : '')}>
         <div className="fwm-arr">
           <div className="fwm-arow" style={cols}>
@@ -152,6 +147,8 @@ export function SeqView({ peers }: { peers: Peer[] }) {
                 title="Pick one in the Device panel: it plays in the selected TRACK">
                 + Add instrument
               </button>
+              <button type="button" className="fwm-tb fwm-tb--xs fwm-sqhelp" aria-pressed={help} aria-label="How the Song arrangement works"
+                data-tip="How the Song arrangement works" onClick={() => setHelp((h) => !h)}>?</button>
             </span>
           </div>
           {rows.map((r, i) => (
@@ -162,6 +159,7 @@ export function SeqView({ peers }: { peers: Peer[] }) {
             onClick={() => setWs({ row: project.addRow() })}>+ Add TRACK</button>
         </div>
       </div>
+      </Fit>
       </DragCtx.Provider>
       {drag && (
         <div className={'fwm-dragghost' + (verdict(drag).ok ? ' is-ok' : '')}
@@ -175,7 +173,12 @@ export function SeqView({ peers }: { peers: Peer[] }) {
 }
 
 function InstrumentHead({ track: t, peers }: { track: TrackInfo; peers: Peer[] }) {
-  const { project, ws, setWs, toast } = useStudio();
+  const st = useStudio();
+  const { project, ws, setWs } = st;
+  const go = () => {
+    setWs({ track: t.id });
+    openView('device', true);
+  };
   const [renaming, setRenaming] = useState(false);
   const entry = deviceEntry(t.device);
   return (
@@ -184,7 +187,9 @@ function InstrumentHead({ track: t, peers }: { track: TrackInfo; peers: Peer[] }
         <TrackNameInput track={t.id} name={t.name} autoFocus onDone={() => setRenaming(false)} className="fwm-thumb fwm-ithumb" />
       ) : (
         <button type="button" className={'fwm-thumb fwm-ithumb' + (t.id === ws.track ? ' is-on' : '')} data-device={t.device}
-          onClick={() => setWs({ track: t.id })} onDoubleClick={() => setRenaming(true)}
+          onClick={() => setWs({ track: t.id })} onDoubleClick={go}
+          onKeyDown={(e) => e.key === 'F2' && (e.preventDefault(), setRenaming(true))}
+          data-tip={t.name} data-tip-more="Click: select · double-click: open it in the Device panel · F2: rename"
           aria-label={`Select ${t.name}`} aria-pressed={t.id === ws.track}>
           <span className="fwm-ithumb__name">{t.name}</span>
           <small>{entry?.name}</small>
@@ -194,14 +199,13 @@ function InstrumentHead({ track: t, peers }: { track: TrackInfo; peers: Peer[] }
         </button>
       )}
       <span className="fwm-ihead__btns">
-        <button type="button" className="fwm-tb fwm-tb--xs" aria-label={`Rename ${t.name}`} title="Rename" onClick={() => setRenaming(true)}>✎</button>
+        <button type="button" className="fwm-tb fwm-tb--xs fwm-go" aria-label={`Open ${t.name} in the Device panel`}
+          data-tip={`Open ${t.name}`} data-tip-more="In the Device panel, full size · or double-click the name" onClick={go}><Icon id="go" /></button>
+        <button type="button" className="fwm-tb fwm-tb--xs" aria-label={`Rename ${t.name}`} data-tip="Rename" data-tip-key="F2" onClick={() => setRenaming(true)}>✎</button>
         <button type="button" className="fwm-tb fwm-tb--xs" aria-pressed={t.seq.mute} aria-label={`Mute ${t.name}`}
           onClick={() => project.setSeq(t.id, { mute: !t.seq.mute })}>Mute</button>
-        <button type="button" className="fwm-tb fwm-tb--xs" aria-label={`Remove ${t.name}`} title="Remove this instrument"
-          onClick={() => {
-            project.removeTrack(t.id);
-            toast(`Removed ${t.name}`, { label: 'Undo', run: () => project.undo() });
-          }}>×</button>
+        <button type="button" className="fwm-tb fwm-tb--xs" aria-label={`Remove ${t.name}`} data-tip={`Remove ${t.name}`} data-tip-more="Undo brings it back"
+          onClick={() => removeInstrument(st, t.id)}>×</button>
       </span>
     </div>
   );
@@ -263,15 +267,15 @@ function Cell({ row, rowName, rowLen, track: t, now }: { row: string; rowName: s
     project.setCell(row, t.id, null);
     toast(`${info.name} taken out of ${rowName} (it stays in ${t.name}'s patterns)`, { label: 'Undo', run: () => project.undo() });
   };
-  // double-click: into the pattern (the Piano roll shows it, and comes forward if it was hidden)
+  // double-click: into the pattern, the Piano roll full size (Esc or ← goes back)
   const open = () => {
     setWs({ row, track: t.id });
-    dispatchEvent(new CustomEvent('fwm:open-view', { detail: 'roll' }));
+    openView('roll', true);
   };
   if (!info)
     return (
       <button type="button" className={'fwm-cell' + (on ? ' is-on' : '') + dragCls} onClick={select} aria-label={`${rowName}, ${t.name}: silent`} {...cellAttrs}
-        title="Double-click: a new pattern here" onContextMenu={(e) => e.preventDefault()}
+        data-tip="Empty" data-tip-more="Double-click: a new pattern here" onContextMenu={(e) => e.preventDefault()}
         onDoubleClick={() => {
           const id = project.addPattern(t.id);
           project.setCell(row, t.id, id);
@@ -297,7 +301,7 @@ function Cell({ row, rowName, rowLen, track: t, now }: { row: string; rowName: s
           empty();
         }
       }}
-      title={`${info.name}: double-click to open, drag to another TRACK or instrument (Ctrl: a separate copy), right-click to empty`}
+      data-tip={info.name} data-tip-more="Double-click: open it in the Piano roll · drag to another TRACK or instrument (Ctrl: a separate copy) · right-click: empty"
       style={{ '--k': idx % 4, '--tw': `${(project.playLen(t.id, info.id) / rowLen) * 100}%` } as React.CSSProperties}
       aria-label={`${rowName}, ${t.name}: ${info.name}`}>
       <span className="fwm-cell__top">
@@ -309,7 +313,9 @@ function Cell({ row, rowName, rowLen, track: t, now }: { row: string; rowName: s
       <span className="fwm-cell__ticks" />
       {now && <CellProgress slot={slotOf(t.id)} len={info.len} />}
     </button>
-    <button type="button" className="fwm-cell__x" aria-label={`Empty ${rowName}, ${t.name}`} title={`Take ${info.name} out of ${rowName}`} onClick={empty}>✕</button>
+    <button type="button" className="fwm-cell__go" aria-label={`Open ${info.name} in the Piano roll`}
+      data-tip={`Open ${info.name}`} data-tip-more="In the Piano roll, full size · or double-click the cell" onClick={open}><Icon id="go" /></button>
+    <button type="button" className="fwm-cell__x" aria-label={`Empty ${rowName}, ${t.name}`} data-tip={`Take ${info.name} out of ${rowName}`} onClick={empty}>✕</button>
     </div>
   );
 }

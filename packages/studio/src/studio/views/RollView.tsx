@@ -14,6 +14,7 @@ import { usePlayRow, usePlayStep } from './common';
 import { lenLabel } from './SeqView';
 import { DrumGrid } from './DrumGrid';
 import { NameInput } from './TrackName';
+import { Icon } from '../icons';
 
 // Zoom sets how many keys fit in the roll's height: 100% = 2 octaves, 150% ≈ 1⅓ (the default), 300% = 8 keys.
 // The rest scroll. Rows are never thinner than RH_MIN × zoom, even in a small panel.
@@ -138,25 +139,40 @@ export function RollView({ peers }: { peers: Peer[] }) {
   const info = project.patternInfo(t.id, pat);
   const pats = project.patternList(t.id);
   const choose = (p: string | null) => ws.row && project.setCell(ws.row, t.id, p);
-  const patternBar = (
-    <div className="fwm-rtb fwm-patbar">
-      <span className="fwm-patbar__what">{t.name} · {rowName} plays</span>
-      <span className="fwm-picks" role="group" aria-label={`Pattern ${t.name} plays in ${rowName}`}>
-        <button type="button" className="fwm-pk" aria-pressed={!info} aria-label="Silent" title={`${t.name} is silent in ${rowName}`} onClick={() => choose(null)}>—</button>
-        {pats.map((p) => (
-          <button key={p.id} type="button" className="fwm-pk" aria-pressed={p.id === pat} onClick={() => choose(p.id)}>{p.name}</button>
-        ))}
-        <button type="button" className="fwm-pk" title="New empty pattern" onClick={() => choose(project.addPattern(t.id))}>+ New</button>
-        <button type="button" className="fwm-pk" disabled={!pat} title="Copy this pattern into a new one"
-          onClick={() => pat && choose(project.addPattern(t.id, pat))}>⧉ Copy</button>
-      </span>
+  const patBtns = (
+    <>
+      <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--icon" disabled={!info} aria-label={`Take the pattern out of ${rowName}`}
+        data-tip={`Take it out of ${rowName}`} data-tip-more={`${t.name} is silent in ${rowName}; the pattern stays in the Pattern menu`}
+        onClick={() => choose(null)}><Icon id="trash" /></button>
+      <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--icon" aria-label="New pattern" data-tip="New pattern" data-tip-more={`An empty one, playing in ${rowName}`}
+        onClick={() => choose(project.addPattern(t.id))}><Icon id="plus" /></button>
+      <button type="button" className="fwm-tb fwm-tb--xs fwm-patmenu" aria-expanded={tools} aria-label="Pattern options"
+        data-tip="Pattern" data-tip-more="Pick a pattern, duplicate, name, length, direction, rate, quantize, clear" onClick={() => setTools(!tools)}>
+        {info ? info.name : 'Pattern'} {tools ? '▴' : '▾'}
+      </button>
+    </>
+  );
+  // the first row of the Pattern menu: which pattern plays here, and Duplicate (a copy as a new pattern)
+  const picks = (
+    <div className="fwm-rtb fwm-rtools fwm-picks" role="group" aria-label={`Pattern ${t.name} plays in ${rowName}`}>
+      {pats.map((p) => (
+        <button key={p.id} type="button" className="fwm-pk" aria-pressed={p.id === pat} onClick={() => choose(p.id)}>{p.name}</button>
+      ))}
+      <button type="button" className="fwm-tb fwm-tb--xs" disabled={!pat} data-tip="Duplicate" data-tip-more="A copy of this pattern, as a new one"
+        onClick={() => pat && choose(project.addPattern(t.id, pat))}>Duplicate</button>
     </div>
+  );
+  const patternBar = (
+    <>
+      <div className="fwm-rtb fwm-patbar">{patBtns}</div>
+      {tools && picks}
+    </>
   );
   if (!pat || !info)
     return (
       <div className="fwm-rl" style={{ '--fwm-rz': zoom } as React.CSSProperties}>
         {patternBar}
-        <p className="fwm-empty">{t.name} is silent in {rowName}. Pick a pattern above, or + New.</p>
+        <p className="fwm-empty">{t.name} is silent in {rowName}. Pick a pattern in the Pattern menu, or +.</p>
       </div>
     );
   // Drum machines get the drum grid (one row per pad) instead of the piano roll.
@@ -367,8 +383,8 @@ export function RollView({ peers }: { peers: Peer[] }) {
   const labelEvery = stepPx * 4 >= 38 ? 4 : [1, 2, 4, 8].map((b) => b * BAR).find((n) => n * stepPx >= 38) ?? BAR * 8;
   return (
     <div className="fwm-rl" style={{ '--fwm-rz': zoom } as React.CSSProperties}>
-      {patternBar}
       <div className="fwm-rtb">
+        {patBtns}
         <label>
           Snap
           <select value={ws.snap} aria-label="Snap when editing" onChange={(e) => { setWs({ snap: e.target.value }); e.target.blur(); }}>
@@ -378,16 +394,12 @@ export function RollView({ peers }: { peers: Peer[] }) {
         <button type="button" className="fwm-tb fwm-tb--xs" aria-pressed={folded} disabled={!keyed}
           title={keyed ? `Show only the notes in ${keyLabel(key)}` : 'Pick a song key first (top bar)'}
           onClick={() => setWs({ fold: !ws.fold })}>
-          Fold to key
-        </button>
-        <button type="button" className="fwm-tb fwm-tb--xs" aria-expanded={tools} onClick={() => setTools(!tools)}
-          title="Name, length, direction, rate, quantize, duplicate, clear">
-          Pattern {tools ? '▴' : '▾'}
+          Fold
         </button>
         <span className="fwm-zoom fwm-lanepick" role="group" aria-label="Zoom the Piano roll">
           <button type="button" className="fwm-tb fwm-tb--xs" aria-label="Zoom out" disabled={zoom <= ZOOMS[0]}
             onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>−</button>
-          <span className="fwm-zoom__v" title="Key size: 100% shows 2 octaves, 150% about 1⅓, 300% 8 keys (the whole pattern always fits across)">{Math.round(zoom * 100)}%</span>
+          <span className="fwm-zoom__v" aria-label={`Zoom ${Math.round(zoom * 100)}%`} data-tip={`Zoom ${Math.round(zoom * 100)}%`} data-tip-more="Key size: 100% shows 2 octaves, 300% 8 keys (the whole pattern always fits across)"><Icon id="search" /></span>
           <button type="button" className="fwm-tb fwm-tb--xs" aria-label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
             onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>+</button>
         </span>
@@ -400,6 +412,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
           </select>
         </label>
       </div>
+      {tools && picks}
       {tools && (
         <div className="fwm-rtb fwm-rtools">
         <label>
@@ -447,7 +460,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
           onClick={() => {
             if (project.duplicatePattern(t.id, pat)) st.toast(`Duplicated ${info.name}: now ${lenLabel(L * 2)}`, { label: 'Undo', run: () => project.undo() });
           }}>
-          Duplicate pattern
+          Double length
         </button>
         <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--danger"
           onClick={() => {

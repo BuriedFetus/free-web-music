@@ -166,7 +166,7 @@ export const MANUAL: Chapter[] = [
         spots: [
           { at: '.fwm-geode__screen@0.5,0.62', title: 'Mica', text: 'She makes the sound. Click her to open her memory; drag her around the room to move the sound left, right, near or far.' },
           { at: '.fwm-geode__dock', title: 'The dock', text: 'Every control is one of these icons. Click one to open it, click again (or press Escape) to close it.' },
-          { at: '.fwm-geode__hud', title: 'Temperature', text: 'How warm the room is right now, from FREEZING to HOT. It changes the whole sound.' },
+          { at: '[data-id="temp"]', title: 'Temperature', text: 'How warm the room is, from freezing to hot: the thermometer shows it. It changes the whole sound.' },
           SOUNDS,
         ],
       },
@@ -203,7 +203,7 @@ export const MANUAL: Chapter[] = [
         body: ['Three things in the room you can grab.'],
         spots: [
           { at: '.fwm-geode__screen@0.6,0.8', title: 'The rug', text: 'Drag its corner across the floor. A bigger rug soaks up the room: the reverb tail gets darker and shorter, the slap-backs softer, and every echo a little duller.' },
-          { at: '.fwm-geode__screen@0.57,0.5', title: 'The door', text: 'Pull it left to open it into the room: Geode goes out to the rest of the song (its Reverb and Delay SEND knobs). Push it back to close it.' },
+          { at: '.fwm-geode__screen@0.57,0.5', title: 'The door', text: 'Pull it left to open it into the room: Geode goes out to the rest of the song (its Reverb and Delay sends, the same as in the Mixer). Push it back to close it.' },
           { at: '.fwm-geode__screen@0.86,0.6', title: 'The mirror', text: 'Drag it right to turn it toward the room: a wider stereo sound; left: narrower. Click it to play the tape backwards: Mica\'s reflection turns her back.' },
         ],
       },

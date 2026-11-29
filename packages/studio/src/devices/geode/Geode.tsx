@@ -14,14 +14,12 @@ import { ParamKnob, type DeviceProps, type ParamCtx } from '../basalt/Basalt';
 import { defaultsOf } from '../garnet/Garnet';
 import { ModRow, useAssign } from '../ModRow';
 import { PanelKeys } from '../PanelKeys';
-import { Sends } from '../Sends';
 import { GEODE_FORMAT, GEODE_PRESETS, fmtOf } from './presets';
 import { readPalette, RoomPainter, tapePeaks, type Palette, type RoomInput } from './room';
 import type { GeodeHost } from './types';
 
 const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'Motion', amp: 'Breath env', filt: '—' };
 const DIVS = [1 / 16, 1 / 8, 3 / 16, 1 / 4, 1 / 2];
-const BANDS = ['FREEZING', 'CHILL', 'WARM', 'HOT'];
 const MT = [['Window', 1], ['Pitch', 2], ['Pan', 4], ['Grain position', 8], ['Echo', 16], ['Room', 32], ['Crunch', 64]] as const;
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 /** Pointer capture, when the pointer is a real one (tests send synthetic pointers). */
@@ -201,7 +199,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   };
   const live$ = useRef({ params: state.params, zoom, rec, peaks, tape, door, drag: null as null | { x: number; z: number }, engine: live, slot, lastTick: null as unknown });
   live$.current = { ...live$.current, params: state.params, zoom, rec, peaks, tape, door, engine: live, slot };
-  const hud = useRef<{ t: HTMLElement | null; r: HTMLElement | null; th: SVGRectElement | null; bulb: SVGCircleElement | null }>({ t: null, r: null, th: null, bulb: null });
+  const hud = useRef<{ th: SVGRectElement | null; bulb: SVGCircleElement | null }>({ th: null, bulb: null });
   useEffect(() => {
     const canvas = cv.current;
     const el = wrap.current;
@@ -258,11 +256,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         rug: val('rug'), width: val('width'), door: L.door, rev: Math.round(L.params.mode ?? 0) === 1,
       };
       pt.frame(input, now / 1000, dt);
-      // HUD and the thermometer follow the eased values
+      // the thermometer follows the eased value
       const t = input.temp;
       const h = hud.current;
-      if (h.t) h.t.textContent = BANDS[Math.min(3, Math.floor(t * 3.999))];
-      if (h.r) h.r.textContent = GEODE_FORMAT.room(input.room);
       if (h.th) {
         const hh = 160 * t;
         h.th.setAttribute('y', String(180 - hh));
@@ -599,19 +595,19 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   return (
     <div className="fwm-dev fwm-geode" data-device="geode" style={tokens as CSSProperties} ref={wrap}>
       <div className="fwm-dev__hdr">
-        <div className="fwm-plate">
-          <b>GEOD<i>E</i></b>
-          <span>{host?.subtitle ? `Sampler · ${host.subtitle}` : 'Sampler · Mica\'s room'}</span>
-        </div>
+        {/* in the studio the panel's instrument icon says which one this is: no name plate */}
+        {!host?.subtitle && (
+          <div className="fwm-plate">
+            <b>GEOD<i>E</i></b>
+            <span>Sampler · Mica's room</span>
+          </div>
+        )}
         <div className="fwm-who" aria-label="People on this device">
           {people.map((p) => (
             <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>{p.name[0]}</div>
           ))}
         </div>
-        <Sends host={host} />
-        <div className="fwm-preset">
-          <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} />
-        </div>
+        {/* no SEND knobs here: the door in the room is the sends */}
       </div>
 
       {!back ? (
@@ -629,9 +625,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
             if (f && !rec) void g.file(f);
           }}>
           <canvas ref={cv} aria-label="Mica's room" onPointerDown={onDown} onPointerMove={onHover} />
-          <div className="fwm-geode__hud"><span>TEMPERATURE</span><b ref={(r) => void (hud.current.t = r)}>WARM</b></div>
-          <div className="fwm-geode__hud fwm-geode__hud--r"><span>ROOM</span><b ref={(r) => void (hud.current.r = r)}>12 m</b>
-          </div>
+          {/* no TEMPERATURE / ROOM readouts: the thermometer and the room's own size already show them (UI rule 3) */}
           {st.state !== 'ready' && !zoom && (
             <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}>
               {st.state === 'empty' ? 'Empty: click Mica to record, or drop an audio file here' : recNote}
@@ -692,6 +686,8 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
           )}
           {zoom && <button type="button" className="fwm-geode__backbtn" onClick={() => setZoom(false)}>← Back to the room</button>}
           {pop && !zoom && <div className={'fwm-geode__pop' + (pop === 'temp' ? ' is-bare' : '')} role="dialog" aria-label={pop}>{POPS[pop]?.()}</div>}
+          {/* the screen's bottom strip: the dock (it can grow) and, beside it on the right, the preset */}
+          <div className="fwm-geode__bottom">
           <div className="fwm-geode__dock" role="toolbar" aria-label="Geode controls">
             {DOCK.map(([id, l]) => (
               <Fragment key={id}>
@@ -732,6 +728,11 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
               )}
               </Fragment>
             ))}
+            {/* the preset: one icon in the dock; its menu holds ‹ name › and 💾 */}
+            <span className="fwm-preset fwm-geode__preset">
+              <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} asIcon />
+            </span>
+          </div>
           </div>
           {debug && <button type="button" className="fwm-geode__flip" onClick={() => setBack(true)} title="Debug: the knobs behind the room">BACK</button>}
         </div>

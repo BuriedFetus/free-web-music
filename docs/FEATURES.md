@@ -16,8 +16,11 @@ than one place (see [Duplicates](#duplicates)).
   (`studio/Workspace.tsx`).
 - **Everything a view needs** comes from `useStudio()`: the project, play/stop, notes, toasts, tapes, look.
   It is built in `studio/Studio.tsx`.
-- **Asking another panel to show something:** the event `fwm:open-view` (detail = a view id). The panel grid
-  in `Workspace.tsx` brings that view forward (puts it in a panel if none shows it).
+- **Going to another view:** `openView(view, full)` in `studio/nav.ts` (the event `fwm:open-view`). The panel
+  grid in `Workspace.tsx` brings that view forward; with `full` it comes up full size and remembers the way back
+  (Esc or ← in its header).
+- **Icons and tooltips:** icons are `studio/icons.tsx` (one set). Any element with `data-tip` (and
+  `data-tip-more`, `data-tip-key`) gets a tooltip from `studio/Tips.tsx`, mounted once. Don't use `title` for new controls.
 - **Instruments** are listed once in `devices/registry.ts` (name, component, keyboard layout). Each one is
   `devices/<id>/`, its sound is Rust in `packages/engine/`.
 - **Words:** in code a *track* is an instrument; the song's rows (TRACK 1, TRACK 2... on screen) are *rows*.
@@ -26,7 +29,7 @@ than one place (see [Duplicates](#duplicates)).
 
 | Area | File |
 |---|---|
-| Top bar | `studio/TopBar.tsx` |
+| Top bar (one row: ☰, song, transport, tempo, swing, key, undo, people, sound) | `studio/TopBar.tsx` |
 | Song menu (name, save, open, new) | `studio/SongMenu.tsx` |
 | My look panel | `studio/LookPanel.tsx` |
 | The 2×2 panels, their headers, view picker | `studio/Workspace.tsx` |
@@ -41,34 +44,34 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Play / stop | Top bar ▶; **Space** | `setPlaying` (Studio.tsx); Space in Studio.tsx keydown |
-| Record (overdub / replace) | Top bar ●, right-click = replace; **Shift+Space** arms and waits | `setRec` (Studio.tsx) |
-| Loop TRACK / Loop SONG | Top bar, **two buttons** for one setting (issue #4) | `setLoop` (Studio.tsx), shared with the group |
-| Wait (switch TRACK at its end or at once) | Top bar | `ws.cueWait` |
+| Play / stop | Top bar ▶ icon; **Space** | `setPlaying` (Studio.tsx); Space in Studio.tsx keydown |
+| Record (overdub / replace) | Top bar ● icon, right-click = replace; **Shift+Space** arms and waits | `setRec` (Studio.tsx) |
+| Loop TRACK / Loop SONG | Top bar, one button that switches (shows TRACK or SONG) | `setLoop` (Studio.tsx), shared with the group |
+| Wait (switch TRACK at its end or at once) | Top bar hourglass icon | `ws.cueWait` |
 | Play a TRACK / jump to it | Song arrangement: click the TRACK name | `cueRow` (Studio.tsx) |
-| Play alone | Top bar | `setAlone` (Studio.tsx) |
-| Others' live keys: Even / Tight | Top bar | `ws.liveMode`; `collab/liveTiming.ts` |
-| Tempo | Top bar: − / + , click the number to type | `project.setBpm` |
-| Swing | Song arrangement header (away from the tempo) | `project.setSwing` |
+| Play alone | People pop-up: Together / Alone (a headphones badge on the people button when alone) | `setAlone` (Studio.tsx) |
+| Others' live keys: Even / Tight | People pop-up | `ws.liveMode`; `collab/liveTiming.ts` |
+| Tempo | Top bar number: click to type, ↑ ↓ or mouse wheel (Shift: 10) | `project.setBpm` (BpmField in TopBar.tsx) |
+| Swing | Top bar "SW" readout beside the tempo, click for the slider | `project.setSwing` (SwingField in TopBar.tsx) |
 | Song key and scale | Top bar | `project.setKey` |
-| Play notes from the computer keyboard | A W S E D... (pads: A S D F G H J K), **Z / X** octave | `hooks/useComputerKeys.ts`, wired in Studio.tsx; `playNote` |
+| Play notes from the computer keyboard | A W S E D... (pads: A S D F G H J K), **Z / X** octave; the keys are drawn in ☰ → **Keys ›** ([?] tile) | `hooks/useComputerKeys.ts`, wired in Studio.tsx; `playNote` |
 | On-screen keys | Opal, Quartz, Garnet panels | `devices/PanelKeys.tsx` → `playNote` |
-| Sound on / off | Top bar "Sound: off" (right end) | TopBar.tsx → `engine/EngineProvider.tsx` |
+| Sound on / off | Top bar speaker icon (right end) | TopBar.tsx → `engine/EngineProvider.tsx` |
 | Undo / redo (your own changes) | Top bar ↶ ↷; **Ctrl+Z**, **Ctrl+Shift+Z** / **Ctrl+Y**; Undo in toasts | `project.undo` / `redo` |
 
 ## Instruments (tracks)
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Add an instrument | Device header "+ Add instrument" (the menu); Song arrangement "+ Add instrument" opens that same menu; Library "+ Add X to the song" | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
-| Remove an instrument ⚠ | Song arrangement instrument head "Remove"; Device header "Remove" | both call `project.removeTrack`, but separately (SeqView.tsx and `RemoveInstrument` in AddInstrument.tsx) |
-| Choose which instrument the panels show ⚠ | Song arrangement instrument head; Device and Piano roll header tabs; Mixer channel name | all set `ws.track` (`setWs({ track })`); tabs are `TrackTabs` in Workspace.tsx |
-| Rename an instrument ⚠ | Song arrangement: double-click the name, or ✎; Device "Track name" field | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
+| Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement "+ Add instrument" opens that same list in the Device panel; Library "+ Add X to the song" | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
+| Remove an instrument | Song arrangement instrument head ×; instrument icon → **right-click a tile** (or Del), "Remove X?" Remove / Keep | `removeInstrument` (AddInstrument.tsx), shared by both, Undo in the toast |
+| Choose which instrument the panels show ⚠ | Song arrangement instrument head; Device and Piano roll header: the instrument icon → its tiles; Mixer channel name | all set `ws.track` (`setWs({ track })`); the icon and tiles are `InstPicker` (studio/AddInstrument.tsx) |
+| Rename an instrument | Song arrangement ✎ or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
 | Mute | Song arrangement instrument head; Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
-| Sends to Reverb / Delay | SEND knobs on every instrument | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`) |
+| Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; the others only in the Mixer (Geode: its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`) |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
-| Presets (factory + my saved ones) | Device panel preset bar | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
+| Presets (factory + my saved ones) | One preset icon on each instrument (its menu: ‹ name ›, 💾 Save, my presets); Geode: the dock's last icon | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
 | Modulation (LFO → knob) | Basalt, Opal, Quartz | `devices/ModRow.tsx` |
 | Geode tapes (record, file, demo, clear) | Geode panel | `studio/useTapes.ts`, `model/sampleStore.ts`; host side via DeviceView `host.geode` |
 
@@ -80,12 +83,13 @@ than one place (see [Duplicates](#duplicates)).
 | Duplicate a TRACK | ⧉ at the end of its row | `project.addRow(id, true)` |
 | Delete a TRACK | ✕ at the end of its row (toast with Undo) | `project.removeRow` |
 | Select a cell | Click it | `setWs({ row, track })` |
-| Open a pattern in the Piano roll | **Double-click** a cell (empty cell: a new pattern first) | SeqView `open()` → event `fwm:open-view` 'roll' |
+| Open a pattern in the Piano roll | **Double-click** a cell (empty cell: a new pattern first), or its ↗; full size, Esc / ← back | SeqView `open()` → `openView('roll', true)` |
+| Open an instrument in the Device panel | **Double-click** its name in the Song arrangement, or its ↗; full size, Esc / ← back | SeqView `InstrumentHead` → `openView('device', true)` |
 | Move / copy a pattern to another cell | Drag (Ctrl = a separate copy) | `project.placePattern` |
 | Empty a cell | Right-click, or its ✕ | `project.setCell(row, track, null)` |
 | Pick which pattern a cell plays | Piano roll pattern bar (— , P1, P2...) | `project.setCell` |
 | New pattern / copy of this one | Piano roll pattern bar "+ New", "⧉ Copy" | `project.addPattern(track, copyOf?)` |
-| Help text | "?" in the header | SeqView `help` state |
+| Help text | "?" under + Add instrument | SeqView `help` state |
 
 ## Inside a pattern (Piano roll, Flint grid)
 
@@ -116,9 +120,11 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Choose what a panel shows | Panel header drop-down (Effects brings the Mixer beside it) | Workspace.tsx `onChange` |
-| Full size / back | ⤢ in the header; **Tab** over the panels | Workspace.tsx `max` |
-| Whole row | ⟷ in the header | Workspace.tsx `wide` |
+| Choose what a panel shows | Panel header 👁 → tiles with icons, like the ☰ menu (Effects brings the Mixer beside it) | Workspace.tsx `ViewPicker` |
+| Full size / back | **Tab** over the panels (the ⤢ button is gone, 2026-11-28); the Mixer's master chain button | Workspace.tsx `max` |
+| Back after a double-click | ← in the full-size panel's header, or **Esc** | Workspace.tsx `trail` / `goBack` |
+| Reset the panels | ☰ menu | event `fwm:reset-layout` → Workspace.tsx |
+| The host's own items (harness: who you are, join address, example skins) | ☰ menu → **Session ›** sub-menu (the host names it) | `hostMenu` prop on `<Studio>` → TopBar.tsx |
 | Resize | Drag between panels | Workspace.tsx splits |
 | Bring a view forward from elsewhere | `fwm:open-view` event | Workspace.tsx `openView` |
 
@@ -126,10 +132,10 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Song name, save, open, delete, new | Top bar song menu | SongMenu.tsx → `project.renameSong`, `toFile`, `loadFile`; storage is the host's `SongLibrary` |
-| See who's here and what they touch | Top bar people chips (they widen the bar: issue #5); small avatars on instruments, TRACKs and tabs | TopBar.tsx; `collab/presence.ts` |
+| Song name, save (also **Ctrl+S**), save as copy, open, delete, new | Top bar song menu (a dot = not saved) | SongMenu.tsx → `project.renameSong`, `toFile`, `loadFile`; storage is the host's `SongLibrary` |
+| See who's here and what they touch | Top bar people button (up to 3 faces, then +N, always the same width); click for each person, their connection, Play alone, live keys; small avatars on instruments, TRACKs and tabs | TopBar.tsx; `collab/presence.ts` |
 | Shared play, clocks | (no control) | `collab/transport.ts` |
-| My look (your own stylesheet) | Top bar "My look" | LookPanel.tsx, `model/look.ts`; never in the shared song |
+| My look (your own stylesheet) | ☰ menu | LookPanel.tsx, `model/look.ts`; never in the shared song |
 | Messages with Undo | Toasts | `toast()` from useStudio |
 | Manual | Library panel, "How X works" | LibraryView.tsx, `studio/manual.ts` |
 
@@ -139,21 +145,15 @@ than one place (see [Duplicates](#duplicates)).
 |---|---|
 | Sync between tabs | `apps/harness/src/tabSync.ts` (BroadcastChannel) |
 | Play across computers on the network | `apps/harness/lanRelay.ts` (relay), `tabSync.ts` (uses it when present), `npm run lan` |
-| "Another computer joins at..." strip | `apps/harness/src/main.tsx` `JoinHint` |
+| "Another computer joins at...", You are…, example skins | ☰ → Session (was a strip above the studio, removed 2026-11-28) | `apps/harness/src/main.tsx` `JoinHint`, `SkinButtons`, passed as `hostMenu` |
 | Saved songs | `apps/harness/src/songStore.ts` |
 | Browser tests | `apps/harness/src/e2e.ts` |
 
 ## Duplicates
 
-The same action in more than one place, each with its own code. Fix by keeping one and linking the others to it
-(issue #7).
+The same action in more than one place. Fix by keeping one and linking the others to it (issue #7).
 
-- **Remove an instrument:** Song arrangement head and Device header, two separate handlers. One shared
-  function (with the same Undo toast) should serve both, or one of the buttons should go.
-- **Rename an instrument:** three ways (double-click, ✎, Device field). They share `TrackNameInput`, so the
-  code is one; the screen has three.
-- **Choose an instrument:** four places. Same state (`ws.track`), so they stay in step; the screen has four.
-- **Loop:** one setting, two buttons.
+- **Choose an instrument:** four places (Song arrangement head, Device and Piano roll instrument icons, Mixer channel).
+  Same state (`ws.track`), so they stay in step; the screen has four.
+- ~~**Rename an instrument:** ✎ / F2 in the Song arrangement and the tabs.~~ Fixed: only the Song arrangement renames now.
 - **"⧉ Copy" vs "Duplicate"** for patterns: different actions with similar names.
-- **Double-click on an instrument name** renames, but on a pattern it opens: issue #2 changes the name one
-  to open the Device.

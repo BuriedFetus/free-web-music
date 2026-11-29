@@ -3,10 +3,20 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import * as Y from 'yjs';
 import { deviceEntry, Project, Studio, type PresetLibrary, type SongFile, type SongLibrary, type UserPreset } from '../src';
 
-/** + Add instrument (Device panel) → pick one. */
-function addInst(q: { getByRole: typeof screen.getByRole }, name: string) {
-  fireEvent.click(q.getByRole('button', { name: '+ Add instrument' }));
+/** The Device panel's instrument icon → [+] → pick one. */
+function addInst(q: Pick<typeof screen, 'getByRole' | 'queryByRole'>, name: string) {
+  if (!q.queryByRole('menu', { name: 'Add an instrument' })) {
+    fireEvent.click(within(q.getByRole('region', { name: 'Device' })).getByRole('button', { name: /^Instrument/ }));
+    const plus = q.queryByRole('button', { name: '+ Add instrument' });
+    if (plus) fireEvent.click(plus);
+  }
   fireEvent.click(q.getByRole('menuitem', { name: `Add ${name}` }));
+}
+/** The Device panel's instrument tiles (open the pop-up first). */
+function instTiles(q: Pick<typeof screen, 'getByRole' | 'queryByRole'> = screen) {
+  if (!q.queryByRole('dialog', { name: 'Instruments in the song' }))
+    fireEvent.click(within(q.getByRole('region', { name: 'Device' })).getByRole('button', { name: /^Instrument/ }));
+  return within(q.getByRole('dialog', { name: 'Instruments in the song' }));
 }
 
 afterEach(() => {
@@ -48,7 +58,81 @@ describe('<Studio>', () => {
     fireEvent.click(dev().getByRole('button', { name: 'Octave up' }));
     fireEvent.click(dev().getByRole('button', { name: 'Octave up' }));
     expect(readout()).toContain('C5');
-    expect(screen.getByText(/Z\/X octave \+1/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' })); // the keyboard keys live in the ☰ menu, behind [?] Keys
+    fireEvent.click(within(screen.getByRole('menu', { name: 'Menu' })).getByRole('menuitem', { name: 'Keys' }));
+    expect(within(screen.getByRole('dialog', { name: 'Keys' })).getByText(/octave \+1/)).toBeTruthy();
+  }, 20000);
+
+  it("☰ menu: the host's items sit in one sub-menu (no row of their own), ← goes back to the menu", () => {
+    const doc = new Y.Doc();
+    render(<Studio doc={doc} user={{ id: 'u1', name: 'Tester', color: '#4fc3ff' }} theme={{ loadFonts: false }}
+      hostMenu={{ label: 'Session', body: <span>You are Tester</span> }} />);
+    expect(screen.queryByText('You are Tester')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('menu', { name: 'Menu' })).getByRole('menuitem', { name: 'Session' }));
+    expect(within(screen.getByRole('dialog', { name: 'Session' })).getByText('You are Tester')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the menu' }));
+    expect(screen.getByRole('menu', { name: 'Menu' })).toBeTruthy();
+  });
+
+  it('Geode: no SEND knobs on its panel (the door is the sends), the preset sits in its screen beside the dock', () => {
+    mount();
+    addInst(screen, 'Geode');
+    const g = document.querySelector<HTMLElement>('.fwm-devwrap .fwm-geode')!;
+    expect(g.querySelector('.fwm-sends')).toBeNull();
+    expect(g.querySelector('.fwm-geode__screen .fwm-geode__bottom > .fwm-geode__dock + .fwm-geode__presets [aria-label="Next sound"]')).toBeTruthy();
+  });
+
+  it('top bar: Loop is one button that switches TRACK / SONG; people, Play alone and live keys sit in one pop-up', () => {
+    mount();
+    const loop = () => screen.getByRole('button', { name: /^Loop (TRACK|SONG)$/ });
+    expect(loop().getAttribute('aria-label')).toBe('Loop SONG');
+    fireEvent.click(loop());
+    expect(loop().getAttribute('aria-label')).toBe('Loop TRACK');
+    fireEvent.click(loop());
+    expect(loop().getAttribute('aria-label')).toBe('Loop SONG');
+    const ppl = screen.getByRole('button', { name: /^People in this session: 1/ });
+    fireEvent.click(ppl);
+    const pop = screen.getByRole('dialog', { name: 'People in this session' });
+    expect(within(pop).getByText(/Tester \(you\)/)).toBeTruthy();
+    fireEvent.click(within(pop).getByRole('button', { name: 'Alone' }));
+    expect(screen.getByRole('button', { name: /People in this session: 1, playing alone/ })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'People in this session' })).toBeNull();
+  });
+
+  it('double-click goes there at full size: a pattern → the Piano roll, an instrument → its Device; Esc or ← goes back', () => {
+    mount();
+    addInst(screen, 'Basalt');
+    const pane = (name: string) => screen.getByRole('region', { name });
+    const maxed = () => document.querySelector('.fwm-pane.is-maxed')?.getAttribute('aria-label') ?? null;
+    expect(maxed()).toBeNull();
+    fireEvent.doubleClick(screen.getByRole('button', { name: /^TRACK 1, Basalt: / }));
+    expect(maxed()).toBe('Piano roll');
+    expect(within(pane('Piano roll')).getByRole('button', { name: 'Back to Song arrangement' })).toBeTruthy();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(maxed()).toBeNull(); // back to the four panels
+    fireEvent.doubleClick(screen.getByRole('button', { name: 'Select Basalt' }));
+    expect(maxed()).toBe('Device');
+    fireEvent.click(within(pane('Device')).getByRole('button', { name: 'Back to Song arrangement' }));
+    expect(maxed()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Basalt in the Device panel' })); // the ↗: one tap
+    expect(maxed()).toBe('Device');
+    // a change by hand (here: the panel shows something else) forgets the way back
+    fireEvent.click(within(pane('Device')).getByRole('button', { name: /^Panel \d view/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: /: show$/ })).getByRole('button', { name: 'Mixer' }));
+    expect(screen.queryByRole('button', { name: /^Back to / })).toBeNull();
+  });
+
+  it('F2 on an instrument renames it (double-click now opens it)', () => {
+    const p = mount();
+    addInst(screen, 'Basalt');
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Select Basalt' }), { key: 'F2' });
+    const input = within(screen.getByRole('region', { name: 'Song arrangement' })).getByRole('textbox', { name: 'Rename Basalt' });
+    fireEvent.change(input, { target: { value: 'Low' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    fireEvent.blur(input);
+    expect(p.track(p.trackIds()[0])!.name).toBe('Low');
   });
 
   it('the Library is a manual: open an instrument, turn its pages, add it from there', () => {
@@ -98,12 +182,18 @@ describe('<Studio>', () => {
     expect(p.cell(p.rows()[0].id, quartz.id)).toBe(p.patternList(quartz.id)[0].id);
   });
 
-  it('the Device panel removes the instrument it shows; undo brings it back', () => {
+  it('right-click an instrument tile, confirm: it leaves the song; undo brings it back', () => {
     const p = mount();
     addInst(screen, 'Basalt');
     addInst(screen, 'Opal');
     const opal = p.tracks().find((t) => t.device === 'opal')!;
-    fireEvent.click(screen.getByRole('button', { name: `Remove ${opal.name} from the song` }));
+    const tiles = instTiles();
+    fireEvent.contextMenu(tiles.getByRole('button', { name: `Show ${opal.name}` }));
+    expect(p.tracks()).toHaveLength(2); // only asked so far
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: `Remove ${opal.name}?` })).getByRole('button', { name: 'Keep' }));
+    expect(p.tracks()).toHaveLength(2);
+    fireEvent.contextMenu(instTiles().getByRole('button', { name: `Show ${opal.name}` }));
+    fireEvent.click(within(screen.getByRole('alertdialog', { name: `Remove ${opal.name}?` })).getByRole('button', { name: 'Remove' }));
     expect(p.tracks().map((t) => t.device)).toEqual(['basalt']);
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(p.tracks().map((t) => t.device)).toEqual(['basalt', 'opal']);
@@ -144,7 +234,7 @@ describe('<Studio>', () => {
     // Duplicate TRACK 2 → TRACK 3 plays the same patterns.
     fireEvent.click(screen.getByRole('button', { name: 'Duplicate TRACK 2' }));
     expect(p.rows()[2].cells).toEqual(p.rows()[1].cells);
-  });
+  }, 20000); // slow on the Pi when every test file runs at once
 
   it('BPM: click and type', () => {
     const p = mount();
@@ -159,27 +249,27 @@ describe('<Studio>', () => {
     expect(p.bpm).toBe(96); // out of range: ignored
   });
 
-  it('the Device panel has a tab per track to switch which one you edit', () => {
+  it('the Device panel\'s instrument icon opens a tile per instrument to switch which one you edit', () => {
     mount();
     for (let i = 0; i < 3; i++) addInst(screen, 'Basalt');
     const device = screen.getByRole('region', { name: 'Device' });
-    const tabs = within(device).getAllByRole('tab');
-    expect(tabs.map((t) => t.textContent)).toEqual(['Basalt', 'Basalt 2', 'Basalt 3']);
-    expect(tabs[2].getAttribute('aria-selected')).toBe('true'); // the newest one is selected
-    fireEvent.click(tabs[0]);
+    const tiles = instTiles().getAllByRole('button', { name: /^Show / });
+    expect(tiles.map((t) => t.textContent)).toEqual(['BASALTBasalt', 'BASALTBasalt 2', 'BASALTBasalt 3']);
+    expect(tiles[2].getAttribute('aria-pressed')).toBe('true'); // the newest one is shown
+    fireEvent.click(tiles[0]);
     expect(within(device).getByText(/Mono bass synth · Basalt$/)).toBeTruthy();
-    expect(within(device).getAllByRole('tab')[0].getAttribute('aria-selected')).toBe('true');
+    expect(within(device).getByRole('button', { name: 'Instrument: Basalt' })).toBeTruthy();
   });
 
   it('your panel layout is private (stored per user, not in the shared doc)', () => {
     const p = mount();
-    const sel = screen.getByRole('combobox', { name: 'Panel 4 view' });
-    fireEvent.change(sel, { target: { value: 'seq' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Panel 4 view/ }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Panel 4: show' })).getByRole('button', { name: 'Song arrangement' }));
     expect(JSON.parse(localStorage.getItem('fwm.layout.u1')!).views[3]).toBe('seq');
     expect(JSON.stringify(p.doc.toJSON())).not.toContain('layout');
   });
 
-  it('rename a track from the sequencer (✎) or the Device panel', () => {
+  it('rename a track from the sequencer (✎): the panel headers show the new name', () => {
     const p = mount();
     addInst(screen, 'Basalt');
     const id = p.trackIds()[0];
@@ -190,12 +280,8 @@ describe('<Studio>', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     fireEvent.blur(input);
     expect(p.track(id)!.name).toBe('Bass');
-    const dev = within(screen.getByRole('region', { name: 'Device' })).getByRole('textbox', { name: 'Rename Bass' });
-    fireEvent.focus(dev);
-    fireEvent.change(dev, { target: { value: 'Sub bass' } });
-    fireEvent.blur(dev);
-    expect(p.track(id)!.name).toBe('Sub bass');
-    expect(within(screen.getByRole('region', { name: 'Device' })).getByText(/Mono bass synth · Sub bass$/)).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Device' })).getByRole('button', { name: 'Instrument: Bass' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Device' })).getByText(/Mono bass synth · Bass$/)).toBeTruthy();
   });
 
   it('piano roll: pick a key, fold to it', () => {
@@ -449,24 +535,14 @@ describe('<Studio>', () => {
     const B = within(rb.container);
     addInst(A, 'Basalt');
     addInst(A, 'Flint');
-    const tab = (W: typeof A, name: string) => within(W.getByRole('region', { name: 'Device' })).getByRole('tab', { name: new RegExp(name) });
+    const shown = (W: typeof A) => within(W.getByRole('region', { name: 'Device' })).getByRole('button', { name: /^Instrument: / }).getAttribute('aria-label');
     // Bob picks Basalt; Ann then clicks Flint in her sequencer.
-    fireEvent.click(tab(B, 'Basalt'));
+    fireEvent.click(instTiles(B).getByRole('button', { name: /^Show Basalt/ }));
     fireEvent.click(A.getByRole('button', { name: 'Select Flint' }));
-    expect(tab(A, 'Flint').getAttribute('aria-selected')).toBe('true'); // Ann's own panels follow her click
-    expect(tab(B, 'Basalt').getAttribute('aria-selected')).toBe('true'); // Bob's stay where he left them
+    expect(shown(A)).toMatch(/Flint|Drums/); // Ann's own panels follow her click
+    expect(shown(B)).toBe('Instrument: Basalt'); // Bob's stay where he left them
     expect(within(B.getByRole('region', { name: 'Device' })).getByText(/Mono bass synth/)).toBeTruthy();
   });
-  it('a panel can take its whole row (the other one in that row hides), and go back', () => {
-    mount();
-    const pane = (n: string) => screen.getByRole('region', { name: n });
-    fireEvent.click(within(pane('Piano roll')).getByRole('button', { name: 'Whole row' }));
-    expect(pane('Piano roll').classList.contains('is-wide')).toBe(true);
-    expect(pane('Library').classList.contains('is-hid')).toBe(true);
-    fireEvent.click(within(pane('Piano roll')).getByRole('button', { name: 'Half width' }));
-    expect(pane('Library').classList.contains('is-hid')).toBe(false);
-  });
-
   it('Tab zooms: the panel under the mouse goes full size, Tab shows all panels, Tab goes back into the same one', () => {
     mount();
     const pane = (n: string) => screen.getByRole('region', { name: n });

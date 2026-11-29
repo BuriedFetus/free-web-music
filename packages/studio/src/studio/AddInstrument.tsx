@@ -1,9 +1,14 @@
-// "+ Add" in the Device panel's header: pick an instrument, it becomes a new track and shows right away.
-// The Song arrangement's own "+ Add instrument" brings the Device panel forward and opens this menu
-// (askAddInstrument), and the new instrument then plays P1 in the TRACK selected there.
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+// Instruments in the panel headers (Device, Piano roll): one instrument icon. Click it: the song's
+// instruments as tiles (click one to show it, right-click to remove it, after an "are you sure") and a
+// [+] tile that lists the instruments you can add. The Song arrangement's "+ Add instrument" brings the
+// Device panel forward and opens the add list here (askAddInstrument); the pick then plays P1 in that TRACK.
+import { useEffect, useState } from 'react';
+import type { Peer } from '../collab/presence';
 import { LIBRARY, type DeviceEntry } from '../devices/registry';
 import { useStudio, type StudioCtx } from './context';
+import { Icon } from './icons';
+import { openView } from './nav';
+import { usePop } from './usePop';
 
 /** Add `d` as a new track (its first sound), select it, say so. With `row`: its P1 plays in that TRACK. */
 export function addInstrument(st: Pick<StudioCtx, 'project' | 'setWs' | 'toast'>, d: DeviceEntry, row?: string | null) {
@@ -13,97 +18,131 @@ export function addInstrument(st: Pick<StudioCtx, 'project' | 'setWs' | 'toast'>
   st.toast(row ? `${st.project.track(id)?.name} added, playing P1 in this TRACK` : `${st.project.track(id)?.name} added as a new track`);
 }
 
-/** A request from the Song arrangement, waiting for the Device panel's menu (it may not be on screen yet). */
+/** Take an instrument out of the song, with an Undo in the toast. Every Remove uses this. */
+export function removeInstrument(st: Pick<StudioCtx, 'project' | 'toast'>, id: string) {
+  const name = st.project.track(id)?.name;
+  if (!name) return;
+  st.project.removeTrack(id);
+  st.toast(`Removed ${name}`, { label: 'Undo', run: () => st.project.undo() });
+}
+
+/** A request from the Song arrangement, waiting for the Device panel's picker (it may not be on screen yet). */
 let asked: { row: string | null } | null = null;
 const ASK = 'fwm:add-instrument';
-/** Bring the Device panel forward and open its + Add instrument menu; the pick plays in `row`. */
+/** Bring the Device panel forward and open its add list; the pick plays in `row`. */
 export function askAddInstrument(row: string | null) {
   asked = { row };
-  dispatchEvent(new CustomEvent('fwm:open-view', { detail: 'device' }));
+  openView('device');
   dispatchEvent(new Event(ASK));
 }
 
-export function AddInstrument() {
+type Mode = 'song' | 'add';
+
+/** The instrument icon in a panel header and its pop-up. `takesAsk`: this one answers the arrangement's
+ *  "+ Add instrument" (only the Device panel's, so the list opens once). */
+export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: boolean }) {
   const st = useStudio();
-  const [open, setOpen] = useState(false);
-  const btn = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const [at, setAt] = useState<CSSProperties>({});
+  const { project, ws, setWs } = st;
+  const pop = usePop();
+  const [mode, setMode] = useState<Mode>('song');
   const [row, setRow] = useState<string | null | undefined>(undefined);
+  const [confirm, setConfirm] = useState<string | null>(null); // the instrument asked "remove it?"
   useEffect(() => {
+    if (!takesAsk) return;
     const take = () => {
       if (!asked) return;
       setRow(asked.row);
       asked = null;
-      setOpen(true);
+      setMode('add');
+      pop.setOpen(true);
     };
     take(); // the panel just came on screen for this request
     addEventListener(ASK, take);
     return () => removeEventListener(ASK, take);
-  }, []);
+  }, [takesAsk]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!open) setRow(undefined);
-  }, [open]);
-  useEffect(() => {
-    if (!open) return;
-    const r = btn.current!.getBoundingClientRect();
-    const right = innerWidth - r.right;
-    setAt({ top: r.bottom + 6, right: Math.max(8, right) });
-    const away = (e: PointerEvent) => {
-      if (!menu.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) setOpen(false);
-    };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    addEventListener('pointerdown', away, true);
-    addEventListener('keydown', esc);
-    menu.current?.querySelector<HTMLButtonElement>('button')?.focus();
-    return () => {
-      removeEventListener('pointerdown', away, true);
-      removeEventListener('keydown', esc);
-    };
-  }, [open]);
+    if (pop.open) return;
+    setRow(undefined);
+    setMode('song');
+    setConfirm(null);
+  }, [pop.open]);
+
+  const tracks = project.tracks();
+  const cur = ws.track ? project.track(ws.track) : null;
+  const toggle = () => {
+    setMode(tracks.length ? 'song' : 'add');
+    pop.setOpen(!pop.open);
+  };
   const cats = [...new Set(LIBRARY.map((d) => d.category))];
+
   return (
-    <>
-      <button ref={btn} type="button" className="fwm-addinst" aria-label="+ Add instrument" title="Add an instrument" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        + Add<span className="fwm-long"> instrument</span>
+    <div className="fwm-pop fwm-instpick" ref={pop.box} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+      <button type="button" className="fwm-instbtn" aria-haspopup="dialog" aria-expanded={pop.open}
+        aria-label={cur ? `Instrument: ${cur.name}` : 'Instruments'} data-tip={cur ? cur.name : 'Instruments'}
+        data-tip-more="Click: the song's instruments, and + to add one" onClick={toggle}>
+        {cur ? <i className="fwm-thumb fwm-thumb--icon" data-device={cur.device} aria-hidden="true">{cur.name}</i> : <Icon id="plus" />}
       </button>
-      {open && (
-        <div ref={menu} className="fwm-addmenu" role="menu" aria-label="Add an instrument" style={at}>
-          {cats.map((c) => (
-            <div key={c} className="fwm-addmenu__cat">
-              <span>{c}</span>
-              {LIBRARY.filter((d) => d.category === c).map((d) => (
-                <button key={d.id} type="button" role="menuitem" disabled={!d.available} aria-label={`Add ${d.name}`}
-                  onClick={() => {
-                    addInstrument(st, d, row);
-                    setOpen(false);
-                  }}>
-                  <i className="fwm-thumb fwm-thumb--sm" data-device={d.id}>{d.name.toUpperCase()}</i>
-                  <span><b>{d.name}</b><small>{d.available ? d.kind : `Coming in ${d.soon}`}</small></span>
-                </button>
-              ))}
+      {/* who is on this instrument: you, then the others (they used to sit inside the instrument) */}
+      {cur && [{ id: 'me', name: st.user.name, color: st.user.color }, ...peers.filter((p) => p.track === cur.id).map((p) => ({ id: String(p.clientId), name: p.user.name, color: p.user.color }))].map((f) => (
+        <span key={f.id} className="fwm-av" style={{ background: f.color }} title={f.name}>{f.name[0]}</span>
+      ))}
+      {pop.open && (
+        <div className="fwm-popbox fwm-menu fwm-insts" style={pop.fixedAt(pop.box.current)} role="dialog" aria-label={mode === 'add' ? 'Add an instrument' : 'Instruments in the song'}>
+          {mode === 'song' ? (
+            <div className="fwm-menu__tiles fwm-insts__tiles">
+              {tracks.map((t) =>
+                confirm === t.id ? (
+                  <div key={t.id} className="fwm-insts__confirm" role="alertdialog" aria-label={`Remove ${t.name}?`}>
+                    <b>{t.name}</b>
+                    <span>
+                      <button type="button" className="is-danger" aria-label="Remove" data-tip={`Remove ${t.name}`} autoFocus
+                        onClick={() => { removeInstrument(st, t.id); setConfirm(null); }}><Icon id="trash" /></button>
+                      <button type="button" aria-label="Keep" data-tip="Keep it" onClick={() => setConfirm(null)}><Icon id="close" /></button>
+                    </span>
+                  </div>
+                ) : (
+                  <button key={t.id} type="button" aria-pressed={t.id === ws.track} aria-label={`Show ${t.name}`}
+                    data-tip={t.name} data-tip-more="Click: show it · right-click: remove it" data-tip-key="Del"
+                    onClick={() => { setWs({ track: t.id }); pop.setOpen(false); }}
+                    onContextMenu={(e) => { e.preventDefault(); setConfirm(t.id); }}
+                    onKeyDown={(e) => (e.key === 'Delete' || e.key === 'Backspace') && (e.preventDefault(), setConfirm(t.id))}>
+                    <i className="fwm-thumb fwm-insts__sq" data-device={t.device} aria-hidden="true">{t.name}</i>
+                    {peers.filter((p) => p.track === t.id).map((p) => (
+                      <span key={p.clientId} className="fwm-av fwm-av--xs" style={{ background: p.user.color }} title={`${p.user.name} is here`}>{p.user.name[0]}</span>
+                    ))}
+                  </button>
+                ),
+              )}
+              <button type="button" className="fwm-addinst" aria-label="+ Add instrument" data-tip="Add an instrument" onClick={() => setMode('add')}>
+                <Icon id="plus" />
+              </button>
             </div>
-          ))}
-          <p>Each one becomes its own track. Add the same instrument as often as you like. To learn how one works, open the Library (the manual).</p>
+          ) : (
+            <>
+              {tracks.length > 0 && (
+                <div className="fwm-menu__head">
+                  <button type="button" className="fwm-ib" aria-label="Back to the song's instruments" data-tip="Back" onClick={() => setMode('song')}><Icon id="back" /></button>
+                  <b>Add an instrument</b>
+                </div>
+              )}
+              <div className="fwm-addmenu" role="menu" aria-label="Add an instrument">
+                {cats.map((c) => (
+                  <div key={c} className="fwm-addmenu__cat">
+                    <span>{c}</span>
+                    {LIBRARY.filter((d) => d.category === c).map((d) => (
+                      <button key={d.id} type="button" role="menuitem" disabled={!d.available} aria-label={`Add ${d.name}`}
+                        onClick={() => { addInstrument(st, d, row); pop.setOpen(false); }}>
+                        <i className="fwm-thumb fwm-thumb--sm" data-device={d.id}>{d.name.toUpperCase()}</i>
+                        <span><b>{d.name}</b><small>{d.available ? d.kind : `Coming in ${d.soon}`}</small></span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
-    </>
-  );
-}
-
-/** "Remove" beside it: takes the instrument the Device panel shows out of the song (Undo brings it back). */
-export function RemoveInstrument() {
-  const { project, ws, toast } = useStudio();
-  const t = ws.track ? project.track(ws.track) : null;
-  if (!t) return null;
-  return (
-    <button type="button" className="fwm-rminst" aria-label={`Remove ${t.name} from the song`} title={`Remove ${t.name} from the song (Undo brings it back)`}
-      onClick={() => {
-        project.removeTrack(t.id);
-        toast(`Removed ${t.name}`, { label: 'Undo', run: () => project.undo() });
-      }}>
-      <span className="fwm-long">Remove</span>
-      <span className="fwm-short" aria-hidden="true">✕</span>
-    </button>
+    </div>
   );
 }

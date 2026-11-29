@@ -1,6 +1,6 @@
 // Mixer: one strip per instrument (in the Song arrangement's order) and the master.
 // Strip: nameplate (click = select the instrument), Mute and Solo, Reverb and Delay sends, Pan, level
-// fader with a live meter. Maximised (the panel's ⤢), the effects chain shows under the strips.
+// fader with a live meter. Maximised (Tab, or the master's chain button), the effects chain shows under the strips.
 // Mute is the instrument's one Mute (the same as in the Song arrangement). Everything is in the shared
 // song, so others see the faders move and a ring on the control someone is touching.
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';

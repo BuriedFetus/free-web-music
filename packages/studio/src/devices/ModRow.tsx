@@ -60,7 +60,8 @@ export function ModRow({ ctx, labels, hint, children }: { ctx: ParamCtx; labels:
             <P.Button variant="assign" pressed={assign === id} label={`Assign ${label}`} onPress={() => setAssign(assign === id ? null : id)} />
           </span>
         ))}
-        <p className="fwm-silk fwm-opal__hint">{assign ? `Now click the knob ${SRC_LABEL[assign]} should move (Esc: cancel).` : hint}</p>
+        {assign ? <p className="fwm-silk fwm-opal__hint">Now click the knob {SRC_LABEL[assign]} should move (Esc: cancel).</p>
+          : <span className="fwm-tipdot" data-tip="Modulation" data-tip-more={hint} aria-label={hint}>?</span>}
         <ul className="fwm-mods">
           {state.routes.map((r, i) => {
             const name = `${SRC_LABEL[r.src]} → ${m.params.find((p) => p.id === r.target)?.label ?? r.target}`;

@@ -179,9 +179,8 @@ export function Basalt({ store, host, slot, computerKeys = true, user = { name: 
           ))}
         </div>
         <Scope engine={status === 'on' && !host?.preview ? engine : null} note={top} />
-        <Sends host={host} />
         <div className="fwm-preset">
-          <PresetBar device="basalt" store={store} host={host} factory={BASALT_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" />
+          <PresetBar device="basalt" store={store} host={host} factory={BASALT_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" asIcon />
         </div>
       </div>
 
@@ -241,10 +240,12 @@ export function Basalt({ store, host, slot, computerKeys = true, user = { name: 
           </div>
           <div className="fwm-seg">
             {['Free', 'Retrig', 'Poly'].map((label, i) => (
-              <P.Button key={label} variant="seg" label={label} pressed={lfoMode === i} onPress={() => store.setParam('lmode', i)} />
+              <span key={label} className="fwm-segtip" data-tip={label} data-tip-more={LFO_HINT[i].replace(/^\w+: /, '')}>
+                <P.Button variant="seg" label={label} pressed={lfoMode === i} onPress={() => store.setParam('lmode', i)} />
+              </span>
             ))}
           </div>
-          <p className="fwm-silk fwm-hint">{LFO_HINT[lfoMode] ?? ''}</p>
+          {/* the mode's meaning is in the buttons' tooltips (UI rule 2) */}
           <div className="fwm-row">
             <ParamKnob ctx={ctx} id="lrate" />
             <ParamKnob ctx={ctx} id="lamt" />
@@ -274,6 +275,7 @@ export function Basalt({ store, host, slot, computerKeys = true, user = { name: 
             <ParamKnob ctx={ctx} id="glide" />
             <ParamKnob ctx={ctx} id="lvl" />
           </div>
+          <Sends host={host} />
         </section>
       </div>
 

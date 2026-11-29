@@ -1,6 +1,6 @@
 // The preset row every instrument shares: ‹ screen › and Save. The list is the factory presets, then
 // "Mine" (this person's saved sounds, kept by the host or in this browser; never in the shared song).
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { UserPreset } from '../collab/types';
 import type { DeviceStore } from '../model/deviceStore';
 import { defaultPresetCache, type PresetCache } from '../model/myPresets';
@@ -22,11 +22,24 @@ export interface PresetBarProps {
   /** What a preset is called on this instrument (buttons' labels). */
   noun?: string;
   editedClass?: string;
+  /** Only part of the bar: the ‹ screen › stepper, or only Save (Geode keeps them apart). */
+  parts?: 'all' | 'stepper' | 'save';
+  /** Save drawn as this (an icon) instead of the word. */
+  saveIcon?: ReactNode;
+  /** One icon (the preset's number) that opens a menu holding ‹ name › and 💾 (UI rule 4). */
+  asIcon?: boolean;
 }
+
+const FLOPPY = (
+  <svg className="fwm-floppy" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11l3 3v15H5z" /><rect x="8" y="3" width="7" height="5" /><rect x="8" y="13" width="8" height="6" rx="1" /></svg>
+);
+const LIST = (
+  <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="5" y="7" width="22" height="18" rx="3" /><path d="M10 13h12M10 18h8" /></svg>
+);
 
 const near = (a: Record<string, number>, b: Record<string, number>, ids: string[]) => ids.every((id) => Math.abs((a[id] ?? 0) - (b[id] ?? 0)) < 1e-6);
 
-export function PresetBar({ device, store, host, factory, factoryIx, edited, loadFactory, keep = [], noun = 'sound', editedClass = 'fwm-garnet__edited' }: PresetBarProps) {
+export function PresetBar({ device, store, host, factory, factoryIx, edited, loadFactory, keep = [], noun = 'sound', editedClass = 'fwm-garnet__edited', parts = 'all', saveIcon, asIcon = false }: PresetBarProps) {
   const P = usePrimitives();
   const cache: PresetCache = host?.myPresets ?? defaultPresetCache();
   useSyncExternalStore(cache.subscribe, cache.getVersion, cache.getVersion);
@@ -93,17 +106,35 @@ export function PresetBar({ device, store, host, factory, factoryIx, edited, loa
     setOpen(!open);
   };
 
-  return (
+  // the icon's menu: closes on a click outside or Escape
+  const [menu, setMenu] = useState(false);
+  const mbox = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent) => !mbox.current?.contains(e.target as Node) && setMenu(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMenu(false);
+    addEventListener('pointerdown', away, true);
+    addEventListener('keydown', esc, true);
+    return () => {
+      removeEventListener('pointerdown', away, true);
+      removeEventListener('keydown', esc, true);
+    };
+  }, [menu]);
+  const bar = (
     <>
-      <P.Button variant="hw" label={`Previous ${noun}`} onPress={() => go(at - 1)}>‹</P.Button>
-      <P.Screen variant="preset">
-        {sel ? `★ ${sel.name}` : `${String(factoryIx + 1).padStart(2, '0')} ${factory[factoryIx]?.name ?? ''}`}
-        {(sel ? selEdited : edited) && <small className={editedClass}> edited</small>}
-      </P.Screen>
-      <P.Button variant="hw" label={`Next ${noun}`} onPress={() => go(at + 1)}>›</P.Button>
-      {!host?.preview && (
+      {parts !== 'save' && (
+        <>
+          <P.Button variant="hw" label={`Previous ${noun}`} onPress={() => go(at - 1)}>‹</P.Button>
+          <P.Screen variant="preset">
+            {sel ? `★ ${sel.name}` : `${String(factoryIx + 1).padStart(2, '0')} ${factory[factoryIx]?.name ?? ''}`}
+            {(sel ? selEdited : edited) && <small className={editedClass}> edited</small>}
+          </P.Screen>
+          <P.Button variant="hw" label={`Next ${noun}`} onPress={() => go(at + 1)}>›</P.Button>
+        </>
+      )}
+      {!host?.preview && parts !== 'stepper' && (
         <div className="fwm-psave" ref={box}>
-          <P.Button variant="hw" label={`Save this ${noun}`} pressed={open} onPress={openSave}>Save</P.Button>
+          <P.Button variant="hw" label={`Save this ${noun}`} pressed={open} onPress={openSave}>{saveIcon ?? (asIcon ? FLOPPY : 'Save')}</P.Button>
           {open && (
             <form className="fwm-psave__pop" role="dialog" aria-label={`Save this ${noun}`}
               onSubmit={(e) => {
@@ -138,5 +169,17 @@ export function PresetBar({ device, store, host, factory, factoryIx, edited, loa
         </div>
       )}
     </>
+  );
+  if (!asIcon) return bar;
+  const num = sel ? '★' : String(factoryIx + 1).padStart(2, '0');
+  const shown = sel ? sel.name : factory[factoryIx]?.name ?? '';
+  return (
+    <div className="fwm-presetpick" ref={mbox}>
+      <button type="button" className="fwm-presetbtn" aria-label="Preset" aria-haspopup="dialog" aria-expanded={menu}
+        data-tip={`Preset: ${shown}`} data-tip-more="Pick a preset, save your own" onClick={() => setMenu(!menu)}>
+        {LIST}<span>{num}</span>
+      </button>
+      {menu && <div className="fwm-presetmenu" role="dialog" aria-label="Preset">{bar}</div>}
+    </div>
   );
 }
