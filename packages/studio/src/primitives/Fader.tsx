@@ -14,8 +14,9 @@ export function Fader({ value, onChange, label, format, size = 'md', modulation,
   const ref = useRef<HTMLDivElement>(null);
   const peer = presence[0];
   const fromEvent = (e: PointerEvent) => {
-    const r = ref.current!.getBoundingClientRect();
-    return clamp01(1 - (e.clientY - r.top - PAD - CAP / 2) / (r.height - CAP - 2 * PAD));
+    const el = ref.current!, r = el.getBoundingClientRect();
+    const k = el.clientHeight ? r.height / el.clientHeight : 1; // on-screen scale (the studio fits instruments to a panel)
+    return clamp01(1 - (e.clientY - r.top - (PAD + CAP / 2) * k) / (r.height - (CAP + 2 * PAD) * k));
   };
   const key = (e: KeyboardEvent) => {
     const s = e.shiftKey ? 0.01 : 0.05;

@@ -121,7 +121,7 @@ than one place (see [Duplicates](#duplicates)).
 | Action | Where on screen | Code |
 |---|---|---|
 | Choose what a panel shows | Panel header 👁 → tiles with icons, like the ☰ menu (Effects brings the Mixer beside it) | Workspace.tsx `ViewPicker` |
-| Full size / back | **Tab** over the panels (the ⤢ button is gone, 2026-11-28); the Mixer's master chain button | Workspace.tsx `max` |
+| Full size / back | **Tab** over the panels, or **double-click the panel's 👁** (every view, no keyboard needed; 2026-11-29); the Mixer's master chain button | Workspace.tsx `max`, `ViewPicker` `onFull` |
 | Back after a double-click | ← in the full-size panel's header, or **Esc** | Workspace.tsx `trail` / `goBack` |
 | Reset the panels | ☰ menu | event `fwm:reset-layout` → Workspace.tsx |
 | The host's own items (harness: who you are, join address, example skins) | ☰ menu → **Session ›** sub-menu (the host names it) | `hostMenu` prop on `<Studio>` → TopBar.tsx |

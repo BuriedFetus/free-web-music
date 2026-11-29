@@ -61,6 +61,13 @@ const ICONS: Record<string, ReactNode> = {
 };
 /** What dragging a dock icon up / down sets. */
 const DRAG: Record<string, string> = { temp: 'temp', fan: 'air', room: 'wet', echo: 'ewet', breath: 'breath', lamp: 'light', grains: 'grains', crunch: 'crunch', motion: 'mdepth' };
+/** Screen → room pixels for one gesture: the room's box on screen is scaled when the studio fits the instrument. */
+function roomSpace(el: HTMLElement) {
+  const r = el.getBoundingClientRect();
+  const sx = r.width ? el.clientWidth / r.width : 1, sy = r.height ? el.clientHeight / r.height : 1;
+  return { X: (e: { clientX: number }) => (e.clientX - r.left) * sx, Y: (e: { clientY: number }) => (e.clientY - r.top) * sy };
+}
+
 const DOCK: [string, string][] = [['mica', 'Mica'], ['motion', 'Motion'], ['temp', 'Temp'], ['fan', 'Air'], ['room', 'Room'], ['echo', 'Echo'], ['breath', 'Breath'], ['lamp', 'Light'], ['grains', 'Grains'], ['crunch', 'Crunch']];
 
 /** Standalone (no studio): a tape kept in the panel, the demo tape only. */
@@ -284,17 +291,20 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   }, [m, IX]);
 
   // ---- pointer in the room: drag Mica (pan, distance), pick a place on the film strip ----
+  // Every position and distance is in the room's own pixels (what it draws and hit-tests in), not the screen's: the
+  // studio scales an instrument to its panel (Fit, ×0.5 … ×2), so screen pixels and room pixels differ. Before this,
+  // grabbing the rug, door or mirror missed by the scale (found on a big monitor, 2026-11-29).
   const onDown = (ev: RPointerEvent<HTMLCanvasElement>) => {
     const pt = painter.current;
     if (!pt) return;
     if (status !== 'on' && status !== 'loading') void start();
-    const r = ev.currentTarget.getBoundingClientRect();
-    const px = ev.clientX - r.left, py = ev.clientY - r.top;
+    const { X, Y } = roomSpace(ev.currentTarget);
+    const px = X(ev), py = Y(ev);
     if (pt.hitMica(px, py)) {
       capture(ev);
       ev.currentTarget.style.cursor = 'grabbing';
       touch('px');
-      const x0 = ev.clientX, y0 = ev.clientY;
+      const x0 = X(ev), y0 = Y(ev);
       let moved = false;
       let sentAt = 0;
       const send = (f: { x: number; z: number }) => {
@@ -303,9 +313,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         set('pz', clamp((f.z - 0.25) / 1.95));
       };
       const place = (e: PointerEvent) => {
-        if (!moved && Math.hypot(e.clientX - x0, e.clientY - y0) < 5) return; // a click opens her memory; a drag moves her
+        if (!moved && Math.hypot(X(e) - x0, Y(e) - y0) < 5) return; // a click opens her memory; a drag moves her
         moved = true;
-        const f = pt.floorAt(e.clientX - r.left, e.clientY - r.top);
+        const f = pt.floorAt(X(e), Y(e));
         if (!f) return;
         live$.current.drag = f; // she follows the pointer at once; the song (and everyone) gets ~25 updates a second
         if (performance.now() - sentAt > 40) send(f);
@@ -339,7 +349,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       seek(u);
       const c = ev.currentTarget;
       const mv = (e: PointerEvent) => {
-        const uu = pt.wallU(e.clientX - r.left, e.clientY - r.top);
+        const uu = pt.wallU(X(e), Y(e));
         if (uu != null) seek(uu);
       };
       c.addEventListener('pointermove', mv);
@@ -350,12 +360,12 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     if (pt.hitMirror(px, py)) {
       capture(ev);
       touch('width');
-      const x0 = ev.clientX, v0 = pv('width');
+      const x0 = X(ev), v0 = pv('width');
       let moved = false;
       const c = ev.currentTarget;
       const mv = (e: PointerEvent) => {
-        if (Math.abs(e.clientX - x0) > 4) moved = true;
-        if (moved) set('width', clamp(v0 + (e.clientX - x0) / 200));
+        if (Math.abs(X(e) - x0) > 4) moved = true;
+        if (moved) set('width', clamp(v0 + (X(e) - x0) / 200));
       };
       c.addEventListener('pointermove', mv);
       c.addEventListener('pointerup', () => {
@@ -369,9 +379,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     // the door: pull it left and it swings open into the room (its edge follows the finger)
     if (pt.hitDoor(px, py)) {
       capture(ev);
-      const x0 = ev.clientX, v0 = door, w = pt.doorPx();
+      const x0 = X(ev), v0 = door, w = pt.doorPx();
       const c = ev.currentTarget;
-      const mv = (e: PointerEvent) => setDoor(v0 + (x0 - e.clientX) / w);
+      const mv = (e: PointerEvent) => setDoor(v0 + (x0 - X(e)) / w);
       c.addEventListener('pointermove', mv);
       c.addEventListener('pointerup', () => c.removeEventListener('pointermove', mv), { once: true });
       if (pop) setPop(null);
@@ -383,7 +393,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       touch('rug');
       const c = ev.currentTarget;
       const mv = (e: PointerEvent) => {
-        const v = pt.rugAt(e.clientX - r.left, e.clientY - r.top);
+        const v = pt.rugAt(X(e), Y(e));
         if (v != null) set('rug', v);
       };
       c.addEventListener('pointermove', mv);
@@ -396,9 +406,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     if (knob) {
       capture(ev);
       touch(knob.id);
-      const y0 = ev.clientY, v0 = pv(knob.id);
+      const y0 = Y(ev), v0 = pv(knob.id);
       const c = ev.currentTarget;
-      const mv = (e: PointerEvent) => set(knob.id, clamp(v0 + (y0 - e.clientY) / knob.span));
+      const mv = (e: PointerEvent) => set(knob.id, clamp(v0 + (y0 - Y(e)) / knob.span));
       c.addEventListener('pointermove', mv);
       c.addEventListener('pointerup', () => { c.removeEventListener('pointermove', mv); touch(null); }, { once: true });
       if (pop) setPop(null);
@@ -408,9 +418,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       // push the back wall away (drag up) for a bigger room, pull it closer (drag down) for a smaller one
       capture(ev);
       touch('room');
-      const y0 = ev.clientY, r0 = pv('room');
+      const y0 = Y(ev), r0 = pv('room');
       const c = ev.currentTarget;
-      const mv = (e: PointerEvent) => set('room', clamp(r0 + (y0 - e.clientY) / 300));
+      const mv = (e: PointerEvent) => set('room', clamp(r0 + (y0 - Y(e)) / 300));
       c.addEventListener('pointermove', mv);
       c.addEventListener('pointerup', () => { c.removeEventListener('pointermove', mv); touch(null); }, { once: true });
       if (pop) setPop(null);
@@ -421,8 +431,8 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   const onHover = (ev: RPointerEvent<HTMLCanvasElement>) => {
     const pt = painter.current;
     if (!pt || ev.buttons) return;
-    const r = ev.currentTarget.getBoundingClientRect();
-    const px = ev.clientX - r.left, py = ev.clientY - r.top;
+    const { X, Y } = roomSpace(ev.currentTarget);
+    const px = X(ev), py = Y(ev);
     ev.currentTarget.style.cursor = pt.hitMica(px, py) ? 'grab' : pt.wallU(px, py) != null || pt.hitMirror(px, py) || pt.hitDoor(px, py) ? 'ew-resize' : pt.hitRug(px, py) ? 'nwse-resize' : pt.hitLamp(px, py) || pt.hitWindow(px, py) || pt.hitBackWall(px, py) ? 'ns-resize' : '';
   };
 
