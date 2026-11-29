@@ -1,6 +1,9 @@
 # Handoff: Phases 1–3 (engine, collaboration, sequencer)
 
-## START HERE (2026-11-28, night): panel headers and Geode after the user's review notes
+## START HERE (2026-11-29): the UI revamp milestone
+GitHub milestone **"UI revamp: the instrument is the star"** (#8–#25) holds the work: rules (`docs/UI-RULES.md`, #8), built-and-awaiting-review items (#9–#11, #13), the instrument shell (#12, the real fix for the CSS stop-gap), open Piano roll / sentence notes (#14, #15), designer decisions (#16–#20, label `designer-decision`), review rounds still to do (#21–#23, label `review-round`), an automatic dead-space check (#24) and the tests (#25). Every UI change ships with a review round: before / after screenshots of every affected screen (full size + small panel) on the review page, the user pins notes. Tests may break during the revamp (agreed).
+
+## Earlier (2026-11-28, night): panel headers and Geode after the user's review notes
 The user reviewed the changes on an interactive page (claude.ai artifact "Geode Header Review": screenshots with my reasons as pins, and their own notes saved in its database; read them with db_list, collection `notes`). Their notes, done on branch `worktree-geode-header`:
 - Geode: the preset lives **in the digital screen** (the black box), bottom right beside the dock, not in the drawn room and not as a row above the keys ("removing agency" from the keys). The dock can still grow: they share a flex row (`.fwm-geode__bottom`); in a narrow panel the preset wraps above the dock. Name small (20 px), no SEND knobs (the door is the sends).
 - Panel headers: 👁 (which view, tiles with icons like the ☰ menu) · instrument icon (Device / Piano roll: the song's instruments as tiles + a **[+]** tile; right-click or Del on a tile asks "Remove X?") · the instrument's name. Gone: the view drop-down, the instrument tabs (and their double-click rename), "+ Add instrument", "Remove", ⟷ (whole row; saved layouts drop it) and ⤢ (Tab does full size).
