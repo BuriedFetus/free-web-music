@@ -67,8 +67,8 @@ aside{display:grid;gap:12px}
 </head>
 <body>
 <header>
-  <h1>Round 6: the SEND bug, found and fixed (Basalt, Opal, Quartz)</h1>
-  <p>Before = round 5, After = now. Adding SEND exposed two bugs in how an instrument is fitted to its panel; both are fixed (details in the pins). Only the screens that changed. Older rounds are behind "Show older rounds", with your notes on them. Real screenshots at your screen size (1024×768). <b style="color:var(--me)">Blue pins</b> are my reasons. <b style="color:var(--you)">Click anywhere on a screenshot</b> to drop an amber pin with your own note. Your notes are saved and I can read them.</p>
+  <h1>Round 7: big monitors (1920×1080)</h1>
+  <p>Before = how a 1920×1080 monitor showed the instruments until now, After = now. Instruments used to only shrink, so on a big screen they got wider, not bigger. On your 1024×768 nothing changes. Older rounds are behind "Show older rounds", with your notes on them. Real screenshots at your screen size (1024×768). <b style="color:var(--me)">Blue pins</b> are my reasons. <b style="color:var(--you)">Click anywhere on a screenshot</b> to drop an amber pin with your own note. Your notes are saved and I can read them.</p>
 </header>
 <nav class="tabs" id="tabs" aria-label="Screens"></nav>
 <main>
@@ -102,6 +102,11 @@ aside{display:grid;gap:12px}
 <script>
 {
 const VIEWS = [
+  {"id": "r7-basalt", "round": 7, "name": "Basalt · 1920", "hint": "Basalt at full size on a 1920×1080 monitor.", "shots": {"before": "img/r7b-basalt-1920.png", "after": "img/r7a-basalt-1920.png"}, "pins": {"after": [[97, 30, "Bigger, not wider", "Before: laid out 1900 px wide at its normal size, small knobs spread out, and ~110 px empty under the keys (they stop growing). Now the whole Basalt is scaled up (×1.6) until it fills the height."]]}},
+  {"id": "r7-garnet", "round": 7, "name": "Garnet · 1920", "hint": "Garnet at full size on a 1920×1080 monitor.", "shots": {"before": "img/r7b-garnet-1920.png", "after": "img/r7a-garnet-1920.png"}, "pins": {"after": [[50, 98, "No empty band", "The band under the neck is gone at this size (×1.16)."]]}},
+  {"id": "r7-flint", "round": 7, "name": "Flint · 1920", "hint": "Flint at full size on a 1920×1080 monitor.", "shots": {"before": "img/r7b-flint-1920.png", "after": "img/r7a-flint-1920.png"}, "pins": {"after": [[97, 30, "Bigger pads", "×1.94: bigger pads, bigger knobs."]]}},
+  {"id": "r7-geode", "round": 7, "name": "Geode · 1920", "hint": "Geode at full size on a 1920×1080 monitor.", "shots": {"before": "img/r7b-geode-1920.png", "after": "img/r7a-geode-1920.png"}, "pins": {"after": [[97, 25, "The room keeps its share", "Scaled by width alone (×1.94) the dock and keys grew so much the room had ~40 % of the height. The room now has a minimum, so Geode grows to ×1.73 and the room keeps the same share as on your screen."]]}},
+  {"id": "r7-geode-1024", "round": 7, "name": "Geode · your screen", "hint": "Geode at full size on 1024×768: unchanged (before = round 5).", "shots": {"before": "img/r5a-geode-full.png", "after": "img/r7a-geode-1024.png"}, "pins": {"after": [[97, 25, "Unchanged", "On 1024×768 instruments are the same size as before (Flint and Geode ×1.03 instead of ×1.00)."]]}},
   {"id": "r6-basalt", "round": 6, "name": "Basalt", "hint": "Basalt at full size. Before = round 5, After = now.", "shots": {"before": "img/r5a-basalt-full.png", "after": "img/r6a-basalt-full.png"}, "pins": {"after": [[97, 36, "Cause 1: sections reflowed", "Inside a panel, an old rule (21 Nov, before the fit existed) let Basalt’s five sections wrap: each wanted 210 px, so under ~1100 px Output dropped to a second row. SEND made that row taller, so the whole Basalt shrank. Now: always five columns; the instrument is scaled, never reflowed."], [97, 62, "Same size, SEND or not", "Measured: Basalt is 759 px tall at its layout width with or without SEND (before: 790 without, 880 with). Shown at 0.99 (round 5: 0.88)."]]}},
   {"id": "r6-opal", "round": 6, "name": "Opal", "hint": "Opal at full size. Before = round 5, After = now.", "shots": {"before": "img/r5a-opal-full.png", "after": "img/r6a-opal-full.png"}, "pins": {"after": [[97, 40, "Cause 2: measured with the old size", "The header keeps the badge’s corner free using the current scale. The fit measured it with the scale of the previous view (the small panel), so the same Opal came out 0.86 or 0.88 depending on what was shown before. It now measures with the size it is trying. Same every time: Opal 0.88, Quartz 0.83."], [97, 66, "Grows and shrinks with content", "The fit now also notices when the instrument itself changes height (a modulation row added, SEND appearing, another instrument in the same panel). Tested: a section 200 px taller → it refits, nothing is cut off; removed → back to 0.88. Your “lots of macros” worry: they shrink the instrument instead of falling off the bottom."]]}},
   {"id": "r6-quartz", "round": 6, "name": "Quartz", "hint": "Quartz at full size. Before = round 5, After = now.", "shots": {"before": "img/r5a-quartz-full.png", "after": "img/r6a-quartz-full.png"}, "pins": {"after": [[97, 40, "Slightly bigger", "Same fix as Opal: 0.80 → 0.83."]]}},
@@ -234,7 +239,7 @@ const lsLoad = () => { try { return JSON.parse(localStorage.getItem(LS) || '[]')
 const lsSave = () => { try { localStorage.setItem(LS, JSON.stringify(notes)); } catch {} };
 
 function render() {
-  const shown = VIEWS.filter((v) => v.round === 6 || showOld || v === view);
+  const shown = VIEWS.filter((v) => v.round === 7 || showOld || v === view);
   $('tabs').innerHTML = shown.map((v) => `<button type="button" class="${v.round === 4 ? '' : 'older'}" data-v="${v.id}" aria-pressed="${v === view}">${esc(v.name)}${countFor(v.id) ? ` · ${countFor(v.id)}` : ''}</button>`).join('')
     + `<button type="button" data-old="1" aria-pressed="${showOld}">${showOld ? 'Hide older rounds' : 'Show older rounds'}</button>`;
   $('shot').classList.toggle('nomine', hideMine);

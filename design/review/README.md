@@ -13,6 +13,8 @@ of every affected screen at 1024×768, full size and in a small panel, on a priv
 - `panels.mjs`: badge, pickers, Piano roll, ☰ menu shots. `measure.mjs`: sizes of the Device panel's pieces.
 - `logserve.py`: static server with COOP/COEP and a POST `./log` endpoint, for the browser tests.
 
+Screen size: `SIZE=1920x1080 node design/review/instruments.mjs …` (default 1024×768; the headless browser can be any size).
+
 Run: build (`npm run build -w apps/harness`), serve the repo root (`python3 spikes/serve.py 8791`), start headless
 Chromium on the Pi with `/usr/lib/chromium/chromium --headless=new --disable-gpu --remote-debugging-port=9333
 --user-data-dir=<tmp> about:blank`, then `node design/review/instruments.mjs 9333
