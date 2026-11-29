@@ -155,7 +155,10 @@
 
 /* device panel */
 .fwm-devwrap { padding: 0; height: 100%; }
-.fwm-devwrap .fwm-secs { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); }
+/* In a panel an instrument is scaled (Fit), never reflowed: Basalt keeps five columns at any panel or
+   window size (five equal columns, the round-4/5 look). (Before Fit, sections wrapped: auto-fit minmax(210px) plus studio.css's max-width media queries. That
+   made Output drop to a second row under ~1100 px, the height jump the round-5 SEND knobs exposed.) */
+.fwm-devwrap .fwm-secs { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .fwm-devnote { font-size: 13px; color: var(--fwm-mute); margin: 8px 2px 0; }
 .fwm-thumb { min-width: 80px; height: 42px; flex: none; border-radius: calc(6px * var(--fwm-round)); border: 0; cursor: pointer; padding: 0 8px; position: relative;
   background: var(--dev-texture), linear-gradient(160deg, var(--dev-case), var(--dev-case2)); background-size: 5px 5px, auto; color: var(--dev-silk);

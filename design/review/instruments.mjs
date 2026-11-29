@@ -1,8 +1,8 @@
-// usage: node instruments.mjs <port> <url> <outprefix> <mode: new|old> [Basalt,Garnet…] [stay]
+// usage: node instruments.mjs <port> <url> <outprefix> <mode: new|old> [Basalt,Garnet…] [stay] [probe.js]
 // The optional list limits the instruments (Basalt is always there); `stay` leaves the last one at full size, to measure it.
 // For each instrument: add it (or pick it), screenshot the four panels and the Device panel at full size.
 import { writeFileSync } from 'node:fs';
-const [port, url, out, mode, only, stay] = process.argv.slice(2);
+const [port, url, out, mode, only, stay, probe] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let tabs;
 for (let i = 0; i < 40; i++) { try { tabs = await (await fetch(`http://127.0.0.1:${port}/json`)).json(); break; } catch { await sleep(250); } }
@@ -63,7 +63,17 @@ for (const name of NAMES) {
   await shot(`${name.toLowerCase()}-panels`);
   await setMax(1);
   await shot(`${name.toLowerCase()}-full`);
-  if (stay && name === NAMES.at(-1)) break;
+  console.log(name, 'full', await ev(`document.querySelector('.fwm-pane.is-maxed .fwm-fit__in')?.style.transform || 'scale(1)'`));
+  if (stay && name === NAMES.at(-1)) {
+    // is the scale on screen still what Fit would pick now? (a stale scale = content changed without a refit)
+    console.log('fresh fit', await ev(`(() => { const i = document.querySelector('.fwm-pane.is-maxed .fwm-fit__in'), o = i.parentElement, d = i.firstElementChild, box = o.closest('.fwm-pb');
+      const keep = [i.style.width, i.style.height]; const aw = o.clientWidth; let top = 0; for (let e = o; e && e !== box; e = e.offsetParent) top += e.offsetTop; const ah = box.clientHeight - top;
+      const fits = (k) => { i.style.width = aw / k + 'px'; i.style.height = 'auto'; return d.scrollHeight * k <= ah + 1; };
+      let k = Math.min(1, aw / 980); if (!fits(k)) { let lo = 0.2, hi = k; for (let n = 0; n < 9; n++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; } k = lo; }
+      [i.style.width, i.style.height] = keep; return k.toFixed(4); })()`));
+    if (probe) console.log(JSON.stringify(await ev((await import('node:fs')).readFileSync(probe, 'utf8')), null, 1)); // a JS file to run here
+    break;
+  }
   await setMax(null);
 }
 ws.close();
