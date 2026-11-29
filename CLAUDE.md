@@ -19,6 +19,7 @@ Node comes from nvm: run `. ~/.nvm/nvm.sh` first in a fresh shell if `node` is m
 - `npm run lan` (build + preview) or `npm run dev:lan` (same as `dev`): served over HTTPS on the local network with a relay, so other computers join the session (open the address shown in the harness strip, accept the self-signed certificate once). `?tabs` = tabs only
 - `npm test`: Rust engine tests + Vitest (studio model and components)
 - `npm run typecheck`, `npm run build`
+- `npm run ship <PR>`: merge a pull request into main, then delete its branch (GitHub and here) and update main here. It deletes nothing unless GitHub reports the PR merged AND every commit of the branch is in origin/main. `npm run ship -- <PR> --dry-run` shows what it would do. The maintainer runs it (the agent never merges); the agent proposes which branches are done, with a line of why.
 - `packages/engine/build.sh`: rebuild `packages/engine/web/fwm_engine.wasm` after any Rust change (it is committed, the kit and the studio load it)
 
 ## Browser checks (headless Firefox, no automation tools needed)

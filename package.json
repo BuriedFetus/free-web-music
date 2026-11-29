@@ -16,7 +16,8 @@
     "build:engine": "packages/engine/build.sh",
     "test": "npm run test:engine && vitest run",
     "test:engine": "cargo test --release --manifest-path packages/engine/Cargo.toml",
-    "typecheck": "tsc -p packages/studio && tsc -p apps/harness"
+    "typecheck": "tsc -p packages/studio && tsc -p apps/harness",
+    "ship": "bash scripts/ship.sh"
   },
   "devDependencies": {
     "@testing-library/react": "^16.3.3",
