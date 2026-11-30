@@ -154,6 +154,9 @@ export class RoomPainter {
   constructor(private cv: HTMLCanvasElement, public pal: Palette) {}
 
   size() {
+    // hidden (a panel at full size elsewhere): keep the last size. Shrinking the canvas to 1×1 changed its layout
+    // inside the ResizeObserver that called this ("ResizeObserver loop" errors on every zoom).
+    if (this.W && (!this.cv.clientWidth || !this.cv.clientHeight)) return;
     this.dpr = Math.min(2, devicePixelRatio || 1);
     this.W = this.cv.clientWidth;
     this.H = this.cv.clientHeight;

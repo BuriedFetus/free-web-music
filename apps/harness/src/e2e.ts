@@ -1899,6 +1899,46 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     return false;
   };
   let report2: typeof report | null = null; // the self-test listens in
+  /** G2: the badge's corner is free. Nothing a person reads or uses (text, a control, a picture) lies under the panel's
+   *  badge (👁, back, instrument, people), whatever its width. A big picture the badge floats over is a backdrop. */
+  const badgeFree = (pane: Element, tag: string) => {
+    const report = report2 ?? report1;
+    const ph = pane.querySelector(':scope > .fwm-ph');
+    if (!ph || !visible(ph)) return report(false, `G2 the panel has its badge (${tag})`);
+    const B = ph.getBoundingClientRect();
+    const under: string[] = [];
+    const hits = (r: DOMRect | { left: number; top: number; right: number; bottom: number }) => Math.min(r.right, B.right) - Math.max(r.left, B.left) > 2 && Math.min(r.bottom, B.bottom) - Math.max(r.top, B.top) > 2;
+    // what shows of a box: cut by every ancestor that clips (a scrolled list's rows above its top are not on screen)
+    const shown = (el: Element, r: DOMRect) => {
+      let b = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      for (let a = el.parentElement; a && a !== pane; a = a.parentElement) {
+        const o = getComputedStyle(a);
+        if (o.overflowX === 'visible' && o.overflowY === 'visible') continue;
+        const c = a.getBoundingClientRect();
+        b = { left: Math.max(b.left, c.left), top: Math.max(b.top, c.top), right: Math.min(b.right, c.right), bottom: Math.min(b.bottom, c.bottom) };
+      }
+      return b;
+    };
+    const area = B.width * B.height;
+    for (const el of pane.querySelectorAll('*')) {
+      if (ph.contains(el) || !visible(el)) continue;
+      if (el.closest('svg') !== el && el.closest('svg')) continue; // an svg counts as one picture
+      if (el.matches('button, input, select, textarea, a, img, [role=button], [role=slider]')) { if (hits(shown(el, el.getBoundingClientRect()))) under.push(name(el)); continue; }
+      if (el.matches('svg, canvas')) {
+        // a picture the badge floats over (Geode's room) is a backdrop; a small one (an icon, a meter) must be clear
+        const r = el.getBoundingClientRect();
+        if (r.width * r.height < 6 * area && hits(shown(el, r))) under.push(name(el));
+        continue;
+      }
+      for (const n of el.childNodes) { // text: the words themselves, not the padding around them
+        if (n.nodeType !== 3 || !n.textContent!.trim()) continue;
+        const rg = document.createRange();
+        rg.selectNodeContents(n);
+        if ([...rg.getClientRects()].some((r) => hits(shown(el, r)))) { under.push(`${name(el)} "${n.textContent!.trim().slice(0, 20)}"`); break; }
+      }
+    }
+    report(!under.length, `G2 the badge's corner is free (${tag})${under.length ? ': ' + [...new Set(under)].slice(0, 6).join(', ') : ''}`);
+  };
   const inspect = (inst: string, where: string) => {
     const report = report2 ?? report1;
     const wrap = $('.fwm-devwrap');
@@ -1933,8 +1973,11 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
       if (words >= 6 || (words >= 3 && /[.!?]$/.test(t))) sentences.push(`"${t.length > 60 ? t.slice(0, 57) + '…' : t}"`);
     }
     report(!sentences.length, `N4 no sentences on the face (${tag})${sentences.length ? ': ' + [...new Set(sentences)].join(', ') : ''}`);
+    badgeFree(wrap.closest('.fwm-pane')!, tag);
   };
   try {
+    // start from the default four panels: the view steps below change panels, and the browser keeps the layout
+    dispatchEvent(new Event('fwm:reset-layout'));
     await sleep(600);
     out.push(`INFO check: screen ${innerWidth}×${innerHeight}`);
     for (const inst of ['Basalt', 'Garnet', 'Opal', 'Quartz', 'Flint', 'Geode']) {
@@ -1944,6 +1987,20 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
       dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
       await sleep(1500);
       inspect(inst, 'full size');
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await sleep(900);
+    }
+    // every view keeps the badge's corner free: in its panel, and at full size where the back chip makes the badge wider
+    const paneOf = (v: string) => [...document.querySelectorAll('.fwm-ws > .fwm-pane')].find((p) => p.getAttribute('aria-label') === VIEW_NAMES[v as keyof typeof VIEW_NAMES]);
+    for (const v of ['seq', 'roll', 'device', 'mixer', 'fx', 'scope', 'library'] as const) {
+      dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: v, full: false } }));
+      await sleep(1200);
+      const small = paneOf(v);
+      if (small) badgeFree(small, `${VIEW_NAMES[v]}, small panel, ${innerWidth}×${innerHeight}`); else report(false, `${VIEW_NAMES[v]} is shown`);
+      dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: v, full: true } }));
+      await sleep(1200);
+      const full = paneOf(v);
+      if (full) badgeFree(full, `${VIEW_NAMES[v]}, full size with the back chip, ${innerWidth}×${innerHeight}`);
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       await sleep(900);
     }
@@ -1962,7 +2019,16 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     report2 = null;
     planted.remove();
     root.style.cssText = prev;
-    ok(['G1', 'N1', 'N4'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
+    const pane = root.closest('.fwm-pane')!, ph = pane.querySelector(':scope > .fwm-ph')!.getBoundingClientRect(), pr = pane.getBoundingClientRect();
+    const hidden = document.createElement('button');
+    hidden.textContent = 'x';
+    hidden.style.cssText = `position:absolute;left:${ph.left - pr.left + 4}px;top:${ph.top - pr.top + 4}px;width:20px;height:20px;z-index:0`;
+    pane.appendChild(hidden);
+    report2 = (c, l) => { if (!c) caught.push(l.slice(0, 2)); };
+    badgeFree(pane, 'planted under the badge');
+    report2 = null;
+    hidden.remove();
+    ok(['G1', 'N1', 'N4', 'G2'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
   } catch (e) {
     out.push(`FAIL check: ${String(e)}`);
   }

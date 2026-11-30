@@ -135,6 +135,7 @@
 @keyframes fwm-zoom-out { from { transform: scale(1.04); opacity: 0.6; } }
 /* the panel header is a small badge floating in the panel's top-left corner (no row of its own):
    👁 and, on the Device and Piano roll, the instrument icon. Each view leaves that corner free. */
+/* --fwm-ph-w: the badge's width, measured by Workspace (these are only the first frame's values) */
 .fwm-pane { position: relative; --fwm-ph-w: 52px; }
 .fwm-pane.has-inst { --fwm-ph-w: 170px; }
 .fwm-ph { position: absolute; top: 6px; left: 6px; z-index: 6; display: flex; align-items: center; gap: 4px; padding: 3px;
@@ -143,11 +144,11 @@
 .fwm-ph .fwm-ib { width: 32px; height: 32px; }
 .fwm-ph .fwm-instbtn { height: 32px; }
 /* the corner each view keeps free for it */
-.fwm-pane .fwm-rl > .fwm-rtb:first-child { padding-left: calc(var(--fwm-ph-w) + 4px); }
+.fwm-pane .fwm-rl > .fwm-rtb:first-child { padding-left: calc(var(--fwm-ph-w) + 4px); min-height: var(--fwm-ph-b, 46px); box-sizing: border-box; } /* the keys start below the badge */
 /* Views without an instrument keep the badge's corner free without an empty row (round 8): their first line (Scope's
    bar, the manual's title / page row) starts right of the badge; Mixer and Effects keep a column under it. */
 .fwm-badgecol { padding-left: calc(var(--fwm-ph-w) + 8px); height: 100%; box-sizing: border-box; }
-.fwm-pane .fwm-scopev__bar, .fwm-pane .fwm-man > h2, .fwm-pane .fwm-man__nav { padding-left: calc(var(--fwm-ph-w) + 14px); min-height: 44px; box-sizing: border-box; }
+.fwm-pane .fwm-scopev__bar, .fwm-pane .fwm-man > h2, .fwm-pane .fwm-man__nav { padding-left: calc(var(--fwm-ph-w) + 14px); min-height: var(--fwm-ph-b, 44px); box-sizing: border-box; }
 .fwm-man > h2 { display: flex; align-items: center; gap: 8px; }
 .fwm-ph select, .fwm-rtb select, .fwm-lanehead select, .fwm-songkey select { font-weight: 600; font-size: 14px; background: var(--fwm-bg); border: 1px solid var(--fwm-line); border-radius: 8px; min-height: 34px; padding: 0 6px; }
 .fwm-ctx { font-size: 13px; color: var(--fwm-mute); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
@@ -174,6 +175,8 @@
 
 /* main sequencer */
 .fwm-sq { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 8px; }
+/* a column under the badge: shrunk to show every TRACK, TRACK 1 slid under it (the checker's G2) */
+.fwm-pane .fwm-sq { padding-left: calc(var(--fwm-ph-w) + 8px); }
 .fwm-sqh { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-weight: 600; font-size: 14px; }
 .fwm-sqh input[type=range] { width: 110px; accent-color: var(--fwm-note); vertical-align: middle; }
 .fwm-sqtip { font-weight: 400; opacity: .8; margin: 6px 0 0; font-size: 14px; }
@@ -229,7 +232,7 @@
 .fwm-go { display: inline-grid; place-items: center; padding: 0; }
 .fwm-go .fwm-i { width: 15px; height: 15px; }
 /* a full-size panel reached by double-click: ← back to where you were */
-.fwm-back { display: inline-flex; align-items: center; gap: 2px; flex: none; min-height: 32px; padding: 0 10px 0 4px; border-radius: calc(8px * var(--fwm-round));
+.fwm-back { display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border-radius: calc(8px * var(--fwm-round));
   border: 1px solid var(--fwm-line); background: var(--fwm-bg); cursor: pointer; font-weight: 600; font-size: 13px; white-space: nowrap; }
 .fwm-back .fwm-i { width: 18px; height: 18px; }
 .fwm-back:hover { border-color: var(--fwm-mute); }
