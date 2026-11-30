@@ -950,6 +950,10 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     ok(viewOf(2) === 'mixer' && !!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]'),
       'choosing Effects in a panel shows the chain, with the Mixer beside it');
     ok(!$('.fwm-fxview .fwm-endcap'), 'no INSTRUMENTS / MASTER blocks in the chain');
+    // the pictures are drawn for their box, never stretched (round 8: "those are so stretched")
+    const pics = [...document.querySelectorAll<SVGSVGElement>('.fwm-fxview .fwm-fxpic svg')];
+    const shape = pics.map((s) => { const r = s.parentElement!.getBoundingClientRect(); const v = s.viewBox.baseVal; return r.height > 0 ? (r.width / r.height) / (v.width / v.height) : 0; });
+    ok(pics.length === 4 && shape.every((x) => Math.abs(x - 1) < 0.03), `effect pictures keep their drawing's shape (${shape.map((x) => x.toFixed(2)).join(' ')})`);
     await setView(1, was1);
     await sleep(100);
     if (viewOf(2) !== 'mixer') await setView(2, 'mixer');

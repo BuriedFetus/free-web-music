@@ -449,10 +449,9 @@
 /* Effects: one row in the sound's order, scaled (Fit), never wrapped; in the Effects view the cards take the height
    and their pictures grow into it */
 .fwm-fxview { overflow: hidden; }
-.fwm-fit--fill .fwm-fxrack { height: 100%; display: flex; flex-direction: column; box-sizing: border-box; }
-.fwm-fit--fill .fwm-fxflow { flex: 1; min-height: 0; }
+/* the chain sits in the middle of the view, its cards as tall as the tallest; nothing inside a card stretches */
+.fwm-fit--fill .fwm-fxrack { height: 100%; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; }
 .fwm-fit--fill .fwm-fxu { display: flex; flex-direction: column; }
-.fwm-fit--fill .fwm-fxpic { flex: 1; min-height: 64px; }
 .fwm-fxpic path, .fwm-fxpic rect { vector-effect: non-scaling-stroke; }
 .fwm-fxu__on { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--fwm-roll-btn); color: var(--fwm-roll-ink); cursor: pointer; }
 .fwm-fxu__on[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-roll-deep); }
@@ -488,7 +487,7 @@
 .fwm-fxu .fwm-knob--lg svg { width: 84px; height: 84px; }
 .fwm-fxu .fwm-knob__val { font-size: 14px; height: 13px; }
 .fwm-fxu .fwm-knob .fwm-silk { font-size: 11px; }
-.fwm-fxpic { height: 64px; border-radius: calc(7px * var(--fwm-round)); background: var(--fwm-roll-deep); overflow: hidden; }
+.fwm-fxpic { border-radius: calc(7px * var(--fwm-round)); background: var(--fwm-roll-deep); overflow: hidden; }
 .fwm-fxpic svg { width: 100%; height: 100%; display: block; }
 .fwm-fxpic__line { fill: none; stroke: var(--fwm-note); stroke-width: 2; filter: drop-shadow(0 0 calc(4px * var(--fwm-glow)) var(--fwm-note)); }
 .fwm-fxpic__fill { fill: color-mix(in srgb, var(--fwm-note) 25%, transparent); }

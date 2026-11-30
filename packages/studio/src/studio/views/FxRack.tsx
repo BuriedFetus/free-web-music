@@ -202,7 +202,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
 /** A small drawing of what each effect does, from its settings. */
 function Pic({ kind, get, pingpong }: { kind: FxId; get: (k: string) => number; pingpong?: boolean }) {
   const W = 240;
-  const H = 64;
+  const H = 130; // the box gets this shape below (aspect-ratio), so the drawing is never stretched
   let inner = null;
   if (kind === 'reverb') {
     const t60 = reverbSeconds(get('reverb.size'));
@@ -256,8 +256,8 @@ function Pic({ kind, get, pingpong }: { kind: FxId; get: (k: string) => number; 
     inner = <path className="fwm-fxpic__line" d={d} />;
   }
   return (
-    <div className="fwm-fxpic" aria-hidden="true">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">{inner}</svg>
+    <div className="fwm-fxpic" aria-hidden="true" style={{ aspectRatio: `${W} / ${H}` }}>
+      <svg viewBox={`0 0 ${W} ${H}`}>{inner}</svg>
     </div>
   );
 }
