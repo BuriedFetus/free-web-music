@@ -1,0 +1,89 @@
+# Instrument contract
+
+What a new instrument provides, what the core guarantees in return, and what an instrument may not do. Read this
+before writing an instrument, whether you are a person or an AI. It is the agreement behind roadmap step 1
+(`docs/PLAN.md`, milestone "Core guarantees"); the why is in `docs/LESSONS.md`.
+
+The idea: **an instrument only draws its face.** Everything that must be the same everywhere (frame, preset,
+people, SEND, keys, size) and everything that must hold on screen (fits its panel, stays in its box, the pointer
+lands where you clicked) is the core's job. Then an instrument can't break the UI, because the parts that could
+break it aren't the instrument's.
+
+Each clause has a code (`P1`, `G3`, `N2`…). The checker (#24) and the tests (#25) report failures by code, so a
+failure says which promise broke. **Status** says whether the core keeps the promise today (✅), keeps it by hand
+or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds it.
+
+## The instrument provides
+
+| Code | What | Today |
+|---|---|---|
+| **P1** | **A manifest** (`packages/engine/devices/<id>.json`): id, name, kind, its parameters (id, label, section, type, range, default, unit, `mod`). Every knob, switch and dial on the face is one parameter of it. | ✅ |
+| **P2** | **A registry entry** (`packages/studio/src/devices/registry.ts`): name, one-line kind, category, piano-roll range, root note, `layout` (`piano` or `pads`), presets. | ✅ |
+| **P3** | **Its sound** (Rust DSP in `packages/engine/src/`, with tests in `packages/engine/tests/`; rebuild with `packages/engine/build.sh`) and **factory presets** (a list of parameter values with a name). | ✅ |
+| **P4** | **Its face**: the main playing area (the room, the neck, the oscillator rows, the pads). Drawn only with the building blocks (`G6`) and `--dev-*` tokens, inside one root element. | ✅ the face is the children of `<Shell>` (`devices/Shell.tsx`); the header, keys and standalone extras are the shell's |
+| **P5** | **Its options zone** (optional): one place on the face for the instrument's own small settings, like Geode's dock. The preset icon goes there. Without one, the shell puts the preset icon in its standard place. | ✅ `presetInFace` + `<ShellPresetIcon/>` (Geode's dock); `sendsInFace` + `<ShellSends/>` (Basalt's Output) |
+| **P6** | **Its preferred shape**: the width it is designed at (today 980 px for every instrument) and, optionally, a minimum height of a part that must not get squashed (like Geode's screen, 380 px). Never a size in screen pixels: the core scales it (`G1`). | 🟡 one width for all in `DeviceView`, Geode's minimum in `shell.css`; #12 moves both into the entry |
+| **P7** | **What it shows when small** (optional): which parts of the face are hidden in a small panel (Garnet's neck is its keys). By default nothing is hidden: the whole face is scaled down. | ✅ the shell's `keys` slot is left out in a small panel (`host.small`); the face itself is scaled, never cut |
+| **P8** | **A skin** (`packages/studio/src/skins/<id>.css`): only the `--dev-*` tokens that differ from `device-base.css`, inside `:where(...)`. | ✅ |
+
+## The core guarantees
+
+| Code | Promise | Today |
+|---|---|---|
+| **G1** | **It fits.** The face is shown whole in any panel and on any screen, from a small panel to a big monitor: scaled, never reflowed (the layout you designed is the layout people see, just bigger or smaller), and it fills the panel as far as its shape allows. | ✅ `studio/Fit.tsx` (fill mode, binary search for the largest scale that fits, refits on resize) |
+| **G2** | **The frame.** The panel, its corner badge (👁 view, instrument picker, people), the name and the track name come from the shell. The instrument draws no name plate and no avatars. | ✅ `<Shell>`: no name plate or avatars when `host.framed` (the studio's panels); standalone pages and the manual still show them |
+| **G3** | **Preset.** One preset icon with its menu (factory presets, my saved presets, save, edited marker), in the options zone or the standard place. | ✅ `<Shell preset={…}>` builds the one preset icon and its menu (`PresetBar`) |
+| **G4** | **SEND.** Reverb / Delay send knobs when the designer turns them on for the instrument (UI rule 3), wired to the Mixer. | ✅ registry `sendKnobs` (Basalt, Garnet) → `host.sendKnobs`; the shell draws SEND only then (`noSendKnobs`: Geode, whose door is the sends) |
+| **G5** | **Keys.** At full size the shell shows the on-screen keys (piano or pads, from `layout`) with the octave buttons, lit by computer keys and other people; in a small panel they are hidden. Computer keys play the focused instrument. | ✅ the shell's `keys` slot (`PanelKeys`, Basalt's keys strip, Garnet's neck): at full size, not in a small panel |
+| **G6** | **Safe building blocks.** Knob, Fader, Button, Keys, pads, Screen (and the scope inside it) hold their own bounds by construction: a value can't draw outside its box, a wave can't leave its window, at any scale (checked at ×0.5, ×1, ×2). | 🟡 the wave: ✅ `primitives/trace.ts` (Scope view and small scopes; gain never above the fit, every point clamped; tested quiet → loud). Fader ✅ tested at ×0.5 / ×1 / ×2. Keys and pads use fractions of their box (safe). The Knob reads drag *distance* in screen pixels on purpose (same feel at any size). Left for the shell (#12): no free text slot on a face. |
+| **G7** | **Pointer in the face's own pixels.** A drag or click is handed to the instrument already in the pixels it draws in, whatever the scale. The instrument never reads `clientX` itself. | ✅ `primitives/space.ts` `pointerSpace(el)`: own pixels (`x`, `y`) or fractions (`fx`, `fy`), tested at ×0.5 / ×1 / ×2 with borders. Used by Geode's room, the Fader, the Keys, Garnet's neck and whammy |
+| **G8** | **Playing together.** Parameter changes, presence (who touches which control), other people's held keys and automation recording go through the store and the host. The instrument only calls `store.setParam` and `host.touch` / `host.paramChanged`. | ✅ `useDeviceSync`, `DeviceHost` |
+| **G9** | **Looks.** Themes, skins and each person's look (`docs/THEMING.md`, `docs/LOOKS.md`) restyle the instrument through its tokens, without the instrument doing anything. | ✅ |
+| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 for every instrument in a small panel and at full size, any screen size; proves itself on planted mistakes. All six pass at 1024×768 and 1920×1080. Not yet: the views (Mixer, Scope…), contrast |
+
+## The instrument may not
+
+| Code | Never | Why |
+|---|---|---|
+| **N1** | **Draw outside its box.** No negative margins, no `overflow: visible` tricks, no absolute positions outside the root, no canvas drawing past its size. | `G1` can only fit what stays inside. |
+| **N2** | **Own sizes that ignore the scale.** No `vw` / `vh`, no reading `window.innerWidth`, no sizes from `getBoundingClientRect` used as drawing sizes (those are screen pixels, already scaled). Design at the preferred shape; the core does the rest. | A scaled face measured in screen pixels draws at the wrong size and misses the pointer (the Geode room drag, 2026-11-29). |
+| **N3** | **Read the pointer in screen pixels.** Use the position the core hands over (`G7`). | Same bug. |
+| **N4** | **Put sentences on screen.** Words only as control labels, values and tooltips (`data-tip`). No hints, footers, legends written out, or "how to use" text. | UI rule 2. |
+| **N5** | **Draw its own frame parts**: name plate, people, preset menu, SEND, keys, its own "full size" button. | They come from the shell (`G2`–`G5`) so they are the same everywhere (UI rule 7). |
+| **N6** | **Hard-code colours, fonts or shadows.** Only `--dev-*` / `--fwm-*` tokens and the dials `--fwm-depth`, `--fwm-glow`, `--fwm-round`. | `G9`. |
+| **N7** | **Do networking or keep data itself.** No fetch or sockets. Song data (sounds, tapes) lives in the store or comes from the host (like Geode's tape, `host.geode`). A per-browser view setting (which neck view, a zoom) is kept by the core for it, not by the instrument calling `localStorage` itself. | The core never does networking; the host owns sync and storage; one place keeps view settings, so they can be reset and checked. |
+| **N8** | **Smooth or animate past a limit.** Animation may ease *inside* a bound, never cross it (zoom out at once, ease only zooming in). | The Scope wave, 2026-11-29 (`docs/LESSONS.md`). |
+| **N9** | **Copy someone else's instrument.** Our own names (minerals), art and layouts. | CLAUDE.md, "Our own designs only". |
+
+## Known breaks today
+
+Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not patched on its own:
+
+- ~~Every instrument draws its own header~~ (`G2`–`G5`, `N5`): all six on `<Shell>` since #12; the CSS that hid the
+  parts (`.fwm-devwrap .fwm-plate { display: none }`…) is gone.
+- ~~Garnet keeps its neck view in `localStorage` itself~~ (`N7`): `devices/viewSetting.ts` `useViewSetting` since #12
+  (reads the old key once).
+- **The manual's pictures** are not framed: they still show the name plate, people and SEND on every instrument,
+  because its pages explain them. Whether they should look like the studio's panels is the maintainer's call.
+- ~~Garnet's neck and whammy read `clientX`~~ (`N3`): on `pointerSpace` since #31.
+- ~~The Scope can draw outside its window after a loud onset~~ (`G6`, `N8`): `primitives/trace.ts` since #31.
+
+## Adding an instrument (once step 1 is done)
+
+1. Manifest + DSP + presets (`P1`, `P3`), skin (`P8`).
+2. The face component, built from the building blocks only (`P4`, `G6`), with its options zone and shape
+   (`P5`–`P7`).
+3. The registry entry (`P2`).
+4. Run the checker (`?e2e=check`, at 1024×768 and 1920×1080) and the tests (#25). They report by clause code. When they pass, the instrument keeps
+   every promise above, with no review round needed for them; the review is for taste (does it sound and look
+   good), not for "does it fit".
+
+Today (#12 and #31 done): the face goes inside `<Shell>` (`devices/Shell.tsx`; Opal is the simplest example), drawn
+with the primitives, `pointerSpace` and `trace`. Until the checker (#24) exists, the "does it fit, no dead space, no
+stray text" part is still checked by hand.
+
+## Changing this contract
+
+A clause changes only with the maintainer's yes. When the shell or a building block takes over a promise, update
+its **Today** column in the same change. When a review finds a new kind of mistake, add a clause here and a check
+for it (`docs/LESSONS.md`: notes become rules, rules become code).

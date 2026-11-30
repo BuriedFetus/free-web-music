@@ -2,7 +2,8 @@
 // STRINGS (Pick and Body rows) with the AMP block on the right, the PLAY row, and the neck you strum.
 // Only theme primitives and --dev-* tokens. The neck's mode and chord type are this person's own view.
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
-import { PresetBar } from '../PresetBar';
+import { Shell } from '../Shell';
+import { useViewSetting } from '../viewSetting';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync, useEffectiveValue } from '../../engine/useDeviceSync';
 import type { DeviceStore } from '../../model/deviceStore';
@@ -11,9 +12,9 @@ import { DEFAULT_KEY, SCALES, NOTE_NAMES, type SongKey } from '../../model/scale
 import { useDeviceTokens, usePrimitives } from '../../theme/Theme';
 import type { DeviceHost, DeviceProps } from '../basalt/Basalt';
 import { Scope } from '../Scope';
-import { Sends } from '../Sends';
 import { CHORD_TYPES, FRETS, NO_GUIDE, TUNING, chordLabel, chordsOfKey, guideRoles, guideStep, triadOf, inScale, neckKey, noteName, type ChordType, type Guide, type GuideRole } from './music';
 import { GARNET_FORMAT, GARNET_PRESETS } from './presets';
+import { pointerSpace, type PointerXY } from '../../primitives/space';
 
 type Mode = 'chords' | 'notes';
 interface NeckView {
@@ -23,15 +24,11 @@ interface NeckView {
   /** Chord guide on the neck (Notes mode). */
   guide: boolean;
 }
-const VIEW_KEY = 'fwm.garnet.neck';
-function loadView(): NeckView {
-  try {
-    const v = JSON.parse(localStorage.getItem(VIEW_KEY) || 'null');
-    // the neck always shows notes now (Chords mode is gone, user 2026-11-27)
-    if (v && CHORD_TYPES.some(([id]) => id === v.type)) return { mode: 'notes', type: v.type, lock: !!v.lock, guide: v.guide !== false };
-  } catch {
-    /* no storage */
-  }
+/** The neck's view, kept per browser by the core (devices/viewSetting.ts); read from the old key once. */
+function parseView(saved: unknown): NeckView {
+  const v = saved as Partial<NeckView> | null;
+  // the neck always shows notes now (Chords mode is gone, user 2026-11-27)
+  if (v && CHORD_TYPES.some(([id]) => id === v.type)) return { mode: 'notes', type: v.type!, lock: !!v.lock, guide: v.guide !== false };
   return { mode: 'notes', type: 'triad', lock: false, guide: true };
 }
 /** A plucked string rings until it is plucked again, a chord without it is strummed, or this long. */
@@ -45,17 +42,8 @@ export function Garnet({ store, host, slot, user = { name: 'You', color: 'var(--
   const tokens = useDeviceTokens('garnet');
   const state = useDeviceState(store);
   useDeviceSync(host ? null : engine, store, slot, 'garnet');
-  const [view, setViewState] = useState<NeckView>(loadView);
-  const setView = (v: Partial<NeckView>) =>
-    setViewState((old) => {
-      const next = { ...old, ...v };
-      try {
-        localStorage.setItem(VIEW_KEY, JSON.stringify(next));
-      } catch {
-        /* no storage */
-      }
-      return next;
-    });
+  const [view, updateView] = useViewSetting('garnet.neck', parseView, 'fwm.garnet.neck');
+  const setView = (v: Partial<NeckView>) => updateView((old) => ({ ...old, ...v }));
 
   // ---- notes: each string holds at most one note ----
   const noteOn = useCallback(
@@ -175,7 +163,6 @@ export function Garnet({ store, host, slot, user = { name: 'You', color: 'var(--
     store.setParam(id, v);
     host?.paramChanged?.(id, v);
   };
-  const people = host?.people ?? [{ userId: 'me', name: user.name, color: user.color }];
   const knob = (id: string, size?: 'lg') => <GKnob key={id} store={store} host={host} id={id} set={set} size={size} slot={slot} />;
   const peerNotes = new Map((host?.peerHeld ?? []).map((h) => [h.note, h.color]));
   // computer keys: show where each held note is on the neck (the string a guitarist would use, as the
@@ -217,27 +204,23 @@ export function Garnet({ store, host, slot, user = { name: 'You', color: 'var(--
   }, [mineKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <div className="fwm-dev fwm-garnet" data-device="garnet" style={tokens as CSSProperties}>
-      <div className="fwm-dev__hdr">
-        <div className="fwm-plate">
-          <b>
-            GARNE<i>T</i>
-          </b>
-          <span>{host?.subtitle ? `String synth · ${host.subtitle}` : 'String synth · strum & pick'}</span>
-        </div>
-        <div className="fwm-who" aria-label="People on this device">
-          {people.map((p) => (
-            <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>
-              {p.name[0]}
-            </div>
-          ))}
-        </div>
-        <Sends host={host} />
-        <div className="fwm-preset">
-          <PresetBar device="garnet" store={store} host={host} factory={GARNET_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" asIcon />
-          <Scope engine={status === 'on' && !host?.preview ? engine : null} note={null} label="String" />
-        </div>
-      </div>
+    <Shell device="garnet" className="fwm-garnet" tokens={tokens as CSSProperties} store={store} host={host} user={user}
+      plate={{ name: <>GARNE<i>T</i></>, kind: "String synth", alone: "String synth · strum & pick" }}
+      preset={{ factory: GARNET_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "sound" }}
+      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={null} label="String" />}
+      keys={<>
+        {!host?.framed && guideOn && <GuideLegend guide={guide} songKey={key} />}
+        <Neck mode={view.mode} lock={view.lock} guide={guideOn} songKey={key} chords={chords} peerNotes={peerNotes} mine={mine} roles={roles} badges={badges} strings={strings}
+          onPluck={(st: number, m: number, v: number) => {
+            if (view.mode === 'notes') press(m);
+            pluck(st, m, v);
+          }} onSlide={slideTo} onDamp={damp} onStrum={strum} />
+      </>}
+      alone={
+        <p className="fwm-silk fwm-garnet__hint">
+          {`${NOTE_NAMES[key.root]} ${SCALES[key.scale]?.label.toLowerCase()}${songKey.scale === 'chromatic' ? ' (the song has no key: set one in the top bar)' : ''}: lit notes are in the scale, the brightest is ${noteName(key.root, key)}. Drag along a string to move up the neck (with Slide on, it glides). The chord buttons strum the chords of the key (keys 1–7, Shift: up).`}
+        </p>
+      }>
 
       <div className="fwm-garnet__face">
         <div>
@@ -283,16 +266,7 @@ export function Garnet({ store, host, slot, user = { name: 'You', color: 'var(--
         <Whammy value={state.params.wham ?? 0.5} set={(v) => set('wham', v)} host={host} />
       </div>
 
-      {guideOn && <GuideLegend guide={guide} songKey={key} />}
-      <Neck mode={view.mode} lock={view.lock} guide={guideOn} songKey={key} chords={chords} peerNotes={peerNotes} mine={mine} roles={roles} badges={badges} strings={strings}
-        onPluck={(st: number, m: number, v: number) => {
-          if (view.mode === 'notes') press(m);
-          pluck(st, m, v);
-        }} onSlide={slideTo} onDamp={damp} onStrum={strum} />
-      <p className="fwm-silk fwm-garnet__hint">
-        {`${NOTE_NAMES[key.root]} ${SCALES[key.scale]?.label.toLowerCase()}${songKey.scale === 'chromatic' ? ' (the song has no key: set one in the top bar)' : ''}: lit notes are in the scale, the brightest is ${noteName(key.root, key)}. Drag along a string to move up the neck (with Slide on, it glides). The chord buttons strum the chords of the key (keys 1–7, Shift: up).`}
-      </p>
-    </div>
+    </Shell>
   );
 }
 
@@ -378,9 +352,9 @@ function Neck({ mode, lock, guide, songKey, chords, peerNotes, mine, roles, badg
   const [hit, setHit] = useState<number | null>(null);
 
   const at = (e: PointerEvent) => {
-    const r = neck.current!.getBoundingClientRect();
-    const s = 5 - Math.max(0, Math.min(5, Math.floor(((e.clientY - r.top) / r.height) * 6)));
-    const c = Math.max(0, Math.min(cols - 1, Math.floor(((e.clientX - r.left) / r.width) * cols)));
+    const sp = pointerSpace(neck.current!);
+    const s = 5 - Math.min(5, Math.floor(sp.fy(e) * 6));
+    const c = Math.min(cols - 1, Math.floor(sp.fx(e) * cols));
     return { s, c };
   };
   /** What string `s` plays in column `c`: a note, null (not in this chord: the hand mutes it) or undefined (off the scale, locked). */
@@ -503,10 +477,7 @@ function Neck({ mode, lock, guide, songKey, chords, peerNotes, mine, roles, badg
 function Whammy({ value, set, host }: { value: number; set(v: number): void; host?: DeviceHost }) {
   const ref = useRef<HTMLDivElement>(null);
   const [down, setDown] = useState(false);
-  const at = (x: number) => {
-    const r = ref.current!.getBoundingClientRect();
-    return Math.min(1, Math.max(0, (x - r.left) / r.width));
-  };
+  const at = (e: PointerXY) => pointerSpace(ref.current!).fx(e);
   const release = () => {
     setDown(false);
     set(0.5);
@@ -526,9 +497,9 @@ function Whammy({ value, set, host }: { value: number; set(v: number): void; hos
           }
           setDown(true);
           host?.touch('wham');
-          set(at(e.clientX));
+          set(at(e));
         }}
-        onPointerMove={(e) => down && set(at(e.clientX))}
+        onPointerMove={(e) => down && set(at(e))}
         onPointerUp={release} onPointerCancel={release}
         onKeyDown={(e) => {
           if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') set(Math.max(0, value - 0.1));

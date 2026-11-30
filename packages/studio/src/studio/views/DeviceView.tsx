@@ -42,6 +42,10 @@ export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boole
   if (host && t) {
     const mix = st.project.mix(t.id);
     host.sends = { rev: mix.rev, dly: mix.dly, set: (k, v) => st.project.setMix(t.id, { [k]: v }) };
+    // the shell (devices/Shell.tsx): the panel's badge is the frame; keys only at full size; SEND where the designer said
+    host.framed = true;
+    host.small = !full;
+    host.sendKnobs = !!entry?.sendKnobs;
     if (entry?.layout !== 'pads') {
       const base = (entry?.rootNote ?? 48) + st.octave * 12;
       host.octave = { low: Math.floor(base / 12) * 12, shift: (d) => st.setOctave(st.octave + d) };

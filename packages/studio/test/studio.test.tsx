@@ -50,6 +50,8 @@ describe('<Studio>', () => {
   it("one octave: the panel's keys start where the computer keyboard's A key plays, and both move together", () => {
     mount();
     addInst(screen, 'Geode');
+    // the keys are shown at full size (the shell leaves them out of a small panel)
+    act(() => { dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } })); });
     const dev = () => within(document.querySelector<HTMLElement>('.fwm-devwrap')!);
     const readout = () => dev().getByRole('button', { name: 'Octave up' }).parentElement!.textContent!;
     expect(readout()).toContain('C4'); // A plays C4 (the tape's own pitch): the keys on screen start at C4
@@ -59,8 +61,8 @@ describe('<Studio>', () => {
     fireEvent.click(dev().getByRole('button', { name: 'Octave up' }));
     expect(readout()).toContain('C5');
     fireEvent.click(screen.getByRole('button', { name: 'Menu' })); // the keyboard keys live in the ☰ menu, behind [?] Keys
-    fireEvent.click(within(screen.getByRole('menu', { name: 'Menu' })).getByRole('menuitem', { name: 'Keys' }));
-    expect(within(screen.getByRole('dialog', { name: 'Keys' })).getByText(/octave \+1/)).toBeTruthy();
+    fireEvent.click(within(screen.getByRole('menu', { name: 'Menu' })).getByRole('menuitem', { name: 'Key binds' }));
+    expect(within(screen.getByRole('dialog', { name: 'Key binds' })).getByText(/octave \+1/)).toBeTruthy();
   }, 20000);
 
   it("☰ menu: the host's items sit in one sub-menu (no row of their own), ← goes back to the menu", () => {
@@ -80,7 +82,7 @@ describe('<Studio>', () => {
     addInst(screen, 'Geode');
     const g = document.querySelector<HTMLElement>('.fwm-devwrap .fwm-geode')!;
     expect(g.querySelector('.fwm-sends')).toBeNull();
-    expect(g.querySelector('.fwm-geode__screen .fwm-geode__bottom > .fwm-geode__dock + .fwm-geode__presets [aria-label="Next sound"]')).toBeTruthy();
+    expect(g.querySelector('.fwm-geode__screen .fwm-geode__dock .fwm-geode__preset [aria-label="Preset"]')).toBeTruthy(); // one icon, in the dock (its options zone)
   });
 
   it('top bar: Loop is one button that switches TRACK / SONG; people, Play alone and live keys sit in one pop-up', () => {
@@ -141,9 +143,9 @@ describe('<Studio>', () => {
     expect(screen.getByRole('tab', { name: /1\. Meet Geode/ })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Next ›' }));
     expect(screen.getByRole('heading', { name: 'Recording into her memory' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: '+ Add Geode to the song' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Geode to the song' })); // an icon (round 8)
     expect(p.tracks().map((t) => t.device)).toEqual(['geode']);
-    fireEvent.click(screen.getByRole('button', { name: '‹ All instruments' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All instruments' })); // an icon (round 8)
     expect(screen.getByRole('button', { name: 'How Opal works' })).toBeTruthy();
   });
 
@@ -154,7 +156,7 @@ describe('<Studio>', () => {
     const id = p.trackIds()[0];
     expect(screen.getByRole('button', { name: 'TRACK 1, Basalt: P1' })).toBeTruthy();
     expect(p.cell(p.rows()[0].id, id)).toBe(p.patternList(id)[0].id);
-    fireEvent.click(screen.getByRole('button', { name: /^Pattern ▾/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pattern options' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ping-pong' }));
     expect(p.track(id)!.seq.dir).toBe('pp');
     fireEvent.click(screen.getByRole('button', { name: 'Remove Basalt' }));
@@ -209,9 +211,9 @@ describe('<Studio>', () => {
     fireEvent.click(screen.getByRole('button', { name: 'TRACK 2, Basalt: silent' }));
     const roll = screen.getByRole('region', { name: 'Piano roll' });
     expect(within(roll).getByText(/Basalt is silent in TRACK 2/)).toBeTruthy();
-    fireEvent.click(within(roll).getByRole('button', { name: '+ New' }));
+    fireEvent.click(within(roll).getByRole('button', { name: 'New pattern' }));
     expect(p.patternInfo(a, p.cell(r2, a))!.name).toBe('P2');
-    fireEvent.click(within(roll).getByRole('button', { name: /^Pattern ▾/ })); // name, length… fold away
+    fireEvent.click(within(roll).getByRole('button', { name: 'Pattern options' })); // name, length… fold away
     const name = within(roll).getByRole('textbox', { name: 'Rename pattern P2' });
     fireEvent.focus(name);
     fireEvent.change(name, { target: { value: 'Drop' } });
@@ -254,10 +256,10 @@ describe('<Studio>', () => {
     for (let i = 0; i < 3; i++) addInst(screen, 'Basalt');
     const device = screen.getByRole('region', { name: 'Device' });
     const tiles = instTiles().getAllByRole('button', { name: /^Show / });
-    expect(tiles.map((t) => t.textContent)).toEqual(['BASALTBasalt', 'BASALTBasalt 2', 'BASALTBasalt 3']);
+    expect(tiles.map((t) => t.textContent)).toEqual(['Basalt', 'Basalt 2', 'Basalt 3']);
     expect(tiles[2].getAttribute('aria-pressed')).toBe('true'); // the newest one is shown
     fireEvent.click(tiles[0]);
-    expect(within(device).getByText(/Mono bass synth · Basalt$/)).toBeTruthy();
+    expect(within(device).getByRole('button', { name: 'Instrument: Basalt' })).toBeTruthy(); // the badge says which one
     expect(within(device).getByRole('button', { name: 'Instrument: Basalt' })).toBeTruthy();
   });
 
@@ -281,7 +283,8 @@ describe('<Studio>', () => {
     fireEvent.blur(input);
     expect(p.track(id)!.name).toBe('Bass');
     expect(within(screen.getByRole('region', { name: 'Device' })).getByRole('button', { name: 'Instrument: Bass' })).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Device' })).getByText(/Mono bass synth · Bass$/)).toBeTruthy();
+    // the badge says it once; the instrument draws no name plate of its own in the studio (UI rule 3, the shell)
+    expect(within(screen.getByRole('region', { name: 'Device' })).queryByText(/Mono bass synth/)).toBeNull();
   });
 
   it('piano roll: pick a key, fold to it', () => {
@@ -290,12 +293,12 @@ describe('<Studio>', () => {
     const roll = screen.getByRole('region', { name: 'Piano roll' });
     const rows = () => roll.querySelectorAll('.fwm-gr').length;
     const all = rows();
-    expect((within(roll).getByRole('button', { name: 'Fold to key' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(roll).getByRole('button', { name: 'Fold' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole('combobox', { name: 'Scale' }), { target: { value: 'minor' } });
     fireEvent.change(screen.getByRole('combobox', { name: 'Key root note' }), { target: { value: '2' } });
     expect(p.key).toEqual({ root: 2, scale: 'minor' });
     expect(roll.querySelectorAll('.fwm-gr.is-out').length).toBeGreaterThan(0);
-    fireEvent.click(within(roll).getByRole('button', { name: 'Fold to key' }));
+    fireEvent.click(within(roll).getByRole('button', { name: 'Fold' }));
     expect(rows()).toBeLessThan(all);
     expect(roll.querySelectorAll('.fwm-gr.is-out').length).toBe(0);
     // D minor has no C♯ (37 = C♯2) but has D (38).
@@ -377,29 +380,38 @@ describe('<Studio>', () => {
     const p = new Project(doc, { test: true });
     addInst(screen, 'Basalt');
     const dev = () => within(document.querySelector<HTMLElement>('.fwm-devwrap')!);
+    const menu = () => { if (!document.querySelector('.fwm-devwrap [role=dialog][aria-label="Preset"]')) fireEvent.click(dev().getByRole('button', { name: 'Preset' })); }; // one icon; ‹ name › and save in its menu
     const tr = p.trackIds()[0];
     const params = () => p.deviceStore(tr, deviceEntry('basalt')!.manifest!)!.getState().params;
     act(() => p.deviceStore(tr, deviceEntry('basalt')!.manifest!)!.setParam('cut', 0.123));
+    menu();
     expect(dev().getAllByText(/edited/).length).toBeGreaterThan(0);
+    menu();
     fireEvent.click(dev().getByRole('button', { name: 'Save this preset' }));
     fireEvent.change(dev().getByRole('textbox', { name: 'Preset name' }), { target: { value: 'Night Bass' } });
     await act(async () => fireEvent.click(dev().getByRole('button', { name: 'Save as new' })));
     expect([...kept.values()].map((x) => x.name)).toEqual(['Night Bass']); // the host keeps it
+    menu();
     expect(dev().getByText('★ Night Bass')).toBeTruthy();
     // step away to a factory preset and back with ‹ (mine come after the factory ones)
+    menu();
     fireEvent.click(dev().getByRole('button', { name: 'Next preset' }));
     expect(dev().queryByText('★ Night Bass')).toBeNull();
     expect(params().cut).not.toBeCloseTo(0.123);
+    menu();
     fireEvent.click(dev().getByRole('button', { name: 'Previous preset' }));
+    menu();
     expect(dev().getByText('★ Night Bass')).toBeTruthy();
     expect(params().cut).toBeCloseTo(0.123);
     // change it and replace it
     act(() => p.deviceStore(tr, deviceEntry('basalt')!.manifest!)!.setParam('cut', 0.5));
+    menu();
     fireEvent.click(dev().getByRole('button', { name: 'Save this preset' }));
     await act(async () => fireEvent.click(dev().getByRole('button', { name: 'Replace “Night Bass”' })));
     expect(kept.size).toBe(1);
     expect([...kept.values()][0].params.cut).toBeCloseTo(0.5);
     // delete it
+    menu();
     fireEvent.click(dev().getByRole('button', { name: 'Save this preset' }));
     await act(async () => fireEvent.click(dev().getByRole('button', { name: 'Delete Night Bass' })));
     expect(kept.size).toBe(0);
@@ -409,6 +421,8 @@ describe('<Studio>', () => {
     mount();
     addInst(screen, 'Opal');
     const dev = () => within(document.querySelector<HTMLElement>('.fwm-devwrap')!);
+    const menu = () => { if (!document.querySelector('.fwm-devwrap [role=dialog][aria-label="Preset"]')) fireEvent.click(dev().getByRole('button', { name: 'Preset' })); }; // one icon; ‹ name › and save in its menu
+    menu();
     fireEvent.click(dev().getByRole('button', { name: 'Save this sound' }));
     expect(dev().getByText(/Kept in this browser/)).toBeTruthy();
     fireEvent.change(dev().getByRole('textbox', { name: 'Preset name' }), { target: { value: 'Pad of mine' } });
@@ -431,7 +445,8 @@ describe('<Studio>', () => {
     expect(p.patternList(tr).length).toBe(n + 1); // an empty cell: a new pattern, in the Piano roll
     const made = p.cell(r1, tr)!;
     expect(made).toBeTruthy();
-    expect(within(screen.getByRole('region', { name: 'Piano roll' })).getByRole('button', { name: p.patternInfo(tr, made)!.name, pressed: true })).toBeTruthy();
+    // the Piano roll shows it: its name on the Pattern button (the picks are inside that menu)
+    expect(within(screen.getByRole('region', { name: 'Piano roll' })).getByRole('button', { name: 'Pattern options' }).textContent).toContain(p.patternInfo(tr, made)!.name);
     fireEvent.click(screen.getByRole('button', { name: /^Empty TRACK 1, Basalt/ }));
     expect(p.cell(r1, tr)).toBeNull(); // the ✕ on hover
   });
@@ -477,7 +492,7 @@ describe('<Studio>', () => {
     addInst(screen, 'Flint');
     const id = p.trackIds()[0];
     const dev = screen.getByRole('region', { name: 'Device' });
-    expect(within(dev).getByText(/Drum machine · Flint/)).toBeTruthy();
+    expect(within(dev).getByRole('button', { name: /^Instrument: / }).getAttribute('aria-label')).toMatch(/Flint/); // the badge says which one
     const store = () => p.deviceStore(id, deviceEntry('flint')!.manifest!)!;
     fireEvent.pointerDown(within(dev).getByRole('button', { name: /^Pad 4: Closed hat, Analog/ }), { button: 0 });
     expect(within(dev).getByText('Pad 4 sound')).toBeTruthy();
@@ -485,6 +500,7 @@ describe('<Studio>', () => {
     fireEvent.click(within(dev).getByRole('button', { name: 'Kick' }));
     expect(store().getState().params).toMatchObject({ 'p4.type': 0, 'p4.model': 2 });
     expect(within(dev).getByRole('button', { name: /^Pad 4: Kick, Noise/ })).toBeTruthy();
+    fireEvent.click(within(dev).getByRole('button', { name: 'Preset' })); // one icon; ‹ kit › in its menu
     expect(dev.querySelector('.fwm-flint__edited')).not.toBeNull();
     fireEvent.click(within(dev).getByRole('button', { name: 'Next kit' }));
     expect(within(dev).getByText(/02 Chrome/)).toBeTruthy();
@@ -541,7 +557,7 @@ describe('<Studio>', () => {
     fireEvent.click(A.getByRole('button', { name: 'Select Flint' }));
     expect(shown(A)).toMatch(/Flint|Drums/); // Ann's own panels follow her click
     expect(shown(B)).toBe('Instrument: Basalt'); // Bob's stay where he left them
-    expect(within(B.getByRole('region', { name: 'Device' })).getByText(/Mono bass synth/)).toBeTruthy();
+    expect(B.getByRole('region', { name: 'Device' }).querySelector('[data-device="basalt"]')).toBeTruthy(); // Basalt's face
   });
   it('Tab zooms: the panel under the mouse goes full size, Tab shows all panels, Tab goes back into the same one', () => {
     mount();

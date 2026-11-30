@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import type { FaderProps } from './types';
+import { pointerSpace } from './space';
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 // Track geometry (px): cap travel inside a 110px track (170px when large) with a 20px cap and 4px margins.
@@ -14,9 +15,8 @@ export function Fader({ value, onChange, label, format, size = 'md', modulation,
   const ref = useRef<HTMLDivElement>(null);
   const peer = presence[0];
   const fromEvent = (e: PointerEvent) => {
-    const el = ref.current!, r = el.getBoundingClientRect();
-    const k = el.clientHeight ? r.height / el.clientHeight : 1; // on-screen scale (the studio fits instruments to a panel)
-    return clamp01(1 - (e.clientY - r.top - (PAD + CAP / 2) * k) / (r.height - (CAP + 2 * PAD) * k));
+    const sp = pointerSpace(ref.current!); // own pixels, whatever the on-screen scale (primitives/space.ts)
+    return clamp01(1 - (sp.y(e) - PAD - CAP / 2) / (sp.h - CAP - 2 * PAD));
   };
   const key = (e: KeyboardEvent) => {
     const s = e.shiftKey ? 0.01 : 0.05;

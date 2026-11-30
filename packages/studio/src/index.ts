@@ -11,6 +11,7 @@ export { Quartz } from './devices/quartz/Quartz';
 export { QUARTZ_PRESETS } from './devices/quartz/presets';
 export { Geode } from './devices/geode/Geode';
 export { GEODE_PRESETS } from './devices/geode/presets';
+export { Shell, ShellPresetIcon, ShellSends, type ShellProps, type ShellPreset } from './devices/Shell'; // the instrument shell (docs/INSTRUMENT-CONTRACT.md)
 export { TapeStore, browserTapeStorage, demoTape, makeTape, type Tape, type TapeStorage } from './model/sampleStore';
 export { chordsOfKey, CHORD_TYPES, TUNING as GARNET_TUNING, type Chord, type ChordType } from './devices/garnet/music';
 export { FLINT_KITS, DRUM_TYPES, CHARACTERS } from './devices/flint/kits';

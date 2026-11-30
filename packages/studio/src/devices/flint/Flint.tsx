@@ -1,7 +1,6 @@
 // Flint: drum machine, front panel. Layout follows the approved mock-up (design/kit/flint.html):
 // kit screen, 8 pads, and the sound editor for the selected pad. Only theme primitives and --dev-* tokens.
-import { Sends } from '../Sends';
-import { PresetBar } from '../PresetBar';
+import { Shell } from '../Shell';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
@@ -53,7 +52,6 @@ export function Flint({ store, host, slot, computerKeys = true, user = { name: '
     const n = (i + FLINT_KITS.length) % FLINT_KITS.length;
     store.load(FLINT_KITS[n], n);
   };
-  const people = host?.people ?? [{ userId: 'me', name: user.name, color: user.color }];
   const pad = (i: number, k: string) => state.params[`p${i + 1}.${k}`] ?? 0;
   const set = (id: string, v: number) => {
     store.setParam(id, v);
@@ -63,26 +61,9 @@ export function Flint({ store, host, slot, computerKeys = true, user = { name: '
   const selChar = pad(sel, 'model');
 
   return (
-    <div className="fwm-dev fwm-flint" data-device="flint" style={tokens as CSSProperties}>
-      <div className="fwm-dev__hdr">
-        <div className="fwm-plate">
-          <b>
-            FLIN<i>T</i>
-          </b>
-          <span>{host?.subtitle ? `Drum machine · ${host.subtitle}` : 'Drum machine · 8 pads'}</span>
-        </div>
-        <div className="fwm-who" aria-label="People on this device">
-          {people.map((p) => (
-            <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>
-              {p.name[0]}
-            </div>
-          ))}
-        </div>
-        <Sends host={host} />
-        <div className="fwm-preset">
-          <PresetBar device="flint" store={store} host={host} factory={FLINT_KITS} factoryIx={kitIx} edited={edited} loadFactory={(i) => loadKit(i)} noun="kit" editedClass="fwm-flint__edited" asIcon />
-        </div>
-      </div>
+    <Shell device="flint" className="fwm-flint" tokens={tokens as CSSProperties} store={store} host={host} user={user}
+      plate={{ name: <>FLIN<i>T</i></>, kind: "Drum machine", alone: "Drum machine · 8 pads" }}
+      preset={{ factory: FLINT_KITS, ix: kitIx, edited, load: loadKit, noun: "kit", editedClass: "fwm-flint__edited" }}>
 
       <div className="fwm-flint__body">
         <section className="fwm-sec">
@@ -148,7 +129,7 @@ export function Flint({ store, host, slot, computerKeys = true, user = { name: '
           </div>
         </section>
       </div>
-    </div>
+    </Shell>
   );
 }
 

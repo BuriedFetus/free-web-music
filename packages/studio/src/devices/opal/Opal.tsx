@@ -2,7 +2,7 @@
 // the right, then AMP and MOTION (Drift, Movement, the ensemble chorus, Width). Only theme primitives
 // and --dev-* tokens.
 import { type CSSProperties } from 'react';
-import { PresetBar } from '../PresetBar';
+import { Shell } from '../Shell';
 import type { ModSourceId } from '@fwm/engine';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
@@ -12,7 +12,6 @@ import { StepDial, defaultsOf } from '../garnet/Garnet';
 import { Scope } from '../Scope';
 import { PanelKeys } from '../PanelKeys';
 import { ModRow, useAssign } from '../ModRow';
-import { Sends } from '../Sends';
 import { OPAL_FORMAT, OPAL_PRESETS } from './presets';
 
 const CHORUS = ['Off', 'I', 'II', 'I+II'];
@@ -35,7 +34,6 @@ export function Opal({ store, host, slot, user = { name: 'You', color: 'var(--fw
     store.setParam(id, v);
     host?.paramChanged?.(id, v);
   };
-  const people = host?.people ?? [{ userId: 'me', name: user.name, color: user.color }];
   const [assign, setAssign] = useAssign();
   const ctx: ParamCtx = { store, slot, assign, setAssign, host };
   const knob = (id: string, size?: 'lg') => <ParamKnob key={id} ctx={ctx} id={id} size={size} format={OPAL_FORMAT[id]} />;
@@ -43,27 +41,11 @@ export function Opal({ store, host, slot, user = { name: 'You', color: 'var(--fw
   const chorus = Math.round(state.params.chorus ?? 0);
 
   return (
-    <div className="fwm-dev fwm-opal" data-device="opal" style={tokens as CSSProperties}>
-      <div className="fwm-dev__hdr">
-        <div className="fwm-plate">
-          <b>
-            OPA<i>L</i>
-          </b>
-          <span>{host?.subtitle ? `Pad synth · ${host.subtitle}` : 'Pad synth · 8 voices'}</span>
-        </div>
-        <div className="fwm-who" aria-label="People on this device">
-          {people.map((p) => (
-            <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>
-              {p.name[0]}
-            </div>
-          ))}
-        </div>
-        <Sends host={host} />
-        <div className="fwm-preset">
-          <PresetBar device="opal" store={store} host={host} factory={OPAL_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" asIcon />
-          <Scope engine={status === 'on' && !host?.preview ? engine : null} note={null} label="Pad" />
-        </div>
-      </div>
+    <Shell device="opal" className="fwm-opal" tokens={tokens as CSSProperties} store={store} host={host} user={user}
+      plate={{ name: <>OPA<i>L</i></>, kind: "Pad synth", alone: "Pad synth · 8 voices" }}
+      preset={{ factory: OPAL_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "sound" }}
+      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={null} label="Pad" />}
+      keys={<PanelKeys host={host} slot={slot} />}>
 
       <div className="fwm-garnet__face fwm-opal__face">
         <div>
@@ -120,7 +102,6 @@ export function Opal({ store, host, slot, user = { name: 'You', color: 'var(--fw
 
       <ModRow ctx={ctx} labels={SRC_LABEL} hint="Press Assign, then click a knob: the LFO (Rate, wave) or an envelope of the note played last moves it." />
 
-      <PanelKeys host={host} slot={slot} />
-    </div>
+    </Shell>
   );
 }

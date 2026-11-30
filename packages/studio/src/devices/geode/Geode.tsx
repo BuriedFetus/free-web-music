@@ -4,7 +4,7 @@
 // 30 s), trim it, remove it, play it, choose how it plays. The back of the device (every knob behind
 // the macros, the Temperature scales, the compressor, modulation) is hidden: ?geodeback shows its handle.
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
-import { PresetBar } from '../PresetBar';
+import { Shell, ShellPresetIcon } from '../Shell';
 import type { Engine, ModSourceId } from '@fwm/engine';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
@@ -17,6 +17,7 @@ import { PanelKeys } from '../PanelKeys';
 import { GEODE_FORMAT, GEODE_PRESETS, fmtOf } from './presets';
 import { readPalette, RoomPainter, tapePeaks, type Palette, type RoomInput } from './room';
 import type { GeodeHost } from './types';
+import { pointerSpace } from '../../primitives/space';
 
 const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'Motion', amp: 'Breath env', filt: '—' };
 const DIVS = [1 / 16, 1 / 8, 3 / 16, 1 / 4, 1 / 2];
@@ -61,13 +62,6 @@ const ICONS: Record<string, ReactNode> = {
 };
 /** What dragging a dock icon up / down sets. */
 const DRAG: Record<string, string> = { temp: 'temp', fan: 'air', room: 'wet', echo: 'ewet', breath: 'breath', lamp: 'light', grains: 'grains', crunch: 'crunch', motion: 'mdepth' };
-/** Screen → room pixels for one gesture: the room's box on screen is scaled when the studio fits the instrument. */
-function roomSpace(el: HTMLElement) {
-  const r = el.getBoundingClientRect();
-  const sx = r.width ? el.clientWidth / r.width : 1, sy = r.height ? el.clientHeight / r.height : 1;
-  return { X: (e: { clientX: number }) => (e.clientX - r.left) * sx, Y: (e: { clientY: number }) => (e.clientY - r.top) * sy };
-}
-
 const DOCK: [string, string][] = [['mica', 'Mica'], ['motion', 'Motion'], ['temp', 'Temp'], ['fan', 'Air'], ['room', 'Room'], ['echo', 'Echo'], ['breath', 'Breath'], ['lamp', 'Light'], ['grains', 'Grains'], ['crunch', 'Crunch']];
 
 /** Standalone (no studio): a tape kept in the panel, the demo tape only. */
@@ -147,7 +141,6 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     [store, host],
   );
   const touch = (id: string | null) => host?.touch(id);
-  const people = host?.people ?? [{ userId: 'me', name: user.name, color: user.color }];
   const [assign, setAssign] = useAssign();
   const ctx: ParamCtx = { store, slot, assign, setAssign, host };
 
@@ -298,7 +291,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     const pt = painter.current;
     if (!pt) return;
     if (status !== 'on' && status !== 'loading') void start();
-    const { X, Y } = roomSpace(ev.currentTarget);
+    const { x: X, y: Y } = pointerSpace(ev.currentTarget); // room pixels at any scale (primitives/space.ts)
     const px = X(ev), py = Y(ev);
     if (pt.hitMica(px, py)) {
       capture(ev);
@@ -431,7 +424,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   const onHover = (ev: RPointerEvent<HTMLCanvasElement>) => {
     const pt = painter.current;
     if (!pt || ev.buttons) return;
-    const { X, Y } = roomSpace(ev.currentTarget);
+    const { x: X, y: Y } = pointerSpace(ev.currentTarget); // room pixels at any scale (primitives/space.ts)
     const px = X(ev), py = Y(ev);
     ev.currentTarget.style.cursor = pt.hitMica(px, py) ? 'grab' : pt.wallU(px, py) != null || pt.hitMirror(px, py) || pt.hitDoor(px, py) ? 'ew-resize' : pt.hitRug(px, py) ? 'nwse-resize' : pt.hitLamp(px, py) || pt.hitWindow(px, py) || pt.hitBackWall(px, py) ? 'ns-resize' : '';
   };
@@ -581,6 +574,13 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         : st.state === 'missing' ? 'Waiting for someone who has this tape to join…'
           : st.state === 'empty' ? (inputs.length ? 'Empty. REC waits for sound from the instrument you pick, then records up to 30 s.' : 'Empty. Add another instrument to record it, or try the demo tape.')
             : `${st.meta.name}: play it with the keys.`;
+  // the pill over the room: a word or a value on screen, the sentence in its tooltip (UI rule 2, contract N4)
+  const recShort = rec
+    ? rec.phase === 'armed' ? 'Waiting…' : rec.phase === 'rec' ? `● ${rec.secs.toFixed(1)} s` : 'Saving…'
+    : g.busy ? 'Busy'
+      : st.state === 'loading' ? `Tape ${Math.round(st.progress * 100)} %`
+        : st.state === 'missing' ? 'Tape coming…'
+          : st.state === 'empty' ? 'Empty' : st.meta.name;
   const trimCv = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = trimCv.current;
@@ -603,22 +603,13 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
   const tapeSecs = tape ? tape.frames / tape.sr : 0;
 
   return (
-    <div className="fwm-dev fwm-geode" data-device="geode" style={tokens as CSSProperties} ref={wrap}>
-      <div className="fwm-dev__hdr">
-        {/* in the studio the panel's instrument icon says which one this is: no name plate */}
-        {!host?.subtitle && (
-          <div className="fwm-plate">
-            <b>GEOD<i>E</i></b>
-            <span>Sampler · Mica's room</span>
-          </div>
-        )}
-        <div className="fwm-who" aria-label="People on this device">
-          {people.map((p) => (
-            <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>{p.name[0]}</div>
-          ))}
-        </div>
-        {/* no SEND knobs here: the door in the room is the sends */}
-      </div>
+    <Shell device="geode" className="fwm-geode" tokens={tokens as CSSProperties} store={store} host={host} user={user} rootRef={wrap}
+      plate={host?.subtitle ? undefined : { name: <>GEOD<i>E</i></>, kind: "Sampler", alone: "Sampler · Mica's room" }}
+      preset={{ factory: GEODE_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "preset", keep: ["px", "pz", "start", "end"] }} presetInFace noSendKnobs
+      keys={<PanelKeys host={host} slot={slot} />}
+      alone={<p className="fwm-geode__foot">The tape stays in your browser and goes straight to the people in this session, never to a server. Mica is our own character.</p>}>
+      {/* the plate: none in the studio (the badge says it) nor in the manual; the preset icon sits in the dock (the
+          options zone); no SEND knobs: the door in the room is the sends */}
 
       {!back ? (
         <div className={'fwm-geode__screen' + (dropping ? ' is-drop' : '')}
@@ -637,8 +628,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
           <canvas ref={cv} aria-label="Mica's room" onPointerDown={onDown} onPointerMove={onHover} />
           {/* no TEMPERATURE / ROOM readouts: the thermometer and the room's own size already show them (UI rule 3) */}
           {st.state !== 'ready' && !zoom && (
-            <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}>
-              {st.state === 'empty' ? 'Empty: click Mica to record, or drop an audio file here' : recNote}
+            <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}
+              data-tip={recShort} data-tip-more={st.state === 'empty' && !rec ? 'Click Mica to record, or drop an audio file here.' : recNote}>
+              {recShort}
             </button>
           )}
           {zoom && (
@@ -740,7 +732,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
             ))}
             {/* the preset: one icon in the dock; its menu holds ‹ name › and 💾 */}
             <span className="fwm-preset fwm-geode__preset">
-              <PresetBar device="geode" store={store} host={host} factory={GEODE_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" keep={['px', 'pz', 'start', 'end']} asIcon />
+              <ShellPresetIcon />
             </span>
           </div>
           </div>
@@ -759,9 +751,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         </div>
       )}
 
-      <PanelKeys host={host} slot={slot} />
-      <p className="fwm-geode__foot">The tape stays in your browser and goes straight to the people in this session, never to a server. Mica is our own character.</p>
-    </div>
+    </Shell>
   );
 }
 

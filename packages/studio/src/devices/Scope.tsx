@@ -1,6 +1,7 @@
 // Live waveform from the engine, triggered on a rising zero crossing so it stands still.
 import { useEffect, useRef } from 'react';
 import type { Engine } from '@fwm/engine';
+import { nextGain, peak, trigger, traceY, type TraceFit } from '../primitives/trace';
 
 export function Scope({ engine, note, label = 'Scope' }: { engine: Engine | null; note: number | null; label?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -35,22 +36,14 @@ export function Scope({ engine, note, label = 'Scope' }: { engine: Engine | null
       if (b && w > 0) {
         const fs = engine!.context.sampleRate;
         const hz = 440 * Math.pow(2, ((noteRef.current ?? 36) - 69) / 12);
-        const n = b.length;
         const W = Math.max(200, Math.min(1200, Math.round((2.5 * fs) / hz)));
-        let st = n - W - 1;
-        for (let i = n - W - 1; i > Math.max(1, n - W - 801); i--) {
-          if (b[i - 1] <= 0 && b[i] > 0) {
-            st = i;
-            break;
-          }
-        }
-        let pk = 0;
-        for (let i = st; i < st + W; i++) pk = Math.max(pk, Math.abs(b[i]));
-        const k = (h / 2 - 5) / Math.max(0.3, pk);
+        const st = trigger(b, W, 800);
+        const fit: TraceFit = { h, margin: 5, floor: 0.3 }; // bounded by construction (primitives/trace.ts)
+        const k = nextGain(null, peak(b, st, W), fit);
         g.beginPath();
         for (let i = 0; i < W; i++) {
           const X = (i / (W - 1)) * w;
-          const Y = h / 2 - b[st + i] * k;
+          const Y = traceY(b[st + i], k, fit);
           if (i) g.lineTo(X, Y);
           else g.moveTo(X, Y);
         }

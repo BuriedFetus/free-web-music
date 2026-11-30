@@ -1,7 +1,7 @@
 // Quartz: FM keys, front panel. The synth family layout: two rows (each a carrier pushed by its own
 // modulator) with the FILTER block on the right, then AMP and PLAY. Only theme primitives and --dev-* tokens.
 import { type CSSProperties } from 'react';
-import { PresetBar } from '../PresetBar';
+import { Shell } from '../Shell';
 import type { ModSourceId } from '@fwm/engine';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
@@ -11,7 +11,6 @@ import { StepDial, defaultsOf } from '../garnet/Garnet';
 import { ModRow, useAssign } from '../ModRow';
 import { Scope } from '../Scope';
 import { PanelKeys } from '../PanelKeys';
-import { Sends } from '../Sends';
 import { QUARTZ_FORMAT, QUARTZ_PRESETS } from './presets';
 
 const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'LFO', amp: 'Amp env', filt: 'Bark env' };
@@ -32,34 +31,17 @@ export function Quartz({ store, host, slot, user = { name: 'You', color: 'var(--
     store.setParam(id, v);
     host?.paramChanged?.(id, v);
   };
-  const people = host?.people ?? [{ userId: 'me', name: user.name, color: user.color }];
   const [assign, setAssign] = useAssign();
   const ctx: ParamCtx = { store, slot, assign, setAssign, host };
   const knob = (id: string, size?: 'lg') => <ParamKnob key={id} ctx={ctx} id={id} size={size} format={QUARTZ_FORMAT[id]} />;
   const dial = (id: string) => <StepDial key={id} store={store} host={host} id={id} set={set} />;
 
   return (
-    <div className="fwm-dev fwm-opal fwm-quartz" data-device="quartz" style={tokens as CSSProperties}>
-      <div className="fwm-dev__hdr">
-        <div className="fwm-plate">
-          <b>
-            QUART<i>Z</i>
-          </b>
-          <span>{host?.subtitle ? `FM keys · ${host.subtitle}` : 'FM keys · 8 voices'}</span>
-        </div>
-        <div className="fwm-who" aria-label="People on this device">
-          {people.map((p) => (
-            <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>
-              {p.name[0]}
-            </div>
-          ))}
-        </div>
-        <Sends host={host} />
-        <div className="fwm-preset">
-          <PresetBar device="quartz" store={store} host={host} factory={QUARTZ_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="sound" editedClass="fwm-garnet__edited" asIcon />
-          <Scope engine={status === 'on' && !host?.preview ? engine : null} note={null} label="Keys" />
-        </div>
-      </div>
+    <Shell device="quartz" className="fwm-opal fwm-quartz" tokens={tokens as CSSProperties} store={store} host={host} user={user}
+      plate={{ name: <>QUART<i>Z</i></>, kind: "FM keys", alone: "FM keys · 8 voices" }}
+      preset={{ factory: QUARTZ_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "sound" }}
+      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={null} label="Keys" />}
+      keys={<PanelKeys host={host} slot={slot} />}>
 
       <div className="fwm-garnet__face fwm-opal__face">
         <div>
@@ -101,7 +83,6 @@ export function Quartz({ store, host, slot, user = { name: 'You', color: 'var(--
         {knob('lrate')}
       </ModRow>
 
-      <PanelKeys host={host} slot={slot} />
-    </div>
+    </Shell>
   );
 }

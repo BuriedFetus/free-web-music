@@ -20,7 +20,7 @@ export interface Chapter {
   pages: Page[];
 }
 
-const SOUNDS: Spot = { at: '.fwm-preset', title: 'Sounds', text: 'Step through ready-made sounds with ‹ and ›. Change anything you like: your changes are kept in the song, for everyone. "edited" shows when you moved something.' };
+const SOUNDS: Spot = { at: '.fwm-presetbtn', title: 'Sounds', text: 'Click the preset icon, then step through ready-made sounds with ‹ and ›. Change anything you like: your changes are kept in the song, for everyone. "edited" shows when you moved something.' };
 const SENDS: Spot = { at: '.fwm-sends', title: 'Send to Reverb and Delay', text: 'How much of this instrument goes to the Mixer\'s Reverb and Delay. These are the same knobs as in the Mixer: turn one here and it moves there too.' };
 const KEYS: Spot = { at: '.fwm-perf', title: 'Keys', text: 'Click to play, or use your computer keyboard (A S D F … play notes, Z / X change the octave). With a Key set for the song, notes outside it are dimmed and play the nearest right note.' };
 const PEOPLE: Spot = { at: '.fwm-who', title: 'Who is here', text: 'Everyone looking at this instrument. When someone turns a knob, you see their colour on it.' };
@@ -227,7 +227,7 @@ export const MANUAL: Chapter[] = [
         body: ['Flint is a drum machine with eight pads. Each pad is its own drum.', 'Pick a kit, then make each drum yours.'],
         spots: [
           { at: '[aria-label^="Pads"]', title: 'Pads', text: 'Click a pad (or keys A S D F G H J K) to hear it and to pick it for editing.' },
-          { at: '[aria-label="Next kit"]', title: 'Kits', text: 'Ready-made sets of eight drums.' },
+          { at: '.fwm-presetbtn', title: 'Kits', text: 'Ready-made sets of eight drums: click the preset icon, then ‹ and ›.' },
           PEOPLE,
         ],
       },

@@ -1,10 +1,25 @@
 # Handoff: Phases 1–3 (engine, collaboration, sequencer)
 
-## START HERE (2026-11-29, evening): the core first
+## START HERE (2026-11-29, night): step 1 almost done, on ONE branch
+All of step 1 lives on branch `instrument-contract`, draft PR #37 "Step 1: Core guarantees" (the maintainer tests it
+with `git switch instrument-contract` + `git pull`, and merges once at the end with `npm run ship 37`). Done there:
+- **#32 contract**: `docs/INSTRUMENT-CONTRACT.md` (clauses P/G/N, a "Today" column per clause).
+- **#31 safe blocks**: `primitives/space.ts` `pointerSpace(el)` (pointer in own pixels, any scale); `primitives/trace.ts`
+  (a wave can't leave its window: the Scope overshoot is fixed by construction). Tests: `test/blocks.test.tsx`.
+- **#12 shell**: `devices/Shell.tsx`; all six instruments only draw their face; the CSS stop-gap is gone. Checked
+  pixel-identical before / after (studio, standalone, manual). `devices/viewSetting.ts` for per-browser view settings.
+- **#24 checker**: `?e2e=check` (G1 fills, N1 nothing sticks out, N4 no sentences, per instrument, small and full;
+  proves itself on planted mistakes). All six pass at 1024×768 and 1920×1080. Geode's status pill lost its sentence.
+- **#25 tests**: unit tests all pass (141). Browser roles being brought in line.
+Two lessons added to `docs/LESSONS.md`: a test first checks that what it drives is on screen; a check first proves it
+can fail. Open questions for the maintainer: the manual's pictures (frame them like the studio?), Geode's short pill
+text. Then step 2 (review rounds) with a review round showing step 1's few visible changes.
+
+## Earlier (2026-11-29, evening): the core first
 **Read `docs/LESSONS.md` first.** The maintainer and the agent agreed: before new instruments or features, the core
 must make UI mistakes impossible (step 1 of the roadmap in `docs/PLAN.md`, GitHub milestone **"Core guarantees: a
 new instrument can't break the UI"**): the instrument shell (#12), safe building blocks (#31), the instrument
-contract (#32), an automatic checker every instrument must pass (#24), tests that assert the guarantees (#25).
+contract (#32, written 2026-11-29: `docs/INSTRUMENT-CONTRACT.md`, its "Today" column says what is left), an automatic checker every instrument must pass (#24), tests that assert the guarantees (#25).
 Goal behind it: AI-generated instruments (step 3, #33) that need no review round. Then the UI revamp review rounds
 (step 2), then 800×480 (step 4, later).
 
@@ -16,7 +31,7 @@ State at the end of 2026-11-29:
   questions there: big pictures in Effects, the gap before MASTER, the column under the badge.
 - Review page: claude.ai artifact "Geode Header Review" (notes in its database, collection `notes`). Screenshot
   scripts: `design/review/` (`instruments.mjs`, `views.mjs`, `SIZE=1920x1080` for other screens).
-- Unit tests: 41 known failures from the revamp, to be rewritten as guarantee checks (#25).
+- Unit tests: 41 known failures from the revamp, to be rewritten as guarantee checks (#25). (Night: all pass, see above.)
 
 ## Earlier (2026-11-29, morning): the UI revamp milestone
 GitHub milestone **"UI revamp: the instrument is the star"** (#8–#25) holds the work: rules (`docs/UI-RULES.md`, #8), built-and-awaiting-review items (#9–#11, #13), the instrument shell (#12, the real fix for the CSS stop-gap), open Piano roll / sentence notes (#14, #15), designer decisions (#16–#20, label `designer-decision`), review rounds still to do (#21–#23, label `review-round`), an automatic dead-space check (#24) and the tests (#25). Every UI change ships with a review round: before / after screenshots of every affected screen (full size + small panel) on the review page, the user pins notes. Tests may break during the revamp (agreed).

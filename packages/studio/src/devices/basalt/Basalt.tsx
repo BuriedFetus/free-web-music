@@ -1,7 +1,7 @@
 // Basalt: mono bass synth, front panel. Layout and behaviour follow the approved design kit
 // (design/kit/index.html). It only uses primitives from the theme, so hosts can restyle it.
 import { inKey, isRoot, snapToKey, type SongKey } from '../../model/scales';
-import { PresetBar } from '../PresetBar';
+import { Shell, ShellSends } from '../Shell';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
 import type { ModSourceId } from '@fwm/engine';
 import { useEngine } from '../../engine/EngineProvider';
@@ -12,7 +12,6 @@ import { formatParam } from '../../model/params';
 import type { Presence } from '../../primitives/types';
 import { useDeviceTokens, usePrimitives } from '../../theme/Theme';
 import { Scope } from '../Scope';
-import { Sends } from '../Sends';
 import { LFO_ICONS, OSC_ICONS, WaveIcon } from './icons';
 import { BASALT_PRESETS } from './presets';
 
@@ -55,6 +54,13 @@ export interface DeviceHost {
   sends?: { rev: number; dly: number; set(which: 'rev' | 'dly', v: number): void };
   /** This person's saved presets (the host's PresetLibrary, or this browser). */
   myPresets?: import('../../model/myPresets').PresetCache;
+  /** The studio's panel frames it: its badge shows the instrument and the people, so the shell draws no name plate
+   *  and no avatars (devices/Shell.tsx). */
+  framed?: boolean;
+  /** A small panel: the shell leaves the keys out (the whole face, scaled down). */
+  small?: boolean;
+  /** Show the SEND knobs on the panel (the designer's pick per instrument, registry `sendKnobs`; UI rule 3). */
+  sendKnobs?: boolean;
   /** Geode: its tape (recording, the demo tape, removing it). */
   geode?: import('../geode/types').GeodeHost;
 }
@@ -158,31 +164,25 @@ export function Basalt({ store, host, slot, computerKeys = true, user = { name: 
   const mods = useModSources(engine, slot);
 
   const ctx: ParamCtx = { store, slot, assign, setAssign, host };
-  const people = host?.people ?? [{ userId: 'me', name: user.name, color: user.color }];
   const lfoMode = state.params.lmode;
   const top = held[held.length - 1] ?? null;
 
   return (
-    <div className={'fwm-dev' + (assign ? ' is-assigning' : '')} data-device="basalt" style={tokens as CSSProperties}>
-      <div className="fwm-dev__hdr">
-        <div className="fwm-plate">
-          <b>
-            BASAL<i>T</i>
-          </b>
-          <span>{host?.subtitle ? `Mono bass synth · ${host.subtitle}` : 'Mono bass synthesizer'}</span>
+    <Shell device="basalt" className={assign ? "is-assigning" : undefined} tokens={tokens as CSSProperties} store={store} host={host} user={user}
+      plate={{ name: <>BASAL<i>T</i></>, kind: "Mono bass synth", alone: "Mono bass synthesizer" }}
+      preset={{ factory: BASALT_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "preset" }}
+      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={top} />} scopeFirst sendsInFace
+      keys={
+        <div className="fwm-perf">
+          <div className="fwm-oct">
+            <span className="fwm-silk">Octave</span>
+            <P.Button variant="hw" label="Octave up" onPress={octUp}>+</P.Button>
+            <P.Screen variant="readout">C{shownOct}</P.Screen>
+            <P.Button variant="hw" label="Octave down" onPress={octDown}>−</P.Button>
+          </div>
+          <P.Keys low={low} high={low + 24} held={host?.myHeld?.length ? [...held, ...host.myHeld] : held} peerHeld={host?.peerHeld} onNoteOn={noteOn} onNoteOff={noteOff} scale={keyScale} />
         </div>
-        <div className="fwm-who" aria-label="People on this device">
-          {people.map((p) => (
-            <div key={p.userId} className="fwm-av" style={{ background: p.color }} title={p.name}>
-              {p.name[0]}
-            </div>
-          ))}
-        </div>
-        <Scope engine={status === 'on' && !host?.preview ? engine : null} note={top} />
-        <div className="fwm-preset">
-          <PresetBar device="basalt" store={store} host={host} factory={BASALT_PRESETS} factoryIx={presetIx} edited={edited} loadFactory={(i) => loadPreset(i)} noun="preset" editedClass="fwm-garnet__edited" asIcon />
-        </div>
-      </div>
+      }>
 
       <div className="fwm-secs">
         <section className="fwm-sec">
@@ -275,20 +275,11 @@ export function Basalt({ store, host, slot, computerKeys = true, user = { name: 
             <ParamKnob ctx={ctx} id="glide" />
             <ParamKnob ctx={ctx} id="lvl" />
           </div>
-          <Sends host={host} />
+          <ShellSends />
         </section>
       </div>
 
-      <div className="fwm-perf">
-        <div className="fwm-oct">
-          <span className="fwm-silk">Octave</span>
-          <P.Button variant="hw" label="Octave up" onPress={octUp}>+</P.Button>
-          <P.Screen variant="readout">C{shownOct}</P.Screen>
-          <P.Button variant="hw" label="Octave down" onPress={octDown}>−</P.Button>
-        </div>
-        <P.Keys low={low} high={low + 24} held={host?.myHeld?.length ? [...held, ...host.myHeld] : held} peerHeld={host?.peerHeld} onNoteOn={noteOn} onNoteOff={noteOff} scale={keyScale} />
-      </div>
-    </div>
+    </Shell>
   );
 }
 

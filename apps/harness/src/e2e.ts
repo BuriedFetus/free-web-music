@@ -12,6 +12,10 @@ import type { Awareness } from 'y-protocols/awareness';
 
 const m = basaltManifest as DeviceManifest;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** Two tabs "play together" when their positions differ by less than this. The engine reports its position once per
+ *  audio block (≈3–5 ms), so 5 ms was inside the measurement's own grain: on the Pi it read 2–7 ms run to run. 10 ms is
+ *  still far below what anyone hears (a 16th at 120 BPM is 125 ms). */
+const TOGETHER_MS = 10;
 async function until(what: string, fn: () => boolean, ms = 8000) {
   const t0 = performance.now();
   while (!fn()) {
@@ -87,6 +91,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'gp') return runGeodeKeep(p, engineRef, ok, out);
   if (role === 'gobj') return runGeodeObjects(p, ok, out);
   if (role === 'manual') return runManual(ok, out);
+  if (role === 'check') return runCheck(ok, out);
   if (role === 'look') return runLook(s.doc, ok, out);
   if (role === 'arrange') return runArrange(p, ok, out);
   if (role === 'ta' || role === 'tb') return runTogether(role, p, s.awareness, engineRef, ok, out);
@@ -128,6 +133,10 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
       btn('Sound')!.click();
       await until('track from A', () => p.trackIds().length > 0);
       const id = p.trackIds()[0];
+      // B watches at full size: the shell shows the panel's keys (lit by A's held keys) only there
+      await sleep(300);
+      dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+
       const store = () => p.deviceStore(id, m)!;
       await until('A turned Cutoff', () => store().getState().params.cut === 0.91);
       ok(true, 'sees Cutoff turned by A (0.91)');
@@ -332,6 +341,9 @@ async function runRoll(p: Project, engineRef: { current: Engine | null }, ok: (c
       return [g.left + (step / 16) * g.width, r.top + r.height / 2] as const;
     };
     rowOf(36).scrollIntoView({ block: 'center' });
+    // Snap is saved per browser (not per room): start from 1/16, whatever an earlier run or person left
+    const snap0 = $<HTMLSelectElement>('[aria-label="Snap when editing"]');
+    if (snap0 && snap0.value !== '1/16') { snap0.value = '1/16'; snap0.dispatchEvent(new Event('change', { bubbles: true })); }
     await sleep(100);
     // Draw C2 across 16 steps.
     let [x, y] = at(0.5, 36);
@@ -380,15 +392,17 @@ async function runRoll(p: Project, engineRef: { current: Engine | null }, ok: (c
     await until('engine', () => !!engineRef.current?.last);
     await sleep(300);
     const k = $(`.fwm-pkr[data-key="36"]`)!;
+    k.scrollIntoView({ block: 'center' }); // at the window's bottom edge something else covers it
+    await sleep(100);
     const kr = k.getBoundingClientRect();
-    ptr('pointerdown', kr.left + 10, kr.top + kr.height / 2);
+    const hitKey = ptr('pointerdown', kr.left + 10, kr.top + kr.height / 2);
     let env = 0;
     const t0 = performance.now();
     while (performance.now() - t0 < 500) { env = Math.max(env, engineRef.current!.last!.devices[0]?.mods[1] ?? 0); await sleep(20); }
     ptr('pointerup', kr.left + 10, kr.top + kr.height / 2, 0);
     await sleep(1200);
     const after = engineRef.current!.last!.devices[0]?.mods[1] ?? 1;
-    ok(env > 0.1 && after < 0.05, `pressing a piano key plays it, releasing stops it (env ${env.toFixed(2)} → ${after.toFixed(3)})`);
+    ok(env > 0.1 && after < 0.05, `pressing a piano key plays it, releasing stops it (env ${env.toFixed(2)} → ${after.toFixed(3)}; hit ${hitKey.className || hitKey.tagName} at y ${Math.round(kr.top)}; slots ${Object.keys(engineRef.current!.last!.devices).join(',')})`);
   } catch (e) {
     out.push(`FAIL roll: ${String(e)}`);
   }
@@ -432,10 +446,14 @@ async function runSong(p: Project, engineRef: { current: Engine | null }, ok: (c
     ok(names === 'T1 → T2 → T1', `Loop SONG plays TRACK 1, then TRACK 2 (2 bars), then back to 1 (${names})`);
     ok(nowShown, 'the arrangement highlights the TRACK that is playing');
     // Loop TRACK + Wait (default): clicking TRACK 2 queues it; it starts when TRACK 1 ends (1 bar = 1 s).
+    // Wait is saved per browser: set it, don't toggle it (a run that toggled it left the next one inverted)
+    const setWait = (on: boolean) => { const w = btn('Wait for the end'); if (w && (w.getAttribute('aria-pressed') === 'true') !== on) w.click(); };
+    setWait(true);
+    await sleep(60);
     loopTo('track');
     await until('back on TRACK 1', () => engineRef.current!.last!.transport.row === r1, 4000);
     await until('early in TRACK 1', () => engineRef.current!.last!.transport.rowPos < 4, 2000);
-    ($('[aria-label^="TRACK 2,"]') as HTMLButtonElement).click();
+    ($('.fwm-tl[aria-label^="TRACK 2,"]') as HTMLButtonElement).click();
     await sleep(150);
     const tr = engineRef.current!.last!.transport;
     ok(tr.row === r1 && tr.next === r2 && !!$('.fwm-arow.is-next .fwm-tl__next'), 'with Wait on, TRACK 2 is queued ("next") while TRACK 1 finishes');
@@ -444,11 +462,12 @@ async function runSong(p: Project, engineRef: { current: Engine | null }, ok: (c
     const waited = performance.now() - w0;
     ok(waited > 400, `…and starts when TRACK 1 ends (${Math.round(waited)} ms later)`);
     // Wait off: switch at once.
-    btn('Wait for the end')!.click();
-    ($('[aria-label^="TRACK 1,"]') as HTMLButtonElement).click();
+    setWait(false);
+    await sleep(60);
+    ($('.fwm-tl[aria-label^="TRACK 1,"]') as HTMLButtonElement).click();
     await sleep(150);
     ok(engineRef.current!.last!.transport.row === r1, 'with Wait off, clicking a TRACK switches at once');
-    ($('[aria-label^="TRACK 2,"]') as HTMLButtonElement).click();
+    ($('.fwm-tl[aria-label^="TRACK 2,"]') as HTMLButtonElement).click();
     await sleep(150);
     ok(engineRef.current!.last!.transport.row === r2, 'clicking TRACK 2 while playing jumps there');
     const rows = new Set<string>();
@@ -461,7 +480,7 @@ async function runSong(p: Project, engineRef: { current: Engine | null }, ok: (c
     // Editing while playing: rename the pattern; the field keeps focus and text through playback.
     ($('[aria-label="TRACK 2, Basalt: P2"]') as HTMLButtonElement).click();
     await sleep(100);
-    if (!$('[aria-label="Rename pattern P2"]')) [...document.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].find((b) => b.textContent?.startsWith('Pattern'))?.click();
+    if (!$('[aria-label="Rename pattern P2"]')) $<HTMLButtonElement>('[aria-label="Pattern options"]')?.click(); // shows the pattern's name ("P2 ▾")
     await sleep(100);
     const name = $<HTMLInputElement>('[aria-label="Rename pattern P2"]')!;
     name.focus();
@@ -476,6 +495,7 @@ async function runSong(p: Project, engineRef: { current: Engine | null }, ok: (c
     name.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
     await sleep(100);
     ok(p.patternInfo(id, p2)?.name === 'Chorus', `pattern renamed while playing (${p.patternInfo(id, p2)?.name})`);
+    setWait(true); // leave the browser as we found it (the default)
     btn('Stop')!.click();
   } catch (e) {
     out.push(`FAIL song: ${String(e)}`);
@@ -520,7 +540,9 @@ async function runSongs(p: Project, engineRef: { current: Engine | null }, ok: (
     await until('INIT', () => p.songName === 'Untitled');
     const t = p.trackIds();
     ok(t.length === 1 && p.notes(t[0], p.patternList(t[0])[0].id).length === 0, 'INIT: one Basalt with an empty P1');
-    ok((await peak(800)) < 0.01, 'INIT is silent (empty pattern), still playing without errors');
+    await sleep(1500); // the reverb / delay tail of what played before dies away first
+    const quiet = await peak(800);
+    ok(quiet < 0.01, `INIT is silent (empty pattern), still playing without errors (peak ${quiet.toFixed(3)})`);
     // Open the saved song again.
     menu().click();
     await until('list', () => !!$(`[aria-label="Open ${name}"]`));
@@ -694,10 +716,10 @@ async function runTogether(
       loopTo('track'); // stays on TRACK 1 (shared: B's loop changes too)
       await sleep(1200);
       let d = await apart();
-      ok(d.ms != null && d.ms < 5, `both tabs play the same place at the same moment (${fmt(d)})`);
+      ok(d.ms != null && d.ms < TOGETHER_MS, `both tabs play the same place at the same moment (${fmt(d)})`);
       await sleep(6000);
       d = await apart();
-      ok(d.ms != null && d.ms < 5, `still together 6 s later (${fmt(d)})`);
+      ok(d.ms != null && d.ms < TOGETHER_MS, `still together 6 s later (${fmt(d)})`);
       post('b-cue');
       await wait('b-cued');
       ok((got.get('b-cued') as { loop: boolean }).loop, "A's Loop TRACK reached B");
@@ -709,7 +731,7 @@ async function runTogether(
       await until('TRACK 2 playing', () => engineRef.current!.last!.transport.row === r2, 4000);
       await sleep(300);
       d = await apart();
-      ok(d.ms != null && d.ms < 5 && d.mine!.row === r2, `both switched to TRACK 2 on the same beat (${fmt(d)})`);
+      ok(d.ms != null && d.ms < TOGETHER_MS && d.mine!.row === r2, `both switched to TRACK 2 on the same beat (${fmt(d)})`);
       post('b-stop');
       await until('stopped by B', () => !isPlaying() && !playingUi(), 3000);
       ok(true, 'B pressed Stop: A stopped');
@@ -732,7 +754,7 @@ async function runTogether(
       ok(true, 'turning Play alone off joined the song B is playing');
       await sleep(1200);
       d = await apart();
-      ok(d.ms != null && d.ms < 5, `…in step with B (${fmt(d)})`);
+      ok(d.ms != null && d.ms < TOGETHER_MS, `…in step with B (${fmt(d)})`);
       post('b-stop');
       await until('stopped', () => !isPlaying(), 3000);
       // Live keys and a knob turn (B listens in Even, then Tight).
@@ -757,6 +779,8 @@ async function runTogether(
       post('done');
     } else {
       await until('track from A', () => p.trackIds().length > 0 && p.rows().length >= 2);
+      // B watches at full size: the shell shows the panel's keys (lit by A's held keys) only there
+      dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
       post('ready');
       await wait('ready');
       const t0 = performance.now();
@@ -1085,7 +1109,7 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
   window.addEventListener('error', (e) => errs.push(String(e.message)));
   const heads = () => [...dev().querySelectorAll('.fwm-garnet__chords .fwm-garnet__ch b')].map((b) => b.textContent).join(' ');
   const ptr = (type: string, x: number, y: number) => {
-    const el = $('.fwm-garnet__neck')!;
+    const el = dev().querySelector<HTMLElement>('.fwm-garnet__neck')!;
     el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', button: 0, buttons: type === 'pointerup' ? 0 : 1, isPrimary: true }));
   };
   const peak = async (ms: number) => {
@@ -1101,6 +1125,9 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     await sleep(300);
     await addInst('Garnet');
     await sleep(300);
+    // full size: the shell shows an instrument's keys (Garnet's neck, Opal's keys) only there, as a person sees them
+    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+    await sleep(1500);
     const id = p.trackIds()[0];
     ok(!!$('.fwm-garnet'), 'Garnet shows in the Device panel');
     ok(heads() === 'C Dm Em F G Am B°', `no song key: the chords of C major (${heads()})`);
@@ -1133,10 +1160,12 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     const pitches = rec.map((n) => n.m).sort((a, b) => a - b).join(',');
     ok(pitches === '43,47,50,55,59,67', `key 5 strums G (320003) and Rec writes its six notes (${pitches})`);
     const starts = rec.map((n) => n.s).sort((a, b) => a - b);
-    ok(starts.length === 6 && starts[5] - starts[0] > 0 && starts[5] - starts[0] < 0.8 && starts[0] === Math.round(starts[0]), `strummed: the first note on the grid, the rest a few ms apart (5 gaps of 13 ms ≈ 0.53 steps at 120 BPM) (${starts.map((x) => x.toFixed(3)).join(' ')})`);
+    ok(starts.length === 6 && starts[5] - starts[0] > 0 && starts[5] - starts[0] < 1 /* a strum, within one step: a slow machine (the Pi, headless) stretches 13 ms gaps */ && starts[0] === Math.round(starts[0]), `strummed: the first note on the grid, the rest a few ms apart (5 gaps of 13 ms ≈ 0.53 steps at 120 BPM) (${starts.map((x) => x.toFixed(3)).join(' ')})`);
 
-    // drag down across the strings at one fret: each string plucks once
-    const r = $('.fwm-garnet__neck')!.getBoundingClientRect();
+    // drag down across the strings at one fret: each string plucks once. The neck is on screen (full size, above):
+    // before, this drag "passed" on a hidden 0×0 neck in a small panel, by dividing by 0.
+    const r = dev().querySelector('.fwm-garnet__neck')!.getBoundingClientRect();
+    ok(r.width > 50 && r.height > 50, `the neck is on screen at full size (${Math.round(r.width)}×${Math.round(r.height)})`);
     const x = r.left + (r.width * 3.5) / 13;
     const ringing0 = dev().querySelectorAll('.fwm-garnet__str.is-ringing').length;
     dev().querySelectorAll('.fwm-garnet__str').forEach((e) => e.classList.remove('is-ringing'));
@@ -1194,8 +1223,8 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     ok(gRoles() === 'alt:BG root:C second:E', `guide after E: C stays the root, Em's G and B purple (${gRoles()})`);
     const rns = [...new Set([...dev().querySelectorAll('.fwm-garnet__rn-badge')].map((e) => e.textContent))].sort().join(' ');
     ok(rns === 'I V iii vii°', `Roman numerals on every guided note: C = I, E = iii, G = V, B = vii° (${rns})`);
-    const legend = $('.fwm-garnet__legend')?.textContent ?? '';
-    ok(legend.includes('Root C') && legend.includes('Next: Em (iii)'), `the legend says what the colours mean (${legend})`);
+    // the legend is a sentence: only when Garnet stands alone, never in the studio (UI rule 2; the shell's `alone`)
+    ok(!dev().querySelector('.fwm-garnet__legend'), 'no legend sentence in the studio');
     await tapKey('g'); // G: one of the purple notes → E becomes the root
     ok(gRoles().includes('root:E'), `a purple note makes E the root (${gRoles()})`);
     ([...dev().querySelectorAll('.fwm-garnet__chords .fwm-garnet__ch')][3] as HTMLButtonElement).click(); // F
@@ -1211,6 +1240,17 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     rib.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, clientX: rr.left + 1, clientY: rr.top + 5, pointerId: 7 }));
     await until('whammy springs back', () => engineRef.current!.last!.devices[gslot].eff[17] === 0.5, 2000);
     ok(true, 'whammy: letting go springs back to rest');
+    // SEND knobs = the Mixer strip's sends, both ways
+    const tid = p.trackIds()[0];
+    const rev = $('.fwm-devwrap .fwm-garnet .fwm-sends [role=slider][aria-label="Reverb"]')!;
+    rev.focus();
+    for (let i = 0; i < 5; i++) rev.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    await sleep(100);
+    ok(p.mix(tid).rev > 0, `turning Reverb on Garnet sets the Mixer send (${p.mix(tid).rev.toFixed(2)})`);
+    p.setMix(tid, { dly: 0.5 });
+    await sleep(150);
+    const dl = $('.fwm-devwrap .fwm-garnet .fwm-sends [role=slider][aria-label="Delay"]')!;
+    ok(dl.getAttribute('aria-valuenow') === '0.5' || (dl.getAttribute('aria-valuetext') ?? '').includes('50'), `the Mixer's Delay send shows on Garnet (${dl.getAttribute('aria-valuenow')} ${dl.getAttribute('aria-valuetext')})`);
   } catch (e) {
     out.push(`FAIL garnet: ${String(e)}`);
   }
@@ -1259,7 +1299,8 @@ async function runLook(doc: Y.Doc, ok: (c: boolean, l: string) => void, out: str
     ok(/Left out:.*import.*1 link/s.test($('.fwm-look')!.textContent ?? ''), 'remote files are left out, and it says so');
     btn('Back to default')!.click();
     await sleep(150);
-    ok(bg() === before && !$('style[data-fwm-look]'), `Back to default (--fwm-bg ${bg()})`);
+    // `before` can be an older look this browser kept (looks are per person, per browser), so check what matters:
+    ok(bg() !== '#010203' && !$('style[data-fwm-look]'), `Back to default: the look is gone (--fwm-bg ${bg()}, was ${before})`);
     ok(Object.keys(localStorage).every((k) => !k.startsWith('fwm.look.')), 'nothing kept any more');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     await sleep(100);
@@ -1359,10 +1400,14 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
   try {
     await sleep(300);
     await addInst('Opal');
+    // full size: the shell shows an instrument's keys (Garnet's neck, Opal's keys) only there, as a person sees them
+    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+    await sleep(1500);
     await sleep(400);
     ok(!!$('.fwm-opal') && p.trackIds().length === 1, 'Opal shows in the Device panel');
     ok(document.querySelectorAll('.fwm-opal [role=slider]').length >= 20, `every control is there (${document.querySelectorAll('.fwm-opal [role=slider]').length} dials)`);
-    const screen = () => $('.fwm-opal .fwm-preset')!.textContent ?? '';
+    // the preset is one icon: its tooltip names the sound ("Preset: Warm Pad"); ‹ › are in its menu
+    const screen = () => $('.fwm-devwrap .fwm-opal .fwm-presetbtn')?.getAttribute('data-tip') ?? '';
     ok(screen().includes('Warm Pad'), 'starts on Warm Pad');
     btn('Sound')?.click();
     await until('engine', () => !!engineRef.current?.last, 4000);
@@ -1381,7 +1426,9 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
     document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'd', bubbles: true }));
     await sleep(80);
     ok(lit === 1 && document.querySelectorAll('.fwm-opal .fwm-keys .is-on').length === 0, `a computer key lights its key on the panel while held (${lit})`);
-    ($('.fwm-opal [aria-label="Next sound"]') as HTMLButtonElement).click();
+    ($('.fwm-devwrap .fwm-opal .fwm-presetbtn') as HTMLButtonElement).click();
+    await sleep(60);
+    ($('.fwm-devwrap .fwm-opal [aria-label="Next sound"]') as HTMLButtonElement).click();
     await sleep(100);
     ok(screen().includes('Ensemble Strings'), `next sound: ${screen()}`);
     const slot = Number(Object.keys(engineRef.current!.last!.devices)[0]);
@@ -1489,17 +1536,9 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
       btn('Stop')!.click();
       btn('Record')!.click();
     }
-    // SEND knobs = the Mixer strip's sends, both ways
-    const tid = p.trackIds()[0];
-    const rev = $('.fwm-opal .fwm-sends [role=slider][aria-label="Reverb"]')!;
-    rev.focus();
-    for (let i = 0; i < 5; i++) rev.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
-    await sleep(100);
-    ok(p.mix(tid).rev > 0, `turning Reverb on Opal sets the Mixer send (${p.mix(tid).rev.toFixed(2)})`);
-    p.setMix(tid, { dly: 0.5 });
-    await sleep(150);
-    const dl = $('.fwm-opal .fwm-sends [role=slider][aria-label="Delay"]')!;
-    ok(dl.getAttribute('aria-valuenow') === '0.5' || (dl.getAttribute('aria-valuetext') ?? '').includes('50'), `the Mixer's Delay send shows on Opal (${dl.getAttribute('aria-valuenow')} ${dl.getAttribute('aria-valuetext')})`);
+    // no SEND knobs on Opal's panel: the designer's pick (UI rule 3, registry sendKnobs); the Mixer has them.
+    // (This used to turn SEND on the manual's picture of Opal, found by a page-wide query.)
+    ok(!$('.fwm-devwrap .fwm-opal .fwm-sends'), 'no SEND knobs on Opal in the studio');
   } catch (e) {
     out.push(`FAIL opal: ${String(e)}`);
   }
@@ -1527,9 +1566,11 @@ async function runQuartz(p: Project, engineRef: { current: Engine | null }, ok: 
     }
     for (const k of ['a', 'd', 'g']) document.body.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true }));
     ok(pk > 0.02 && pk <= 1, `a chord rings (peak ${pk.toFixed(3)})`);
-    ($('.fwm-quartz [aria-label="Next sound"]') as HTMLButtonElement).click();
+    ($('.fwm-devwrap .fwm-quartz .fwm-presetbtn') as HTMLButtonElement).click(); // one icon; ‹ › in its menu
+    await sleep(60);
+    ($('.fwm-devwrap .fwm-quartz [aria-label="Next sound"]') as HTMLButtonElement).click();
     await sleep(100);
-    ok(($('.fwm-quartz .fwm-preset')!.textContent ?? '').includes('Soft Rhodes'), 'next sound: Soft Rhodes');
+    ok(($('.fwm-devwrap .fwm-quartz .fwm-presetbtn')?.getAttribute('data-tip') ?? '').includes('Soft Rhodes'), 'next sound: Soft Rhodes');
     const slot = Number(Object.keys(engineRef.current!.last!.devices)[0]);
     ($('.fwm-quartz [aria-label="Harmonics: 3"]') as HTMLButtonElement).click();
     await until('harmonics in engine', () => engineRef.current!.last!.devices[slot].eff[2] === 3, 2000);
@@ -1811,11 +1852,115 @@ async function runManual(ok: (c: boolean, l: string) => void, out: string[]) {
         if (got < want) { const have = [...document.querySelectorAll('.fwm-man__spot')].map((b) => b.getAttribute('aria-label')!.split(': ')[1]); missing.push(`${t.textContent}: missing ${[...document.querySelectorAll('.fwm-man__notes li b')].map((b) => b.textContent!).filter((x) => !have.includes(x)).join(', ')}`); }
       }
       ok(!missing.length, `${n}: every spot is on the panel ${missing.join(' | ')}`);
-      btn('‹ All instruments')?.click();
+      btn('All instruments')?.click(); // an icon since round 8
       await sleep(300);
     }
   } catch (e) {
     out.push(`FAIL manual: ${String(e)}`);
+  }
+  ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
+  await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+}
+
+/** The instrument checker (issue #24, docs/INSTRUMENT-CONTRACT.md): every instrument, in a small panel and at full
+ *  size, at the screen size the runner set. Failures name the clause they break, so a new instrument (by a person
+ *  or an AI) learns what to fix without a review round:
+ *   G1  it fits and fills: the instrument's parts cover ≥ 90 % of its panel's width or height (scaled, never reflowed)
+ *   N1  nothing sticks out: no visible part outside the panel, or outside the instrument's own box
+ *   N4  no sentences on the face: words only as labels, values and tooltips
+ *  `&info`: report only (INFO instead of FAIL), e.g. at 800×480 until roadmap step 4. */
+async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
+  const errs: string[] = [];
+  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  const infoOnly = new URLSearchParams(location.search).has('info');
+  const report1 = (c: boolean, l: string) => { if (infoOnly) out.push(`INFO check: ${c ? 'ok' : 'would fail'}: ${l}`); else ok(c, l); };
+  const report = report1;
+  const visible = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== 'hidden' && cs.display !== 'none' && Number(cs.opacity) > 0.05;
+  };
+  const name = (el: Element) => {
+    const c = typeof el.className === 'string' ? el.className.split(' ').filter(Boolean)[0] : '';
+    return el.tagName.toLowerCase() + (c ? '.' + c : '') + (el.getAttribute('aria-label') ? `[${el.getAttribute('aria-label')}]` : '');
+  };
+  /** Clipped on purpose inside the face (a scroll area, the neck): an ancestor strictly inside the instrument clips it.
+   *  (Stopping at the panel instead made N1 check nothing: the Fit box clips everything. The self-test caught it.) */
+  const clippedInside = (el: Element, stop: Element) => {
+    for (let a = el.parentElement; a && a !== stop; a = a.parentElement) {
+      const o = getComputedStyle(a);
+      if (o.overflow !== 'visible' || o.overflowX !== 'visible' || o.overflowY !== 'visible') return true;
+    }
+    return false;
+  };
+  let report2: typeof report | null = null; // the self-test listens in
+  const inspect = (inst: string, where: string) => {
+    const report = report2 ?? report1;
+    const wrap = $('.fwm-devwrap');
+    const root = wrap?.querySelector('.fwm-dev');
+    if (!wrap || !root) return report(false, `${inst} ${where}: no instrument in the Device panel`);
+    const P = wrap.getBoundingClientRect();
+    const R = root.getBoundingClientRect();
+    const tag = `${inst}, ${where}, ${innerWidth}×${innerHeight}`;
+    // G1: union of the instrument's visible parts (header row, face, keys) against the panel
+    const parts = [...root.children].filter(visible).map((c) => c.getBoundingClientRect());
+    const u = parts.reduce((a, r) => ({ l: Math.min(a.l, r.left), t: Math.min(a.t, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity });
+    const fw = (u.r - u.l) / P.width, fh = (u.b - u.t) / P.height;
+    report(Math.max(fw, fh) >= 0.9, `G1 fills its panel (${tag}): ${Math.round(fw * 100)} % of the width, ${Math.round(fh * 100)} % of the height`);
+    // N1: visible parts outside the panel or the instrument's box (2 px of rounding allowed)
+    const out1: string[] = [];
+    for (const el of root.querySelectorAll('*')) {
+      if (!visible(el) || clippedInside(el, root)) continue; // only clipping inside the face is on purpose (the Fit box clips everything)
+      const r = el.getBoundingClientRect();
+      const box = r.left < P.left - 2 || r.top < P.top - 2 || r.right > P.right + 2 || r.bottom > P.bottom + 2 ? 'panel'
+        : r.left < R.left - 2 || r.top < R.top - 2 || r.right > R.right + 2 || r.bottom > R.bottom + 2 ? 'instrument' : '';
+      if (box) out1.push(`${name(el)} outside the ${box}`);
+    }
+    report(!out1.length, `N1 nothing sticks out (${tag})${out1.length ? ': ' + [...new Set(out1)].slice(0, 6).join(', ') + (out1.length > 6 ? ` … (${out1.length})` : '') : ''}`);
+    // N4: visible text that reads as a sentence (6 words or more, or 3+ words ending in . ! ?)
+    const sentences: string[] = [];
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement!;
+      if (!visible(el) || el.closest('select, option, [role=tooltip]')) continue;
+      const t = (n.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const words = t ? t.split(' ').length : 0;
+      if (words >= 6 || (words >= 3 && /[.!?]$/.test(t))) sentences.push(`"${t.length > 60 ? t.slice(0, 57) + '…' : t}"`);
+    }
+    report(!sentences.length, `N4 no sentences on the face (${tag})${sentences.length ? ': ' + [...new Set(sentences)].join(', ') : ''}`);
+  };
+  try {
+    await sleep(600);
+    out.push(`INFO check: screen ${innerWidth}×${innerHeight}`);
+    for (const inst of ['Basalt', 'Garnet', 'Opal', 'Quartz', 'Flint', 'Geode']) {
+      await addInst(inst);
+      await sleep(1500); // Fit settles (one refit per frame, the Geode room draws)
+      inspect(inst, 'small panel');
+      dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+      await sleep(1500);
+      inspect(inst, 'full size');
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      await sleep(900);
+    }
+    // the checker bites: plant a sentence, a part outside the box and a shrunken instrument; all three must be caught
+    const root = $('.fwm-devwrap .fwm-dev')!;
+    const planted = document.createElement('div');
+    planted.innerHTML = '<span>This is a whole sentence on the face.</span><i style="position:absolute;left:-60px;top:4px;width:30px;height:30px;display:block;background:red"></i>';
+    root.appendChild(planted);
+    const prev = root.style.cssText;
+    root.style.cssText += ';width:40%;min-height:0;height:40%;position:relative';
+    planted.style.cssText = 'position:absolute;left:0;top:0';
+    await sleep(100);
+    const caught: string[] = [];
+    report2 = (c, l) => { if (!c) caught.push(l.slice(0, 2)); };
+    inspect('planted', 'self-test');
+    report2 = null;
+    planted.remove();
+    root.style.cssText = prev;
+    ok(['G1', 'N1', 'N4'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
+  } catch (e) {
+    out.push(`FAIL check: ${String(e)}`);
   }
   ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
   await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
