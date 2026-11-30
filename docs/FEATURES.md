@@ -55,7 +55,7 @@ than one place (see [Duplicates](#duplicates)).
 | Swing | Top bar "SW" readout beside the tempo, click for the slider | `project.setSwing` (SwingField in TopBar.tsx) |
 | Song key and scale | Top bar | `project.setKey` |
 | Play notes from the computer keyboard | A W S E D... (pads: A S D F G H J K), **Z / X** octave; the keys are drawn in ☰ → **Keys ›** ([?] tile) | `hooks/useComputerKeys.ts`, wired in Studio.tsx; `playNote` |
-| On-screen keys | Opal, Quartz, Garnet panels | `devices/PanelKeys.tsx` → `playNote` |
+| On-screen keys | Opal, Quartz, Garnet, Geode panels | `devices/PanelKeys.tsx` → `playNote` |
 | Sound on / off | Top bar speaker icon (right end) | TopBar.tsx → `engine/EngineProvider.tsx` |
 | Undo / redo (your own changes) | Top bar ↶ ↷; **Ctrl+Z**, **Ctrl+Shift+Z** / **Ctrl+Y**; Undo in toasts | `project.undo` / `redo` |
 

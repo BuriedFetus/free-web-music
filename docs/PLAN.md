@@ -99,6 +99,14 @@ milestones):
 No new instruments or big features before step 1 is done. Bugs found meanwhile are fixed by the core when they
 are of the kind it should prevent (e.g. the Scope wave leaving its window: #31), not patched one by one.
 
+### Backlog (low priority, after the roadmap)
+- **Keys per instrument** (user, 2026-11-30: "there might be synths where we wouldn't have a keybed by default").
+  The instrument contract (#32) declares `keys: shown | hidden | none`; the shell (#12) draws or hides the on-screen
+  keys in the same place on every instrument (UI rule 7), so no instrument places `PanelKeys` itself. Geode would
+  default to hidden (its room is the point), Opal / Quartz / Garnet shown. Where hidden keys are opened from is
+  decided with the user first (a guess: a keys icon in the panel badge). The checker (#24) asks that an instrument
+  without keys can still be played (its own pads, its picture, the Piano roll).
+
 ## Milestones (updated 2026-11-25)
 | Phase | Status |
 |---|---|
