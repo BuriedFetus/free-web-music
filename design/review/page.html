@@ -67,8 +67,8 @@ aside{display:grid;gap:12px}
 </head>
 <body>
 <header>
-  <h1>Round 10: Effects, the top bar, the Song arrangement</h1>
-  <p>Roadmap step 2, branch <code>ui-rounds</code>, draft PR #39. Your round 8 note on Effects (you tried it: “looks good”), the round 9 finding (the back chip over the manual's title), the top bar at 800×480 / 1024×768 / 1920×1080 (#22) and the Song arrangement with 6 instruments (#23). Older rounds are behind "Show older rounds". <b style="color:var(--me)">Blue pins</b> are my reasons. <b style="color:var(--you)">Click anywhere on a screenshot</b> to drop an amber pin with your own note.</p>
+  <h1>Round 11: your decisions (#17, #19, #20)</h1>
+  <p>Branch <code>ui-rounds</code>, draft PR #39. #16 (Garnet's band) and #18 (Geode's line) are closed: settled in rounds 5–9. These are my best guesses for the other three, already in the branch so you can try them; pin what to keep or drop. Round 10 and older are behind "Show older rounds". <b style="color:var(--me)">Blue pins</b> are my reasons. <b style="color:var(--you)">Click anywhere on a screenshot</b> to drop an amber pin with your own note.</p>
 </header>
 <nav class="tabs" id="tabs" aria-label="Screens"></nav>
 <main>
@@ -102,6 +102,10 @@ aside{display:grid;gap:12px}
 <script>
 {
 const VIEWS = [
+  {"id": "r11-flint", "round": 11, "name": "#17 Flint · steps", "hint": "Flint at full size, 1024×768, pad 1 (Kick) selected.", "shots": {"before": "img/r11b-flint-full.png", "after": "img/r11a-flint-full.png"}, "pins": {"after": [[71, 79, "The pad's steps", "The empty side now holds the selected pad's 16 steps in the selected TRACK's pattern (two rows of 8). Click one: on or off. It is the same pattern and the same function as the Piano roll's drum grid, so the two always agree. Only at full size; a small panel stays as it was."], [48, 61, "Which pattern", "The pattern's name (Beat). Click it: the whole pattern in the Piano roll."], [55, 15, "SEND (#19)", "Flint's SEND sits in its header row, which was already there for the kit icon."]]}},
+  {"id": "r11-opal", "round": 11, "name": "#19 Opal · SEND", "hint": "Opal at full size. Before = round 6.", "shots": {"before": "img/r6a-opal-full.png", "after": "img/r11a-opal-full.png"}, "pins": {"after": [[91, 56, "SEND after Level", "At the end of MOTION, the same knobs as the Mixer's Reverb / Delay. Cost: that row got wider, so Opal is a bit smaller (scale 0.88 → 0.82). Keep, or Mixer only?"]]}},
+  {"id": "r11-quartz", "round": 11, "name": "#19 Quartz · SEND", "hint": "Quartz at full size. Before = round 6.", "shots": {"before": "img/r6a-quartz-full.png", "after": "img/r11a-quartz-full.png"}, "pins": {"after": [[91, 57, "SEND at the end of PLAY", "There was room: Quartz keeps its size (0.83). Keep?"]]}},
+  {"id": "r11-touch", "round": 11, "name": "#20 Full size on touch", "hint": "The four panels. Nothing new to see: this one is already built.", "shots": {"before": "img/r10a-seq-panels.png", "after": "img/r10a-seq-panels.png"}, "pins": {"after": [[3.4, 11.5, "Double-tap the 👁", "Already there since the panel badge round: double-click (double-tap on a touch screen) a panel's 👁 = that panel at full size; again = back. Also double-tap a pattern or an instrument, and ← in the badge. Enough for touch and the hardware screen (#1)? If yes I close #20."]]}},
   {"id": "r10-effects", "round": 10, "name": "Effects", "hint": "The Effects view at full size, 1024×768. You tested this one.", "shots": {"before": "img/r10b-effects-full.png", "after": "img/r10a-effects-full.png"}, "pins": {"after": [[50, 30, "Pictures keep their shape", "Your round 8 note: “those are so stretched”. Each drawing was made to fill the card's height (up to ~470 px). Now its box has the drawing's own shape, and the chain sits in the middle of the view, close to the look you preferred. The browser test checks every picture's shape."]]}},
   {"id": "r10-effects-small", "round": 10, "name": "Effects · small", "hint": "The four panels, Effects in panel 4.", "shots": {"before": "img/r10b-effects-panels.png", "after": "img/r10a-effects-panels.png"}, "pins": {"after": [[75, 55, "Same in a small panel", "Not stretched here either."]]}},
   {"id": "r10-manual", "round": 10, "name": "Manual · back chip", "hint": "The manual's Geode chapter at full size. Before = round 9.", "shots": {"before": "img/r9a-manual-geode.png", "after": "img/r10a-manual-geode.png"}, "pins": {"after": [[3.5, 11.5, "← icon, measured corner", "The back chip is a ← icon (tooltip “Back to …”). The studio now measures the badge, and every view keeps that corner free, whatever its width. The checker looks under the badge in every instrument and view (it found TRACK 1 under it with 6 instruments)."], [16, 14, "Title clear", "‹ Geode is no longer covered."]]}},
@@ -259,8 +263,8 @@ const lsLoad = () => { try { return JSON.parse(localStorage.getItem(LS) || '[]')
 const lsSave = () => { try { localStorage.setItem(LS, JSON.stringify(notes)); } catch {} };
 
 function render() {
-  const shown = VIEWS.filter((v) => v.round === 10 || showOld || v === view);
-  $('tabs').innerHTML = shown.map((v) => `<button type="button" class="${v.round === 10 ? '' : 'older'}" data-v="${v.id}" aria-pressed="${v === view}">${esc(v.name)}${countFor(v.id) ? ` · ${countFor(v.id)}` : ''}</button>`).join('')
+  const shown = VIEWS.filter((v) => v.round === 11 || showOld || v === view);
+  $('tabs').innerHTML = shown.map((v) => `<button type="button" class="${v.round === 11 ? '' : 'older'}" data-v="${v.id}" aria-pressed="${v === view}">${esc(v.name)}${countFor(v.id) ? ` · ${countFor(v.id)}` : ''}</button>`).join('')
     + `<button type="button" data-old="1" aria-pressed="${showOld}">${showOld ? 'Hide older rounds' : 'Show older rounds'}</button>`;
   $('shot').classList.toggle('nomine', hideMine);
   $('hidemine').setAttribute('aria-pressed', String(hideMine));
