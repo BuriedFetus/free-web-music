@@ -3,6 +3,16 @@
 What building this studio with an AI agent taught us, newest first. Each lesson says what happened, the rule we took
 from it, and where that rule now lives. Read this before planning new work.
 
+## 2026-11-30: Measure, don't guess a size
+
+**What happened.** Every view kept the panel's badge corner free with a fixed guess of its width (52 px, or 170 px
+with an instrument). The badge grew when the back chip appeared ("‹ Song arrangement") and covered the manual's
+title. The checker added for it (G2) then found two more the screenshots never showed: in a song with six instruments
+the Song arrangement shrinks and TRACK 1 slid under the badge; and Geode's room shrank its canvas to 1×1 whenever its
+panel was hidden, which made the browser report a "ResizeObserver loop" on every zoom.
+**The rule.** A size another part depends on is measured where it is drawn and handed on (here `--fwm-ph-w` /
+`--fwm-ph-b`, set by the workspace), not copied as a number. Checks run on big songs too, not only the demo.
+
 ## 2026-11-29: Guarantees belong in the core, not in a review
 
 **What happened.** In review round 8 the maintainer saw the Scope's wave run out of its window. The bug was visible

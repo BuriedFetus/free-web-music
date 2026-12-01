@@ -1,5 +1,6 @@
 // Makes a whole view fit its panel (UI rule 5: everything fits, and fills).
-//   width = 'content': its own size, shrunk until all of it shows (the arrangement: every TRACK, smaller)
+//   width = 'content': its own size, shrunk until all of it shows, or grown up to `max` into a big panel (the
+//     arrangement: every TRACK; it stops at `min` and the panel scrolls)
 //   width = a number (fill): laid out that wide and scaled to the panel's width, down on a small panel and up (to
 //     `max`) on a big screen, then shrunk more if it is taller than the panel; given the panel's whole height at that
 //     scale, so the instrument's main area grows into it (an instrument). On a big monitor an instrument gets bigger,
@@ -52,7 +53,7 @@ export function Fit({ width, min = 0.2, max = 2, children }: { width: number | '
         setG((p) => (p.k === k && p.w === aw / k && p.h === ah / k ? p : { k, w: aw / k, h: ah / k, oh: ah }));
       } else {
         const nw = i.offsetWidth, nh = i.offsetHeight;
-        const k = Math.max(min, Math.min(1, aw / nw, ah / nh));
+        const k = Math.max(min, Math.min(max, aw / nw, ah / nh));
         setG((p) => (p.k === k && p.oh === Math.ceil(nh * k) ? p : { k, oh: Math.ceil(nh * k) }));
       }
     };

@@ -2,7 +2,7 @@
 // the right, then AMP and MOTION (Drift, Movement, the ensemble chorus, Width). Only theme primitives
 // and --dev-* tokens.
 import { type CSSProperties } from 'react';
-import { Shell } from '../Shell';
+import { Shell, ShellSends } from '../Shell';
 import type { ModSourceId } from '@fwm/engine';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
@@ -41,7 +41,7 @@ export function Opal({ store, host, slot, user = { name: 'You', color: 'var(--fw
   const chorus = Math.round(state.params.chorus ?? 0);
 
   return (
-    <Shell device="opal" className="fwm-opal" tokens={tokens as CSSProperties} store={store} host={host} user={user}
+    <Shell device="opal" className="fwm-opal" tokens={tokens as CSSProperties} store={store} host={host} user={user} sendsInFace
       plate={{ name: <>OPA<i>L</i></>, kind: "Pad synth", alone: "Pad synth · 8 voices" }}
       preset={{ factory: OPAL_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "sound" }}
       scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={null} label="Pad" />}
@@ -96,6 +96,7 @@ export function Opal({ store, host, slot, user = { name: 'You', color: 'var(--fw
               </div>
             </div>
             {['width', 'lvl'].map((id) => knob(id))}
+            <ShellSends />
           </div>
         </div>
       </div>

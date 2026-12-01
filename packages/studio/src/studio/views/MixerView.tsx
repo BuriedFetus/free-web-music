@@ -114,7 +114,7 @@ export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]
   };
 
   return (
-    <div className="fwm-badgecol"><Fit width="content">
+    <div className="fwm-badgecol"><Fit width="content" max={1}>
     <div className={'fwm-mixer mixer' + (expanded ? ' is-expanded' : '')} data-device="mixer" style={tokens as CSSProperties}>
       <div className="fwm-mixer__desk">
         {tracks.length ? tracks.map(strip) : <p className="fwm-mixer__empty">Bring an instrument in from the Library: it gets a strip here.</p>}

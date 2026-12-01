@@ -127,9 +127,57 @@ export function Flint({ store, host, slot, computerKeys = true, user = { name: '
                 onEnd={() => noteOn(FIRST_PAD + sel, 0.9)} />
             ))}
           </div>
+          {host?.steps && !host.small && <PadSteps steps={host.steps} pad={sel} />}
         </section>
       </div>
     </Shell>
+  );
+}
+
+/** At full size: the selected pad's steps in the selected TRACK's pattern (the drum grid's row; host.steps).
+ *  Click: on / off. Press and drag up or down: its velocity (the red fills the step that far). Drag distance is read in
+ *  screen pixels on purpose, like the Knob: the same feel at any scale. */
+function PadSteps({ steps, pad }: { steps: NonNullable<DeviceHost['steps']>; pad: number }) {
+  const L = steps.len(pad);
+  const drag = useRef<{ step: number; y: number; v0: number; moved: boolean } | null>(null);
+  return (
+    <div className="fwm-flint__steps">
+      <button type="button" className="fwm-silk fwm-flint__pat" data-tip={`Pad ${pad + 1} in ${steps.pattern}`}
+        data-tip-more="Click a step: on or off · drag up or down on it: its velocity. Click here: the whole pattern in the Piano roll" onClick={steps.open}>{steps.pattern}</button>
+      <div className="fwm-flint__stepbtns" role="group" aria-label={`Pad ${pad + 1} steps in ${steps.pattern}`} style={{ '--n': L } as CSSProperties}>
+        {Array.from({ length: L }, (_, j) => {
+          const n = steps.hit(pad, j);
+          const pct = n ? Math.round(n.v * 100) : 0;
+          return (
+            <button key={j} type="button" className={'fwm-flint__step' + (j % 4 === 0 ? ' is-beat' : '') + (n ? ' is-on' : '') + (n?.a ? ' is-acc' : '')}
+              aria-pressed={!!n} aria-label={`Pad ${pad + 1} step ${j + 1}${n ? `, velocity ${pct} %` : ''}`}
+              onPointerDown={(e) => {
+                if (e.button !== 0) return;
+                try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic pointer (tests) */ }
+                drag.current = { step: j, y: e.clientY, v0: n?.v ?? 0.8, moved: false };
+              }}
+              onPointerMove={(e) => {
+                const d = drag.current;
+                if (!d || d.step !== j) return;
+                const dy = d.y - e.clientY;
+                if (!d.moved && Math.abs(dy) < 5) return;
+                d.moved = true;
+                steps.vel(pad, j, Math.max(0.05, Math.min(1, d.v0 + dy / 120)));
+              }}
+              onPointerUp={() => {
+                const d = drag.current;
+                drag.current = null;
+                if (d && d.step === j && !d.moved) steps.draw(pad, j);
+              }}
+              onPointerCancel={() => (drag.current = null)}
+              onClick={(e) => e.detail === 0 && steps.draw(pad, j) /* the keyboard: Enter / Space */}>
+              {n && <i className="fwm-flint__vel" style={{ height: `${pct}%` }} />}
+              <span className="fwm-flint__stepn">{j + 1}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

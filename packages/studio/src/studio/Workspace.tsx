@@ -1,6 +1,6 @@
 // The window layout: 2×2 resizable panels, each showing any view. It belongs to this user only
 // (saved in their browser), so rearranging never changes anyone else's screen.
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import type { Peer } from '../collab/presence';
 import { DeviceView } from './views/DeviceView';
 import { InstPicker } from './AddInstrument';
@@ -140,6 +140,27 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
     return () => removeEventListener('keydown', kd);
   }, [trail.length, goBack]);
   const backTo = trail.length ? trail[trail.length - 1].from : null;
+  // Each view keeps the badge's corner free with --fwm-ph-w (and --fwm-ph-b, its bottom). Measured, not a guess:
+  // the badge grows (the back chip, a long instrument name) and a guess let it cover the manual's title (round 9).
+  useLayoutEffect(() => {
+    const g = grid.current;
+    if (!g || typeof ResizeObserver === 'undefined') return;
+    // set in the next frame: setting it inside the observer reflows the view at once ("ResizeObserver loop")
+    let raf = 0;
+    const ro = new ResizeObserver((es) => {
+      const hs = es.map((e) => e.target as HTMLElement);
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        for (const h of hs) {
+          const w = h.offsetWidth + 'px', b = h.offsetTop + h.offsetHeight + 'px', pane = h.parentElement;
+          if (pane && pane.style.getPropertyValue('--fwm-ph-w') !== w) pane.style.setProperty('--fwm-ph-w', w);
+          if (pane && pane.style.getPropertyValue('--fwm-ph-b') !== b) pane.style.setProperty('--fwm-ph-b', b); // its bottom edge
+        }
+      });
+    });
+    g.querySelectorAll<HTMLElement>(':scope > .fwm-pane > .fwm-ph').forEach((h) => ro.observe(h));
+    return () => { ro.disconnect(); cancelAnimationFrame(raf); };
+  }, []);
 
   const splitDown = (which: 'v' | 'h') => (e: PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -166,7 +187,7 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
           <header className="fwm-ph">
             {backTo && L.max === i && (
               <button type="button" className="fwm-back" aria-label={`Back to ${VIEWS[backTo]}`} data-tip={`Back to ${VIEWS[backTo]}`} data-tip-key="Esc" onClick={goBack}>
-                <Icon id="back" />{VIEWS[backTo]}
+                <Icon id="back" />
               </button>
             )}
             <ViewPicker panel={i} view={v} onFull={() => {

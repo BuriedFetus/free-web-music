@@ -6,6 +6,9 @@ import { deviceEntry } from '../../devices/registry';
 import { useEngine } from '../../engine/EngineProvider';
 import { useStudio } from '../context';
 import { toPresence } from './common';
+import { drawStep } from './DrumGrid';
+import { openView } from '../nav';
+import { PAD_NOTE } from '../../model/project';
 
 export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boolean }) {
   const st = useStudio();
@@ -50,6 +53,21 @@ export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boole
       const base = (entry?.rootNote ?? 48) + st.octave * 12;
       host.octave = { low: Math.floor(base / 12) * 12, shift: (d) => st.setOctave(st.octave + d) };
     }
+    const pat = entry?.layout === 'pads' && full ? st.project.cell(st.ws.row, t.id) : null;
+    host.steps = pat
+      ? {
+          pattern: st.project.patternInfo(t.id, pat)?.name ?? '',
+          len: (pad) => st.project.rowLens(t.id, pat)[pad] ?? 16,
+          hit: (pad, step) => st.project.notes(t.id, pat).find(([, n]) => n.m === PAD_NOTE + pad && Math.floor(n.s) === step)?.[1] ?? null,
+          draw: (pad, step) => drawStep(st, t.id, pat, pad, step),
+          vel: (pad, step, v) => {
+            const hit = st.project.notes(t.id, pat).find(([, n]) => n.m === PAD_NOTE + pad && Math.floor(n.s) === step);
+            if (hit) st.project.updateNote(t.id, pat, hit[0], { v });
+            else st.project.addNote(t.id, pat, { s: step, l: 1, m: PAD_NOTE + pad, v });
+          },
+          open: () => openView('roll', true),
+        }
+      : undefined;
     if (t.device === 'geode') {
       const tp = st.tapes;
       const meta = st.project.tape(t.id);

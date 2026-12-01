@@ -53,7 +53,7 @@ than one place (see [Duplicates](#duplicates)).
 | Others' live keys: Even / Tight | People pop-up | `ws.liveMode`; `collab/liveTiming.ts` |
 | Tempo | Top bar number: click to type, ↑ ↓ or mouse wheel (Shift: 10) | `project.setBpm` (BpmField in TopBar.tsx) |
 | Swing | Top bar "SW" readout beside the tempo, click for the slider | `project.setSwing` (SwingField in TopBar.tsx) |
-| Song key and scale | Top bar | `project.setKey` |
+| Song key and scale | Top bar "KEY" readout after Swing ("KEY C min", "KEY –" = none), click for the scale and the 12 roots (reuses Swing's pop-up; replaced the two dropdowns that were cut off, #22) | `project.setKey` (KeyField in TopBar.tsx) |
 | Play notes from the computer keyboard | A W S E D... (pads: A S D F G H J K), **Z / X** octave; the keys are drawn in ☰ → **Keys ›** ([?] tile) | `hooks/useComputerKeys.ts`, wired in Studio.tsx; `playNote` |
 | On-screen keys | Opal, Quartz, Garnet, Geode panels | `devices/PanelKeys.tsx` → `playNote` |
 | Sound on / off | Top bar speaker icon (right end) | TopBar.tsx → `engine/EngineProvider.tsx` |
@@ -63,13 +63,13 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement "+ Add instrument" opens that same list in the Device panel; Library chapter: + icon ("Add X to the song") | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
+| Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement **+** after the last instrument head opens that same list in the Device panel; Library chapter: + icon ("Add X to the song") | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
 | Remove an instrument | Song arrangement instrument head ×; instrument icon → **right-click a tile** (or Del), "Remove X?" Remove / Keep | `removeInstrument` (AddInstrument.tsx), shared by both, Undo in the toast |
 | Choose which instrument the panels show ⚠ | Song arrangement instrument head; Device and Piano roll header: the instrument icon → its tiles; Mixer channel name | all set `ws.track` (`setWs({ track })`); the icon and tiles are `InstPicker` (studio/AddInstrument.tsx) |
-| Rename an instrument | Song arrangement ✎ or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
-| Mute | Song arrangement instrument head; Mixer | `project.setSeq(id, { mute })`: the same mute in both |
+| Rename an instrument | Song arrangement pencil icon or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
+| Mute | Song arrangement instrument head (speaker icon); Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
-| Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; the others only in the Mixer (Geode: its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`); which instruments show them: registry `sendKnobs`, drawn by `devices/Shell.tsx` |
+| Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; Opal at the end of MOTION, Quartz at the end of PLAY, Flint in its header row (round 11, #19); Geode never (its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`); which instruments show them: registry `sendKnobs`, drawn by `devices/Shell.tsx` |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
 | Presets (factory + my saved ones) | One preset icon on each instrument (its menu: ‹ name ›, 💾 Save, my presets); Geode: the dock's last icon | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
 | Modulation (LFO → knob) | Basalt, Opal, Quartz | `devices/ModRow.tsx` |
@@ -79,7 +79,7 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Add a TRACK (row) | "+ Add TRACK" at the bottom; drop a cell there | `project.addRow` |
+| Add a TRACK (row) | "+ TRACK" at the bottom of the TRACK column; drop a cell there | `project.addRow` |
 | Duplicate a TRACK | ⧉ at the end of its row | `project.addRow(id, true)` |
 | Delete a TRACK | ✕ at the end of its row (toast with Undo) | `project.removeRow` |
 | Select a cell | Click it | `setWs({ row, track })` |
@@ -89,14 +89,14 @@ than one place (see [Duplicates](#duplicates)).
 | Empty a cell | Right-click, or its ✕ | `project.setCell(row, track, null)` |
 | Pick which pattern a cell plays | Piano roll pattern bar (— , P1, P2...) | `project.setCell` |
 | New pattern / copy of this one | Piano roll pattern bar "+ New", "⧉ Copy" | `project.addPattern(track, copyOf?)` |
-| Help text | "?" under + Add instrument | SeqView `help` state |
+| ⚠ Help text (removed in #23) | was "?" under + Add instrument; its words are now in the tooltips of the cells, TRACKs and heads (UI rule 2) | SeqView tooltips |
 
 ## Inside a pattern (Piano roll, Flint grid)
 
 | Action | Where on screen | Code |
 |---|---|---|
 | Draw, move, resize, delete notes | Piano roll grid; arrows, Shift+arrows, Delete | RollView.tsx → `project.addNote` / `updateNote` / `deleteNote` |
-| Steps on drums | Flint grid | DrumGrid.tsx |
+| Steps on drums | Piano roll's drum grid (every pad); Flint at full size: the selected pad's steps in the selected TRACK's pattern, under its sound, numbered 1–16; click = on / off, drag up / down = velocity (the red fills the step that far; the same note the grid's velocity lane edits) (#17, reuses the grid's `drawStep`, via `host.steps`) | DrumGrid.tsx `drawStep`; DeviceView `host.steps`; Flint `PadSteps` |
 | Velocity | Lane under the roll / grid | RollView.tsx, DrumGrid.tsx |
 | Automation lanes | "Automate a knob" under the roll; knob moves while Rec + Play | `project.setAutomation` (recording: DeviceView) |
 | Snap, quantize when recording, fold to key, zoom | Piano roll toolbar | `ws.snap`, `ws.recQuant`, `ws.fold`; zoom is local state |
@@ -122,7 +122,7 @@ than one place (see [Duplicates](#duplicates)).
 |---|---|---|
 | Choose what a panel shows | Panel header 👁 → tiles with icons, like the ☰ menu (Effects brings the Mixer beside it) | Workspace.tsx `ViewPicker` |
 | Full size / back | **Tab** over the panels, or **double-click the panel's 👁** (every view, no keyboard needed; 2026-11-29); the Mixer's master chain button | Workspace.tsx `max`, `ViewPicker` `onFull` |
-| Back after a double-click | ← in the full-size panel's header, or **Esc** | Workspace.tsx `trail` / `goBack` |
+| Back after a double-click | ← icon in the full-size panel's badge (tooltip "Back to …"), or **Esc** | Workspace.tsx `trail` / `goBack` |
 | Reset the panels | ☰ menu | event `fwm:reset-layout` → Workspace.tsx |
 | The host's own items (harness: who you are, join address, example skins) | ☰ menu → **Session ›** sub-menu (the host names it) | `hostMenu` prop on `<Studio>` → TopBar.tsx |
 | Resize | Drag between panels | Workspace.tsx splits |
