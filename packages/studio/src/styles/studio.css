@@ -177,7 +177,11 @@
 .fwm-flint__step { border: 1px solid var(--dev-btnedge); border-radius: calc(6px * var(--fwm-round)); cursor: pointer; padding: 0;
   background: linear-gradient(var(--dev-btn), var(--dev-btn2)); box-shadow: inset 0 calc(-3px * var(--fwm-depth)) 0 var(--dev-sec); }
 .fwm-flint__step.is-beat { border-color: var(--dev-silk); }
-.fwm-flint__step.is-on { background: var(--dev-acc); box-shadow: 0 0 calc(8px * var(--fwm-glow)) var(--dev-acc); }
+.fwm-flint__step { position: relative; overflow: hidden; touch-action: none; }
+/* on: red from the bottom, as high as its velocity (full = loud, half = 50 %) */
+.fwm-flint__vel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--dev-acc); box-shadow: 0 0 calc(8px * var(--fwm-glow)) var(--dev-acc); pointer-events: none; }
+.fwm-flint__stepn { position: absolute; left: 6px; top: 4px; font: 700 12px/1 var(--fwm-font-ui); color: var(--dev-silk); opacity: .75; pointer-events: none; }
+.fwm-flint__step.is-on .fwm-flint__stepn { opacity: 1; }
 .fwm-flint__step.is-acc { outline: 2px solid var(--dev-lcdink); outline-offset: -4px; }
 .fwm-seg--wrap { flex-wrap: wrap; }
 .fwm-seg--wrap > .fwm-btn--seg { flex: 0 0 auto; padding: 0 12px; }

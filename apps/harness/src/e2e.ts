@@ -616,6 +616,16 @@ async function runFlint(_p: Project, engineRef: { current: Engine | null }, ok: 
     (document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[5] as HTMLButtonElement).click();
     await sleep(100);
     ok(has() !== before && document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[5].classList.contains('is-on') === !before, `a step on Flint writes pad 1, step 6 into ${_p.patternInfo(t, pat)?.name} (${before} → ${has()})`);
+    // drag down on an empty step: on, quieter (0.8 − 48 px / 120 = 0.4); its red fills that far
+    const st2 = document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[1] as HTMLElement;
+    const r2 = st2.getBoundingClientRect(), x2 = r2.left + r2.width / 2, y2 = r2.top + r2.height / 2;
+    st2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 7, clientX: x2, clientY: y2 }));
+    for (const dy of [10, 30, 48]) st2.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 7, clientX: x2, clientY: y2 + dy }));
+    st2.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, clientX: x2, clientY: y2 + 48 }));
+    await sleep(100);
+    const v2 = _p.notes(t, pat).find(([, n]) => n.m === 36 && Math.floor(n.s) === 1)?.[1].v;
+    const fill = (document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[1].querySelector('.fwm-flint__vel') as HTMLElement | null)?.style.height;
+    ok(v2 != null && Math.abs(v2 - 0.4) < 0.02 && fill === '40%', `dragging a step sets its velocity (${v2?.toFixed(2)}, red ${fill})`);
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   } catch (e) {
     out.push(`FAIL flint: ${String(e)}`);
@@ -1552,7 +1562,7 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
       btn('Stop')!.click();
       btn('Record')!.click();
     }
-    // SEND knobs on Opal's panel, at the end of MOTION (round 11 proposal, #19; registry sendKnobs). Scoped to the
+    // SEND knobs on Opal's panel, at the end of MOTION (round 11, #19; registry sendKnobs). Scoped to the
     // studio's panel (the manual's picture of Opal has them too).
     ok(!!$('.fwm-devwrap .fwm-opal .fwm-sends'), 'SEND knobs on Opal in the studio');
   } catch (e) {

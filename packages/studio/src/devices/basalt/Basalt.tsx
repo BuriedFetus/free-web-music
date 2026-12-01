@@ -63,7 +63,9 @@ export interface DeviceHost {
   sendKnobs?: boolean;
   /** Pads instruments (Flint), full size: a pad's steps in the selected TRACK's pattern, the Piano roll's drum grid
    *  in one row (same pattern, same draw function). Absent when the TRACK has no pattern for it. */
-  steps?: { pattern: string; len(pad: number): number; hit(pad: number, step: number): { v: number; a?: number } | null; draw(pad: number, step: number): void; open(): void };
+  steps?: { pattern: string; len(pad: number): number; hit(pad: number, step: number): { v: number; a?: number } | null; draw(pad: number, step: number): void;
+    /** Set a step's velocity (0–1), switching it on if it was off: the drum grid's velocity lane, one step. */
+    vel(pad: number, step: number, v: number): void; open(): void };
   /** Geode: its tape (recording, the demo tape, removing it). */
   geode?: import('../geode/types').GeodeHost;
 }

@@ -60,6 +60,11 @@ export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boole
           len: (pad) => st.project.rowLens(t.id, pat)[pad] ?? 16,
           hit: (pad, step) => st.project.notes(t.id, pat).find(([, n]) => n.m === PAD_NOTE + pad && Math.floor(n.s) === step)?.[1] ?? null,
           draw: (pad, step) => drawStep(st, t.id, pat, pad, step),
+          vel: (pad, step, v) => {
+            const hit = st.project.notes(t.id, pat).find(([, n]) => n.m === PAD_NOTE + pad && Math.floor(n.s) === step);
+            if (hit) st.project.updateNote(t.id, pat, hit[0], { v });
+            else st.project.addNote(t.id, pat, { s: step, l: 1, m: PAD_NOTE + pad, v });
+          },
           open: () => openView('roll', true),
         }
       : undefined;
