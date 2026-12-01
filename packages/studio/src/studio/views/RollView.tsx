@@ -15,6 +15,7 @@ import { lenLabel } from './SeqView';
 import { DrumGrid } from './DrumGrid';
 import { NameInput } from './TrackName';
 import { Icon } from '../icons';
+import { usePop } from '../usePop';
 
 // Zoom sets how many keys fit in the roll's height: 100% = 2 octaves, 150% ≈ 1⅓ (the default), 300% = 8 keys.
 // The rest scroll. Rows are never thinner than RH_MIN × zoom, even in a small panel.
@@ -385,32 +386,9 @@ export function RollView({ peers }: { peers: Peer[] }) {
     <div className="fwm-rl" style={{ '--fwm-rz': zoom } as React.CSSProperties}>
       <div className="fwm-rtb">
         {patBtns}
-        <label>
-          Snap
-          <select value={ws.snap} aria-label="Snap when editing" onChange={(e) => { setWs({ snap: e.target.value }); e.target.blur(); }}>
-            {Object.keys(QUANT).map((k) => <option key={k}>{k}</option>)}
-          </select>
-        </label>
-        <button type="button" className="fwm-tb fwm-tb--xs" aria-pressed={folded} disabled={!keyed}
-          title={keyed ? `Show only the notes in ${keyLabel(key)}` : 'Pick a song key first (top bar)'}
-          onClick={() => setWs({ fold: !ws.fold })}>
-          Fold
-        </button>
-        <span className="fwm-zoom fwm-lanepick" role="group" aria-label="Zoom the Piano roll">
-          <button type="button" className="fwm-tb fwm-tb--xs" aria-label="Zoom out" disabled={zoom <= ZOOMS[0]}
-            onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}>−</button>
-          <span className="fwm-zoom__v" aria-label={`Zoom ${Math.round(zoom * 100)}%`} data-tip={`Zoom ${Math.round(zoom * 100)}%`} data-tip-more="Key size: 100% shows 2 octaves, 300% 8 keys (the whole pattern always fits across)"><Icon id="search" /></span>
-          <button type="button" className="fwm-tb fwm-tb--xs" aria-label="Zoom in" disabled={zoom >= ZOOMS[ZOOMS.length - 1]}
-            onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}>+</button>
-        </span>
-        <label>
-          Lanes
-          <select value={lanes} aria-label="Lanes under the Piano roll" onChange={(e) => { setLanes(e.target.value as 'none' | 'vel' | 'auto'); e.target.blur(); }}>
-            <option value="none">Hidden</option>
-            <option value="vel">Velocity</option>
-            {autoSpecs.length > 0 && <option value="auto">Automation{autoUsed ? ` (${autoUsed})` : ''}</option>}
-          </select>
-        </label>
+        <RollSettings snap={ws.snap} setSnap={(v) => setWs({ snap: v })} fold={!!ws.fold} keyed={keyed} keyName={keyLabel(key)}
+          setFold={(v) => setWs({ fold: v })} zoom={zoom} setZoom={setZoom} lanes={lanes} setLanes={setLanes}
+          autoLabel={autoSpecs.length > 0 ? `Automation${autoUsed ? ` (${autoUsed})` : ''}` : null} />
       </div>
       {tools && picks}
       {tools && (
@@ -593,13 +571,6 @@ export function RollView({ peers }: { peers: Peer[] }) {
       </div>
       </div>
       )}
-      <details className="fwm-hint fwm-rhelp">
-        <summary>How the Piano roll works</summary>
-        Pick, name and size the pattern at the top (it plays wherever it is used in the song) · the whole pattern always fits across (Zoom sizes the keys) ·
-        press a piano key to hear it · grid lines follow Snap · click to add, drag right for length · drag to move or change pitch · drag the right edge to resize · double-click to
-        delete · notes on the same pitch never overlap (the one you edit wins) · Shift+drag a note to copy it (with its automation) · arrows nudge the selected note (Shift = length) · Snap Off places notes between steps · lanes: drag to draw,
-        Alt-drag or right-drag erases automation · with Rec + Play, knob moves are recorded here.
-      </details>
     </div>
   );
 }
@@ -627,5 +598,47 @@ function LenInput({ steps, onCommit }: { steps: number; onCommit(steps: number):
           (e.target as HTMLInputElement).blur();
         }
       }} />
+  );
+}
+
+/** ⚙ in the Piano roll's toolbar (#14): the view's own settings (Snap, Fold, zoom, Lanes), so the toolbar keeps
+ *  one row: 🗑 + Pattern ▾ ⚙. They change how you see and edit, not the pattern (that's the Pattern menu). */
+function RollSettings(p: {
+  snap: string; setSnap(v: string): void; fold: boolean; setFold(v: boolean): void; keyed: boolean; keyName: string;
+  zoom: number; setZoom(z: number): void; lanes: 'none' | 'vel' | 'auto'; setLanes(v: 'none' | 'vel' | 'auto'): void; autoLabel: string | null;
+}) {
+  const pop = usePop();
+  const zi = ZOOMS.indexOf(p.zoom);
+  return (
+    <div className="fwm-pop" ref={pop.box}>
+      <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--icon" aria-haspopup="dialog" aria-expanded={pop.open} aria-label="Piano roll settings"
+        data-tip="Settings" data-tip-more="Snap, fold to the song key, zoom, lanes" onClick={() => pop.setOpen(!pop.open)}><Icon id="gear" /></button>
+      {pop.open && (
+        <div className="fwm-popbox fwm-rset" style={pop.fixedAt(pop.box.current, 260)} role="dialog" aria-label="Piano roll settings">
+          <span className="fwm-rset__k">Snap</span>
+          <select value={p.snap} aria-label="Snap when editing" autoFocus onChange={(e) => p.setSnap(e.target.value)}>
+            {Object.keys(QUANT).map((k) => <option key={k}>{k}</option>)}
+          </select>
+          <span className="fwm-rset__k">Fold</span>
+          <button type="button" className="fwm-tb fwm-tb--xs" aria-pressed={p.fold && p.keyed} disabled={!p.keyed} aria-label="Fold to the song key"
+            data-tip={p.keyed ? `Only the notes in ${p.keyName}` : 'Pick a song key first (top bar)'} onClick={() => p.setFold(!p.fold)}>
+            {p.fold && p.keyed ? 'On' : 'Off'}
+          </button>
+          <span className="fwm-rset__k">Zoom</span>
+          <span className="fwm-zoom" role="group" aria-label="Zoom the Piano roll">
+            <button type="button" className="fwm-zoom__b" aria-label="Zoom out" disabled={zi <= 0} onClick={() => p.setZoom(ZOOMS[Math.max(0, zi - 1)])}>−</button>
+            <span className="fwm-zoom__v" data-tip="Key size" data-tip-more="100% shows 2 octaves, 300% 8 keys; the whole pattern always fits across">
+              <Icon id="search" />{Math.round(p.zoom * 100)}%</span>
+            <button type="button" className="fwm-zoom__b" aria-label="Zoom in" disabled={zi >= ZOOMS.length - 1} onClick={() => p.setZoom(ZOOMS[Math.min(ZOOMS.length - 1, zi + 1)])}>+</button>
+          </span>
+          <span className="fwm-rset__k">Lanes</span>
+          <select value={p.lanes} aria-label="Lanes under the Piano roll" onChange={(e) => p.setLanes(e.target.value as 'none' | 'vel' | 'auto')}>
+            <option value="none">Hidden</option>
+            <option value="vel">Velocity</option>
+            {p.autoLabel && <option value="auto">{p.autoLabel}</option>}
+          </select>
+        </div>
+      )}
+    </div>
   );
 }

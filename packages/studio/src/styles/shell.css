@@ -278,14 +278,10 @@
 .fwm-rsc__in { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .fwm-rsc--lanes { flex: none; max-height: 45%; overflow-y: auto; scrollbar-gutter: auto; }
 .fwm-rtools { padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--fwm-roll-ink) 20%, transparent); }
-.fwm-lanepick { margin-left: auto; }
-.fwm-lanepick + label { margin-left: 0; }
 .fwm-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .fwm-zoom__v { min-width: 3.2em; text-align: center; font-weight: 600; }
 .fwm-nt__n { display: block; padding-left: 4px; color: var(--fwm-on-note); font-family: var(--fwm-font-screen); white-space: nowrap; overflow: hidden; pointer-events: none; }
 .fwm-nt { overflow: hidden; }
-.fwm-rhelp { flex: none; margin-top: 6px; }
-.fwm-rhelp summary { cursor: pointer; font-weight: 600; }
 .fwm-rtb, .fwm-lanehead { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font-size: 14px; }
 .fwm-rtb { margin-bottom: 6px; }
 .fwm-rtb label, .fwm-lanehead label { display: flex; gap: 6px; align-items: center; }
@@ -643,7 +639,13 @@
 /* small icon buttons in the Piano roll's toolbar (🗑, +, 🔍) */
 .fwm-tb--icon { display: inline-grid; place-items: center; padding: 0 6px; }
 .fwm-tb--icon .fwm-i, .fwm-zoom__v .fwm-i { width: 18px; height: 18px; }
-.fwm-zoom__v { display: inline-grid; place-items: center; }
+.fwm-zoom__v { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+/* the Piano roll's ⚙ (#14): label · control, one per row; − + smaller than the 🔍 they size */
+.fwm-rset { display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; align-items: center; width: 260px; min-width: 0; padding: 12px; font-size: 14px; }
+.fwm-rset__k { font-weight: 600; color: var(--fwm-ink); }
+.fwm-rset select, .fwm-rset .fwm-tb { min-height: 34px; justify-self: start; }
+.fwm-zoom__b { width: 26px; height: 26px; padding: 0; border: 1px solid var(--fwm-line); border-radius: calc(6px * var(--fwm-round)); background: var(--fwm-bg); color: var(--fwm-ink); font-size: 14px; line-height: 1; cursor: pointer; }
+.fwm-zoom__b:disabled { opacity: .4; cursor: default; }
 /* the instrument tiles: small squares with the name the person gave it */
 .fwm-insts { width: min(360px, 92vw); padding: 10px; }
 .fwm-insts__tiles { grid-template-columns: repeat(auto-fill, 76px); gap: 8px; }

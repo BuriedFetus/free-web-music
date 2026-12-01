@@ -99,7 +99,8 @@ than one place (see [Duplicates](#duplicates)).
 | Steps on drums | Piano roll's drum grid (every pad); Flint at full size: the selected pad's steps in the selected TRACK's pattern, under its sound, numbered 1–16; click = on / off, drag up / down = velocity (the red fills the step that far; the same note the grid's velocity lane edits) (#17, reuses the grid's `drawStep`, via `host.steps`) | DrumGrid.tsx `drawStep`; DeviceView `host.steps`; Flint `PadSteps` |
 | Velocity | Lane under the roll / grid | RollView.tsx, DrumGrid.tsx |
 | Automation lanes | "Automate a knob" under the roll; knob moves while Rec + Play | `project.setAutomation` (recording: DeviceView) |
-| Snap, quantize when recording, fold to key, zoom | Piano roll toolbar | `ws.snap`, `ws.recQuant`, `ws.fold`; zoom is local state |
+| Snap, fold to key, zoom, which lanes show | Piano roll toolbar: ⚙ (a pop-up; the toolbar is one row: 🗑 + Pattern ▾ ⚙, #14). The "How the Piano roll works" text ⚠ removed (rule 2) | RollView.tsx `RollSettings`: `ws.snap`, `ws.fold`; zoom and lanes are per browser |
+| Quantize when recording | Piano roll "Pattern ▾" | `ws.recQuant` |
 | Rename, length, direction, rate | Piano roll "Pattern ▾" | `project.renamePattern`, `setPatternLen`, `setSeq` |
 | Duplicate (doubles the length) | Piano roll "Pattern ▾" | `project.duplicatePattern`. Not the same as "⧉ Copy" (a new pattern): similar names |
 | Quantize existing notes | Piano roll "Pattern ▾" | `project.quantize` |

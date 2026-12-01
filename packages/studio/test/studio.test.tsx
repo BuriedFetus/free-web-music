@@ -293,7 +293,8 @@ describe('<Studio>', () => {
     const roll = screen.getByRole('region', { name: 'Piano roll' });
     const rows = () => roll.querySelectorAll('.fwm-gr').length;
     const all = rows();
-    expect((within(roll).getByRole('button', { name: 'Fold' }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(within(roll).getByRole('button', { name: 'Piano roll settings' })); // ⚙ holds Snap, Fold, zoom, Lanes (#14)
+    expect((screen.getByRole('button', { name: 'Fold to the song key' }) as HTMLButtonElement).disabled).toBe(true);
     // the top bar's KEY readout opens the scale and the 12 roots (nothing to cut off at 800×480)
     fireEvent.click(screen.getByRole('button', { name: 'Key: No key' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Scale' }), { target: { value: 'minor' } });
@@ -301,7 +302,7 @@ describe('<Studio>', () => {
     expect(p.key).toEqual({ root: 2, scale: 'minor' });
     expect(screen.getByRole('button', { name: 'Key: D Minor' }).textContent).toBe('KEY D min');
     expect(roll.querySelectorAll('.fwm-gr.is-out').length).toBeGreaterThan(0);
-    fireEvent.click(within(roll).getByRole('button', { name: 'Fold' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fold to the song key' })); // the ⚙ opened above is still open
     expect(rows()).toBeLessThan(all);
     expect(roll.querySelectorAll('.fwm-gr.is-out').length).toBe(0);
     // D minor has no C♯ (37 = C♯2) but has D (38).
@@ -315,6 +316,7 @@ describe('<Studio>', () => {
     const roll = within(screen.getByRole('region', { name: 'Piano roll' }));
     const lanes = () => roll.queryAllByLabelText(/^Automation lane for/).map((el) => el.getAttribute('aria-label'));
     expect(roll.queryByLabelText('Velocity lane')).toBeNull(); // lanes start hidden: the roll gets the room
+    fireEvent.click(roll.getByRole('button', { name: 'Piano roll settings' }));
     fireEvent.change(roll.getByRole('combobox', { name: 'Lanes under the Piano roll' }), { target: { value: 'vel' } });
     expect(roll.getByLabelText('Velocity lane')).toBeTruthy();
     fireEvent.change(roll.getByRole('combobox', { name: 'Lanes under the Piano roll' }), { target: { value: 'auto' } });
