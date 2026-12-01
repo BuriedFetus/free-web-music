@@ -1,6 +1,22 @@
 # Handoff: Phases 1–3 (engine, collaboration, sequencer)
 
-## START HERE (2026-11-29, night): step 1 almost done, on ONE branch
+## START HERE (2026-12-01): roadmap steps 1 and 2 merged
+`main` has the core guarantees (step 1, PR #37) and the UI revamp rounds 9–11 (step 2, PR #39). Highlights of step 2:
+- Top bar: one row at any width; `fitBar` in `studio/TopBar.tsx` drops captions and shrinks buttons in 4 levels
+  instead of wrapping; the checker's **BAR** clause fails if it still overflows. Key is one readout + pop-up.
+- Song arrangement: names only, icon buttons with tooltips, readable scale (`Fit width="content" min=0.7`), the
+  panel scrolls past that. No "?" help.
+- SEND on Opal, Quartz and Flint too (registry `sendKnobs`; `<Shell sendsInFace>` + `<ShellSends />` puts them
+  inside the face).
+- Flint at full size shows the selected pad's steps in the selected TRACK's pattern (`DeviceHost.steps`, the same
+  `drawStep` as the drum grid): click toggles, drag up / down sets velocity, the red fill shows it.
+Checks: `?e2e=check` 65/65 at 1024×768 and 1920×1080, 141 unit tests, the single-tab roles. The two-tab roles
+(a/b, ta/tb, ga/gb) were not re-run on step 2.
+**Next:** step 3 (#33): generate an instrument from `docs/INSTRUMENT-CONTRACT.md` alone. Before it: P6 (preferred
+width) still lives in `DeviceView`, not the registry entry. Still open in the revamp: Piano roll ⚙ + help text
+(#14, #15). Later: 800×480 (#27).
+
+## Earlier (2026-11-29, night): step 1 almost done, on ONE branch
 All of step 1 lives on branch `instrument-contract`, draft PR #37 "Step 1: Core guarantees" (the maintainer tests it
 with `git switch instrument-contract` + `git pull`, and merges once at the end with `npm run ship 37`). Done there:
 - **#32 contract**: `docs/INSTRUMENT-CONTRACT.md` (clauses P/G/N, a "Today" column per clause).
