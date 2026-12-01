@@ -91,8 +91,8 @@ milestones):
 
 | Step | Milestone | What |
 |---|---|---|
-| 1 | **Core guarantees: a new instrument can't break the UI** | the instrument contract (#32, `docs/INSTRUMENT-CONTRACT.md`) ✅, safe building blocks (#31, `primitives/space.ts`, `primitives/trace.ts`) ✅, the instrument shell (#12, `devices/Shell.tsx`) ✅, an automatic checker every instrument must pass (#24, `?e2e=check`) ✅ for instruments, tests in line (#25) 🟡. All on one branch / draft PR #37, merged once at the end |
-| 2 | UI revamp: the instrument is the star | the review rounds still open (#21–#23) and the designer decisions (#16–#20), on top of the core |
+| 1 | **Core guarantees: a new instrument can't break the UI** | the instrument contract (#32, `docs/INSTRUMENT-CONTRACT.md`) ✅, safe building blocks (#31, `primitives/space.ts`, `primitives/trace.ts`) ✅, the instrument shell (#12, `devices/Shell.tsx`) ✅, an automatic checker every instrument must pass (#24, `?e2e=check`) ✅ for instruments, tests in line (#25) ✅. ✅ merged (PR #37) |
+| 2 | UI revamp: the instrument is the star | ✅ review rounds 9–11 (#21–#23) and the designer decisions (#16–#20), merged (PR #39, 2026-12-01). Left: the Piano roll's ⚙ and help text (#14, #15) |
 | 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33) |
 | 4 | Hardware screen 800×480 (later) | #27, once the feature set is final |
 
