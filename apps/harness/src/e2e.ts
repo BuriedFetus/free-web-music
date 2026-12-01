@@ -342,9 +342,18 @@ async function runRoll(p: Project, engineRef: { current: Engine | null }, ok: (c
     };
     rowOf(36).scrollIntoView({ block: 'center' });
     // Snap is saved per browser (not per room): start from 1/16, whatever an earlier run or person left
-    const snap0 = $<HTMLSelectElement>('[aria-label="Snap when editing"]');
-    if (snap0 && snap0.value !== '1/16') { snap0.value = '1/16'; snap0.dispatchEvent(new Event('change', { bubbles: true })); }
-    await sleep(100);
+    // Snap lives behind the Piano roll's ⚙ (#14): open it, set Snap, close it again (Esc) so it doesn't cover the grid
+    const snapTo = async (v: string) => {
+      if (!$('[aria-label="Snap when editing"]')) $<HTMLButtonElement>('[aria-label="Piano roll settings"]')?.click();
+      await sleep(80);
+      const s = $<HTMLSelectElement>('[aria-label="Snap when editing"]');
+      ok(!!s, 'Snap is in the Piano roll settings (⚙)');
+      if (s && s.value !== v) { s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); }
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      await sleep(80);
+    };
+    await snapTo('1/16');
+    ok(!$('[aria-label="Snap when editing"]'), 'Esc closes the Piano roll settings');
     // Draw C2 across 16 steps.
     let [x, y] = at(0.5, 36);
     ptr('pointerdown', x, y);
@@ -376,11 +385,8 @@ async function runRoll(p: Project, engineRef: { current: Engine | null }, ok: (c
     const same = ns().filter((n) => n.m === 41);
     ok(same.length === 1 && same[0].s === 2 && same[0].l === 10, `drawing across a note replaces it, no overlap (${JSON.stringify(same)}; pressed ${across.className}, y ${Math.round(y)} of ${innerHeight})`);
     // Grid lines follow Snap.
-    const snapSel = $<HTMLSelectElement>('[aria-label="Snap when editing"]')!;
     const setSnap = async (v: string) => {
-      snapSel.value = v;
-      snapSel.dispatchEvent(new Event('change', { bubbles: true }));
-      await sleep(80);
+      await snapTo(v);
       return grid.querySelectorAll('.fwm-vl').length;
     };
     const g8 = await setSnap('1/8');
