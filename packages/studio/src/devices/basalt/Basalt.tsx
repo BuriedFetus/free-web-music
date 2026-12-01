@@ -61,6 +61,9 @@ export interface DeviceHost {
   small?: boolean;
   /** Show the SEND knobs on the panel (the designer's pick per instrument, registry `sendKnobs`; UI rule 3). */
   sendKnobs?: boolean;
+  /** Pads instruments (Flint), full size: a pad's steps in the selected TRACK's pattern, the Piano roll's drum grid
+   *  in one row (same pattern, same draw function). Absent when the TRACK has no pattern for it. */
+  steps?: { pattern: string; len(pad: number): number; hit(pad: number, step: number): { v: number; a?: number } | null; draw(pad: number, step: number): void; open(): void };
   /** Geode: its tape (recording, the demo tape, removing it). */
   geode?: import('../geode/types').GeodeHost;
 }

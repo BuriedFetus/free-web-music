@@ -1,7 +1,7 @@
 // Quartz: FM keys, front panel. The synth family layout: two rows (each a carrier pushed by its own
 // modulator) with the FILTER block on the right, then AMP and PLAY. Only theme primitives and --dev-* tokens.
 import { type CSSProperties } from 'react';
-import { Shell } from '../Shell';
+import { Shell, ShellSends } from '../Shell';
 import type { ModSourceId } from '@fwm/engine';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
@@ -37,7 +37,7 @@ export function Quartz({ store, host, slot, user = { name: 'You', color: 'var(--
   const dial = (id: string) => <StepDial key={id} store={store} host={host} id={id} set={set} />;
 
   return (
-    <Shell device="quartz" className="fwm-opal fwm-quartz" tokens={tokens as CSSProperties} store={store} host={host} user={user}
+    <Shell device="quartz" className="fwm-opal fwm-quartz" tokens={tokens as CSSProperties} store={store} host={host} user={user} sendsInFace
       plate={{ name: <>QUART<i>Z</i></>, kind: "FM keys", alone: "FM keys · 8 voices" }}
       preset={{ factory: QUARTZ_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "sound" }}
       scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={null} label="Keys" />}
@@ -75,7 +75,7 @@ export function Quartz({ store, host, slot, user = { name: 'You', color: 'var(--
         </div>
         <div>
           <div className="fwm-brk">Play</div>
-          <div className="fwm-garnet__play">{['trem', 'trate', 'drive', 'lvl'].map((id) => knob(id))}</div>
+          <div className="fwm-garnet__play">{['trem', 'trate', 'drive', 'lvl'].map((id) => knob(id))}<ShellSends /></div>
         </div>
       </div>
 

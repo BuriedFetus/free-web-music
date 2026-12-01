@@ -170,6 +170,15 @@
 .fwm-flint__line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 8px; }
 .fwm-flint__line > .fwm-silk { min-width: 72px; }
 .fwm-flint__line .fwm-seg { margin-bottom: 0; flex: 1; }
+/* full size: the selected pad's steps (host.steps), two rows of 8, filling what is left of the pad's side */
+.fwm-flint__steps { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; flex: 1; min-height: 0; }
+.fwm-flint__pat { align-self: flex-start; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted; }
+.fwm-flint__stepbtns { flex: 1; min-height: 96px; display: grid; grid-template-columns: repeat(8, 1fr); grid-auto-rows: minmax(40px, 1fr); gap: 6px; }
+.fwm-flint__step { border: 1px solid var(--dev-btnedge); border-radius: calc(6px * var(--fwm-round)); cursor: pointer; padding: 0;
+  background: linear-gradient(var(--dev-btn), var(--dev-btn2)); box-shadow: inset 0 calc(-3px * var(--fwm-depth)) 0 var(--dev-sec); }
+.fwm-flint__step.is-beat { border-color: var(--dev-silk); }
+.fwm-flint__step.is-on { background: var(--dev-acc); box-shadow: 0 0 calc(8px * var(--fwm-glow)) var(--dev-acc); }
+.fwm-flint__step.is-acc { outline: 2px solid var(--dev-lcdink); outline-offset: -4px; }
 .fwm-seg--wrap { flex-wrap: wrap; }
 .fwm-seg--wrap > .fwm-btn--seg { flex: 0 0 auto; padding: 0 12px; }
 /* light casing: segment buttons tinted with the device ink instead of black, so the ink reads on them */

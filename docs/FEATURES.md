@@ -69,7 +69,7 @@ than one place (see [Duplicates](#duplicates)).
 | Rename an instrument | Song arrangement pencil icon or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
 | Mute | Song arrangement instrument head (speaker icon); Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
-| Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; the others only in the Mixer (Geode: its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`); which instruments show them: registry `sendKnobs`, drawn by `devices/Shell.tsx` |
+| Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; proposed in round 11 (#19): Opal at the end of MOTION, Quartz at the end of PLAY, Flint in its header row; Geode never (its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`); which instruments show them: registry `sendKnobs`, drawn by `devices/Shell.tsx` |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
 | Presets (factory + my saved ones) | One preset icon on each instrument (its menu: ‹ name ›, 💾 Save, my presets); Geode: the dock's last icon | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
 | Modulation (LFO → knob) | Basalt, Opal, Quartz | `devices/ModRow.tsx` |
@@ -96,7 +96,7 @@ than one place (see [Duplicates](#duplicates)).
 | Action | Where on screen | Code |
 |---|---|---|
 | Draw, move, resize, delete notes | Piano roll grid; arrows, Shift+arrows, Delete | RollView.tsx → `project.addNote` / `updateNote` / `deleteNote` |
-| Steps on drums | Flint grid | DrumGrid.tsx |
+| Steps on drums | Piano roll's drum grid (every pad); Flint at full size: the selected pad's steps in the selected TRACK's pattern, under its sound (#17, reuses the grid's `drawStep`, via `host.steps`) | DrumGrid.tsx `drawStep`; DeviceView `host.steps`; Flint `PadSteps` |
 | Velocity | Lane under the roll / grid | RollView.tsx, DrumGrid.tsx |
 | Automation lanes | "Automate a knob" under the roll; knob moves while Rec + Play | `project.setAutomation` (recording: DeviceView) |
 | Snap, quantize when recording, fold to key, zoom | Piano roll toolbar | `ws.snap`, `ws.recQuant`, `ws.fold`; zoom is local state |

@@ -54,11 +54,11 @@ export const LIBRARY: DeviceEntry[] = [
   { id: 'cobalt', name: 'Cobalt', kind: 'Chip lead + arpeggiator', category: 'Synths', roll: { low: 60, high: 96 }, rootNote: 72, available: false, soon: 'Phase 5' },
   {
     id: 'quartz', name: 'Quartz', kind: 'FM keys: tines, bells, organs', category: 'Keys & pads', roll: { low: 36, high: 96 }, rootNote: 60,
-    available: true, manifest: quartzManifest as DeviceManifest, Component: Quartz, presets: QUARTZ_PRESETS,
+    available: true, manifest: quartzManifest as DeviceManifest, Component: Quartz, presets: QUARTZ_PRESETS, sendKnobs: true,
   },
   {
     id: 'opal', name: 'Opal', kind: 'Pad synth: 8 voices, stack & chorus', category: 'Keys & pads', roll: { low: 36, high: 84 }, rootNote: 60,
-    available: true, manifest: opalManifest as DeviceManifest, Component: Opal, presets: OPAL_PRESETS,
+    available: true, manifest: opalManifest as DeviceManifest, Component: Opal, presets: OPAL_PRESETS, sendKnobs: true,
   },
   {
     id: 'geode', name: 'Geode', kind: "Sampler: record anything into Mica's room", category: 'Samplers', roll: { low: 36, high: 84 }, rootNote: 60,
@@ -66,7 +66,7 @@ export const LIBRARY: DeviceEntry[] = [
   },
   {
     id: 'flint', name: 'Flint', kind: 'Drum machine', category: 'Drums', roll: { low: 36, high: 43 }, rootNote: 36, layout: 'pads',
-    available: true, manifest: flintManifest as DeviceManifest, Component: Flint, presets: FLINT_KITS,
+    available: true, manifest: flintManifest as DeviceManifest, Component: Flint, presets: FLINT_KITS, sendKnobs: true,
   },
 ];
 

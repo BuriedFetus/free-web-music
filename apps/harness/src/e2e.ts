@@ -605,6 +605,18 @@ async function runFlint(_p: Project, engineRef: { current: Engine | null }, ok: 
     const kp = await peak(250);
     document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'd', bubbles: true }));
     ok(kp > 0.02 && $('.fwm-pad[data-pad="2"]')!.classList.contains('is-hit') !== undefined, `key D plays pad 3 (peak ${kp.toFixed(2)})`);
+    // full size (#17): the selected pad's steps in the selected TRACK's pattern; a click writes the same note the drum grid does
+    ok(!$('.fwm-devwrap .fwm-flint__step'), 'no pad steps in a small panel');
+    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+    await until('pad steps at full size', () => !!$('.fwm-devwrap .fwm-flint__step'), 3000);
+    const t = _p.trackIds().find((id) => _p.track(id)?.device === 'flint')!;
+    const pat = _p.cell(_p.rows()[0].id, t)!;
+    const has = () => _p.notes(t, pat).some(([, n]) => n.m === 36 && Math.floor(n.s) === 5);
+    const before = has();
+    (document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[5] as HTMLButtonElement).click();
+    await sleep(100);
+    ok(has() !== before && document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[5].classList.contains('is-on') === !before, `a step on Flint writes pad 1, step 6 into ${_p.patternInfo(t, pat)?.name} (${before} → ${has()})`);
+    dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   } catch (e) {
     out.push(`FAIL flint: ${String(e)}`);
   }
@@ -1540,9 +1552,9 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
       btn('Stop')!.click();
       btn('Record')!.click();
     }
-    // no SEND knobs on Opal's panel: the designer's pick (UI rule 3, registry sendKnobs); the Mixer has them.
-    // (This used to turn SEND on the manual's picture of Opal, found by a page-wide query.)
-    ok(!$('.fwm-devwrap .fwm-opal .fwm-sends'), 'no SEND knobs on Opal in the studio');
+    // SEND knobs on Opal's panel, at the end of MOTION (round 11 proposal, #19; registry sendKnobs). Scoped to the
+    // studio's panel (the manual's picture of Opal has them too).
+    ok(!!$('.fwm-devwrap .fwm-opal .fwm-sends'), 'SEND knobs on Opal in the studio');
   } catch (e) {
     out.push(`FAIL opal: ${String(e)}`);
   }

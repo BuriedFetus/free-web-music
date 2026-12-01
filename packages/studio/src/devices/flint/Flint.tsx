@@ -127,9 +127,30 @@ export function Flint({ store, host, slot, computerKeys = true, user = { name: '
                 onEnd={() => noteOn(FIRST_PAD + sel, 0.9)} />
             ))}
           </div>
+          {host?.steps && !host.small && <PadSteps steps={host.steps} pad={sel} />}
         </section>
       </div>
     </Shell>
+  );
+}
+
+/** At full size: the selected pad's steps in the selected TRACK's pattern (the drum grid's row; host.steps). */
+function PadSteps({ steps, pad }: { steps: NonNullable<DeviceHost['steps']>; pad: number }) {
+  const L = steps.len(pad);
+  return (
+    <div className="fwm-flint__steps">
+      <button type="button" className="fwm-silk fwm-flint__pat" data-tip={`Pad ${pad + 1} in ${steps.pattern}`}
+        data-tip-more="Click a step to switch it on or off. Click here: the whole pattern in the Piano roll" onClick={steps.open}>{steps.pattern}</button>
+      <div className="fwm-flint__stepbtns" role="group" aria-label={`Pad ${pad + 1} steps in ${steps.pattern}`} style={{ '--n': L } as CSSProperties}>
+        {Array.from({ length: L }, (_, j) => {
+          const n = steps.hit(pad, j);
+          return (
+            <button key={j} type="button" className={'fwm-flint__step' + (j % 4 === 0 ? ' is-beat' : '') + (n ? ' is-on' : '') + (n?.a ? ' is-acc' : '')}
+              aria-pressed={!!n} aria-label={`Pad ${pad + 1} step ${j + 1}`} onClick={() => steps.draw(pad, j)} />
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

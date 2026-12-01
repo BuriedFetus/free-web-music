@@ -698,7 +698,7 @@
 /* Flint fills its panel: the pads (what you play) grow into the height */
 .fwm-fit--fill .fwm-flint { display: flex; flex-direction: column; height: 100%; }
 .fwm-fit--fill .fwm-flint__body { flex: 1; min-height: 0; }
-.fwm-fit--fill .fwm-flint__body > .fwm-sec:first-child { display: flex; flex-direction: column; }
+.fwm-fit--fill .fwm-flint__body > .fwm-sec { display: flex; flex-direction: column; }
 .fwm-fit--fill .fwm-flint .fwm-pads { flex: 1; grid-auto-rows: minmax(0, 1fr); }
 /* instruments with keys: leftover height goes to the keys (what you play), up to a sensible size */
 .fwm-fit--fill .fwm-dev:not(.fwm-geode):not(.fwm-flint) { display: flex; flex-direction: column; height: 100%; }

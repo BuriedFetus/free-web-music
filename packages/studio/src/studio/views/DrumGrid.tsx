@@ -11,6 +11,21 @@ import { MAX_ROW, PAD_NOTE, PADS, type Note, type TrackInfo } from '../../model/
 import { useStudio } from '../context';
 
 type Tool = 'draw' | 'accent' | 'roll';
+
+/** Draw: switch one pad's step on (and hear it) or off. One function for the drum grid and Flint's own steps
+ *  (host.steps, full size): the same pattern, edited from either. */
+export function drawStep(st: Pick<ReturnType<typeof useStudio>, 'project' | 'audition'>, track: string, pat: string, pad: number, step: number) {
+  const { project } = st;
+  const m = PAD_NOTE + pad;
+  const hit = project.notes(track, pat).find(([, n]) => n.m === m && Math.floor(n.s) === step);
+  project.undoManager.stopCapturing();
+  if (hit) project.deleteNote(track, pat, hit[0]);
+  else {
+    project.addNote(track, pat, { s: step, l: 1, m, v: 0.8 });
+    st.audition(track, m, true);
+  }
+  project.undoManager.stopCapturing();
+}
 const TOOLS: [Tool, string, string][] = [
   ['draw', 'Draw', 'Click a step to switch it on or off'],
   ['accent', 'Accent', 'Click a step to make it louder (by Flint’s Accent knob); again to undo'],
@@ -56,13 +71,8 @@ export function DrumGrid({ track: t, pat }: { track: TrackInfo; pat: string }) {
     project.undoManager.stopCapturing();
     const hit = at(pad, step);
     const m = PAD_NOTE + pad;
-    if (tool === 'draw') {
-      if (hit) project.deleteNote(t.id, pat, hit[0]);
-      else {
-        project.addNote(t.id, pat, { s: step, l: 1, m, v: 0.8 });
-        hear(pad);
-      }
-    } else if (tool === 'accent') {
+    if (tool === 'draw') return drawStep(st, t.id, pat, pad, step);
+    if (tool === 'accent') {
       if (hit) project.updateNote(t.id, pat, hit[0], { a: hit[1].a ? 0 : 1 });
       else project.addNote(t.id, pat, { s: step, l: 1, m, v: 0.8, a: 1 });
       hear(pad, { s: 0, l: 1, m, v: 1, a: hit?.[1].a ? 0 : 1 });
