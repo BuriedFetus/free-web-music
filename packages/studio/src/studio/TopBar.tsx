@@ -1,7 +1,7 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type { Peer } from '../collab/presence';
 import { useEngine } from '../engine/EngineProvider';
-import { NOTE_NAMES, SCALES } from '../model/scales';
+import { keyLabel, NOTE_NAMES, SCALES } from '../model/scales';
 import { deviceEntry } from '../devices/registry';
 import { useStudio } from './context';
 import { Icon } from './icons';
@@ -82,8 +82,18 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
   const recLabel = 'Record' + (rec && recMode === 'replace' ? ' · replace' : '') + (rec && !playing ? ' · waiting' : '');
   const soundLabel = status === 'on' ? 'Sound: on' : status === 'loading' ? 'Sound: loading…' : status === 'error' ? 'Sound: failed' : 'Sound: off';
 
+  const bar = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => fitBar(bar.current)); // every render: a name, a face or a label may have changed its width
+  useEffect(() => {
+    const el = bar.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => fitBar(el));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   return (
-    <div className="fwm-topbar">
+    <div className="fwm-topbar" ref={bar}>
       <div className="fwm-pop" ref={menu.box}>
         <button type="button" className="fwm-ib fwm-ib--bar" aria-label="Menu" aria-haspopup="menu" aria-expanded={menu.open}
           data-tip="Menu" data-tip-more={`My look, reset the panels, key binds${hostMenu ? ', ' + hostMenu.label.toLowerCase() : ''}`} onClick={() => menu.setOpen(!menu.open)}>
@@ -188,16 +198,7 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
       <span className="fwm-sep" />
       <BpmField />
       <SwingField />
-      <span className="fwm-songkey" data-tip="Song key" data-tip-more="For every instrument: the Piano roll highlights it and can fold to it">
-        <select value={project.key.root} aria-label="Key root note" disabled={project.key.scale === 'chromatic'}
-          onChange={(e) => { project.setKey({ root: Number(e.target.value) }); e.target.blur(); }}>
-          {NOTE_NAMES.map((n, i) => <option key={n} value={i}>{n}</option>)}
-        </select>
-        <select value={project.key.scale} aria-label="Scale"
-          onChange={(e) => { project.setKey({ scale: e.target.value }); e.target.blur(); }}>
-          {Object.entries(SCALES).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
-        </select>
-      </span>
+      <KeyField />
       <div className="fwm-grow" />
       <div className="fwm-grp">
         <button type="button" className="fwm-ib fwm-ib--bar" aria-label="Undo (your changes)" data-tip="Undo" data-tip-more="Your own last change" data-tip-key="Ctrl+Z"
@@ -260,6 +261,51 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
         onClick={() => (status === 'on' ? stop() : start())}>
         <Icon id={status === 'on' ? 'sound' : 'mute'} />
       </button>
+    </div>
+  );
+}
+
+/**
+ * The bar never overflows (UI rule: nothing cut off, any screen down to 800×480). Measured, not
+ * guessed: from the full bar, it steps down one level at a time until everything fits.
+ * 1: the loop button shows its icon only (the name is in the tooltip). 2: smaller buttons.
+ * 3: no "BPM" / "SW" / "KEY" captions. 4: the position readout goes; only then the song name shrinks.
+ */
+const FIT_LEVELS = 4;
+function fitBar(el: HTMLElement | null) {
+  if (!el) return;
+  let lvl = 0;
+  el.dataset.fit = '';
+  while (el.scrollWidth > el.clientWidth + 1 && lvl < FIT_LEVELS) {
+    lvl++;
+    el.dataset.fit = Array.from({ length: lvl }, (_, i) => i + 1).join(' ');
+  }
+}
+
+/** Song key: a readout like Swing ("KEY C min", "KEY –" for none); click it for the root and the scale. */
+function KeyField() {
+  const { project } = useStudio();
+  const pop = usePop();
+  const k = project.key;
+  const none = k.scale === 'chromatic';
+  return (
+    <div className="fwm-pop" ref={pop.box}>
+      <button type="button" className="fwm-lcdt fwm-lcdt--bar fwm-keybtn" aria-haspopup="dialog" aria-expanded={pop.open} aria-label={`Key: ${keyLabel(k)}`}
+        data-tip={`Song key: ${keyLabel(k)}`} data-tip-more="For every instrument: the Piano roll highlights it and can fold to it. Click to change" onClick={() => pop.setOpen(!pop.open)}>
+        <small>KEY </small>{none ? '–' : `${NOTE_NAMES[k.root]} ${SCALES[k.scale]?.short ?? k.scale}`}
+      </button>
+      {pop.open && (
+        <div className="fwm-popbox fwm-keypop" role="dialog" aria-label="Song key">
+          <select value={k.scale} aria-label="Scale" autoFocus onChange={(e) => project.setKey({ scale: e.target.value })}>
+            {Object.entries(SCALES).map(([id, s]) => <option key={id} value={id}>{s.label}</option>)}
+          </select>
+          <div className="fwm-keypop__roots" role="group" aria-label="Key root note">
+            {NOTE_NAMES.map((n, i) => (
+              <button key={n} type="button" aria-pressed={!none && k.root === i} disabled={none} onClick={() => project.setKey({ root: i })}>{n}</button>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

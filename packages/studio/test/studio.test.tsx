@@ -294,9 +294,12 @@ describe('<Studio>', () => {
     const rows = () => roll.querySelectorAll('.fwm-gr').length;
     const all = rows();
     expect((within(roll).getByRole('button', { name: 'Fold' }) as HTMLButtonElement).disabled).toBe(true);
+    // the top bar's KEY readout opens the scale and the 12 roots (nothing to cut off at 800×480)
+    fireEvent.click(screen.getByRole('button', { name: 'Key: No key' }));
     fireEvent.change(screen.getByRole('combobox', { name: 'Scale' }), { target: { value: 'minor' } });
-    fireEvent.change(screen.getByRole('combobox', { name: 'Key root note' }), { target: { value: '2' } });
+    fireEvent.click(within(screen.getByRole('group', { name: 'Key root note' })).getByRole('button', { name: 'D' }));
     expect(p.key).toEqual({ root: 2, scale: 'minor' });
+    expect(screen.getByRole('button', { name: 'Key: D Minor' }).textContent).toBe('KEY D min');
     expect(roll.querySelectorAll('.fwm-gr.is-out').length).toBeGreaterThan(0);
     fireEvent.click(within(roll).getByRole('button', { name: 'Fold' }));
     expect(rows()).toBeLessThan(all);

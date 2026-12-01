@@ -3,7 +3,7 @@
 .fwm-app { display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100%; min-height: 560px; background: var(--fwm-bg); font-size: 15px; }
 .fwm-app button, .fwm-app select, .fwm-app input { font: inherit; color: inherit; }
 
-/* Top bar: one row that never grows when people join (the people button has a fixed width). */
+/* Top bar: one row that never overflows (fitBar in TopBar.tsx measures it and steps down: data-fit). */
 .fwm-topbar { display: flex; align-items: center; gap: 6px; padding: 6px 10px; min-height: 52px; background: var(--fwm-panel); border-bottom: 1px solid var(--fwm-line); overflow: visible; }
 .fwm-transport { display: flex; align-items: center; gap: 4px; }
 .fwm-bpm, .fwm-scenes, .fwm-grp { display: flex; gap: 4px; align-items: center; }
@@ -28,8 +28,24 @@
 .fwm-swingbtn:hover, .fwm-bpmbtn:hover { border-color: var(--fwm-note); }
 .fwm-swingpop { display: flex; align-items: center; gap: 8px; min-width: 0; width: 200px; font-weight: 600; }
 .fwm-swingpop input { flex: 1; accent-color: var(--fwm-note); }
-.fwm-topbar .fwm-songkey select { max-width: 104px; min-height: 36px; }
-.fwm-topbar .fwm-songkey select:first-child { max-width: 56px; }
+/* Song key: a readout like Swing; the pop-up has the scale and the 12 roots as buttons (nothing cut off). */
+.fwm-keybtn { border: 1px solid transparent; cursor: pointer; min-width: 8.5ch; white-space: nowrap; text-align: left; }
+.fwm-keybtn:hover { border-color: var(--fwm-note); }
+.fwm-keypop { display: grid; gap: 8px; width: 240px; min-width: 0; }
+.fwm-keypop select { min-height: 36px; }
+.fwm-keypop__roots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+.fwm-keypop__roots button { min-height: 36px; padding: 0; border: 1px solid var(--fwm-line); border-radius: calc(7px * var(--fwm-round)); background: var(--fwm-bg); cursor: pointer; font-weight: 700; }
+.fwm-keypop__roots button[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-on-note); border-color: var(--fwm-note); }
+.fwm-keypop__roots button:disabled { opacity: .4; cursor: default; }
+/* Fit levels (measured by fitBar): 1 loop icon only; 2 smaller buttons; 3 no captions; 4 no position, the song name may shrink. */
+.fwm-topbar[data-fit~="1"] .fwm-ib--loop { width: 40px; padding: 0; }
+.fwm-topbar[data-fit~="1"] .fwm-ib--loop .fwm-ib__txt { display: none; }
+.fwm-topbar[data-fit~="2"] .fwm-ib--bar { width: 34px; }
+.fwm-topbar[data-fit~="2"] .fwm-lcdt--bar { padding: 7px 5px; }
+.fwm-topbar[data-fit~="3"] .fwm-lcdt--bar small { display: none; }
+.fwm-topbar[data-fit~="3"] .fwm-keybtn, .fwm-topbar[data-fit~="3"] .fwm-swingbtn { min-width: 0; }
+.fwm-topbar[data-fit~="4"] .fwm-transport > .fwm-lcdt { display: none; }
+.fwm-topbar[data-fit~="4"] > .fwm-song { min-width: 64px; flex-shrink: 1; } /* last: the song name gives way */
 .fwm-topbar .fwm-songbtn { max-width: 170px; min-width: 0; }
 .fwm-lcdt--bar { min-width: 0; }
 /* pop-ups from the top bar (menu, people) */
@@ -60,7 +76,7 @@
 .fwm-seg button { border: 0; background: var(--fwm-bg); padding: 6px 10px; cursor: pointer; font-weight: 600; font-size: 13px; }
 .fwm-seg button[aria-pressed=true] { background: var(--fwm-me); color: var(--fwm-on-me); }
 /* the people button: up to 3 faces overlapping, then +N; always the same width */
-.fwm-people { position: relative; display: flex; align-items: center; width: 92px; height: 40px; padding: 0 6px; flex: none;
+.fwm-people { position: relative; display: flex; align-items: center; min-width: 40px; height: 40px; padding: 0 6px; flex: none;
   border: 1px solid var(--fwm-line); border-radius: 999px; background: var(--fwm-bg); cursor: pointer; }
 .fwm-people .fwm-av { margin-left: -8px; border: 2px solid var(--fwm-bg); }
 .fwm-people .fwm-av:first-child { margin-left: 0; }
@@ -616,16 +632,12 @@
 .fwm-vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .fwm-topbar .fwm-songbtn { min-height: 40px; max-width: 220px; }
 .fwm-topbar .fwm-songbtn__dirty { color: var(--fwm-me); font-size: 11px; }
-/* When the screen is narrow, the song name and the scale give way first (everything else keeps its size). */
+/* When the screen is narrow: the bar's fit levels (fitBar in TopBar.tsx); the song name gives way last. */
 .fwm-topbar { gap: 5px; padding: 6px 8px; }
 .fwm-topbar > .fwm-song { flex: 0 1 auto; min-width: 64px; }
 .fwm-topbar .fwm-songbtn { width: 100%; }
-.fwm-topbar > .fwm-songkey { flex: 0 1 auto; min-width: 0; display: flex; }
-.fwm-topbar .fwm-songkey select:last-child { min-width: 54px; flex: 0 1 auto; }
 .fwm-ppl small { display: block; font-weight: 400; font-size: 12px; color: var(--fwm-mute); }
-.fwm-topbar > .fwm-song { min-width: 112px; flex-shrink: 1; }
-.fwm-topbar > .fwm-songkey { flex-shrink: 4; }
-.fwm-topbar .fwm-songkey select:first-child { flex: none; width: 54px; max-width: none; }
+.fwm-topbar > .fwm-song { min-width: 112px; flex-shrink: 0; }
 
 /* small icon buttons in the Piano roll's toolbar (🗑, +, 🔍) */
 .fwm-tb--icon { display: inline-grid; place-items: center; padding: 0 6px; }

@@ -1939,6 +1939,22 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     }
     report(!under.length, `G2 the badge's corner is free (${tag})${under.length ? ': ' + [...new Set(under)].slice(0, 6).join(', ') : ''}`);
   };
+  /** The top bar fits on one row at any screen down to 800×480 (#22): nothing past its edge, no label cut inside a
+   *  control. A hard check even with &info (the bar is the shell's, not an instrument's). */
+  const barFits = (tag: string, rep: (c: boolean, l: string) => void = ok) => {
+    const bar = $('.fwm-topbar');
+    if (!bar) return rep(false, `BAR the top bar is shown (${tag})`);
+    const B = bar.getBoundingClientRect();
+    const bad: string[] = [];
+    if (bar.scrollWidth > bar.clientWidth + 1) bad.push(`${bar.scrollWidth - bar.clientWidth} px too wide`);
+    for (const el of bar.querySelectorAll('button, select, input, .fwm-lcdt')) {
+      if (!visible(el) || el.closest('.fwm-popbox')) continue;
+      const r = el.getBoundingClientRect();
+      if (r.left < B.left - 1 || r.right > B.right + 1) bad.push(`${name(el)} past the edge`);
+      else if (el.scrollWidth > el.clientWidth + 1) bad.push(`${name(el)} cut`);
+    }
+    rep(!bad.length, `BAR the top bar fits (${tag}, fit level ${(bar as HTMLElement).dataset.fit || 'none'})${bad.length ? ': ' + bad.slice(0, 5).join(', ') : ''}`);
+  };
   const inspect = (inst: string, where: string) => {
     const report = report2 ?? report1;
     const wrap = $('.fwm-devwrap');
@@ -2004,6 +2020,7 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
       await sleep(900);
     }
+    barFits(`${innerWidth}×${innerHeight}`);
     // the checker bites: plant a sentence, a part outside the box and a shrunken instrument; all three must be caught
     const root = $('.fwm-devwrap .fwm-dev')!;
     const planted = document.createElement('div');
@@ -2028,7 +2045,14 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     badgeFree(pane, 'planted under the badge');
     report2 = null;
     hidden.remove();
-    ok(['G1', 'N1', 'N4', 'G2'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
+    const wide = document.createElement('button'); // and a top bar that would overflow
+    wide.textContent = 'planted';
+    wide.style.cssText = 'flex:none;width:2000px';
+    $('.fwm-topbar')!.appendChild(wide);
+    await sleep(100);
+    barFits('planted', (c) => { if (!c) caught.push('BAR'); });
+    wide.remove();
+    ok(['G1', 'N1', 'N4', 'G2', 'BAR'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
   } catch (e) {
     out.push(`FAIL check: ${String(e)}`);
   }

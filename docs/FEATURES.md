@@ -53,7 +53,7 @@ than one place (see [Duplicates](#duplicates)).
 | Others' live keys: Even / Tight | People pop-up | `ws.liveMode`; `collab/liveTiming.ts` |
 | Tempo | Top bar number: click to type, ↑ ↓ or mouse wheel (Shift: 10) | `project.setBpm` (BpmField in TopBar.tsx) |
 | Swing | Top bar "SW" readout beside the tempo, click for the slider | `project.setSwing` (SwingField in TopBar.tsx) |
-| Song key and scale | Top bar | `project.setKey` |
+| Song key and scale | Top bar "KEY" readout after Swing ("KEY C min", "KEY –" = none), click for the scale and the 12 roots (reuses Swing's pop-up; replaced the two dropdowns that were cut off, #22) | `project.setKey` (KeyField in TopBar.tsx) |
 | Play notes from the computer keyboard | A W S E D... (pads: A S D F G H J K), **Z / X** octave; the keys are drawn in ☰ → **Keys ›** ([?] tile) | `hooks/useComputerKeys.ts`, wired in Studio.tsx; `playNote` |
 | On-screen keys | Opal, Quartz, Garnet, Geode panels | `devices/PanelKeys.tsx` → `playNote` |
 | Sound on / off | Top bar speaker icon (right end) | TopBar.tsx → `engine/EngineProvider.tsx` |
