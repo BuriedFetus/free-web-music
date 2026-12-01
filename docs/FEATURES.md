@@ -63,11 +63,11 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement "+ Add instrument" opens that same list in the Device panel; Library chapter: + icon ("Add X to the song") | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
+| Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement **+** after the last instrument head opens that same list in the Device panel; Library chapter: + icon ("Add X to the song") | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
 | Remove an instrument | Song arrangement instrument head ×; instrument icon → **right-click a tile** (or Del), "Remove X?" Remove / Keep | `removeInstrument` (AddInstrument.tsx), shared by both, Undo in the toast |
 | Choose which instrument the panels show ⚠ | Song arrangement instrument head; Device and Piano roll header: the instrument icon → its tiles; Mixer channel name | all set `ws.track` (`setWs({ track })`); the icon and tiles are `InstPicker` (studio/AddInstrument.tsx) |
-| Rename an instrument | Song arrangement ✎ or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
-| Mute | Song arrangement instrument head; Mixer | `project.setSeq(id, { mute })`: the same mute in both |
+| Rename an instrument | Song arrangement pencil icon or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
+| Mute | Song arrangement instrument head (speaker icon); Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
 | Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; the others only in the Mixer (Geode: its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`); which instruments show them: registry `sendKnobs`, drawn by `devices/Shell.tsx` |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
@@ -79,7 +79,7 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Add a TRACK (row) | "+ Add TRACK" at the bottom; drop a cell there | `project.addRow` |
+| Add a TRACK (row) | "+ TRACK" at the bottom of the TRACK column; drop a cell there | `project.addRow` |
 | Duplicate a TRACK | ⧉ at the end of its row | `project.addRow(id, true)` |
 | Delete a TRACK | ✕ at the end of its row (toast with Undo) | `project.removeRow` |
 | Select a cell | Click it | `setWs({ row, track })` |
@@ -89,7 +89,7 @@ than one place (see [Duplicates](#duplicates)).
 | Empty a cell | Right-click, or its ✕ | `project.setCell(row, track, null)` |
 | Pick which pattern a cell plays | Piano roll pattern bar (— , P1, P2...) | `project.setCell` |
 | New pattern / copy of this one | Piano roll pattern bar "+ New", "⧉ Copy" | `project.addPattern(track, copyOf?)` |
-| Help text | "?" under + Add instrument | SeqView `help` state |
+| ⚠ Help text (removed in #23) | was "?" under + Add instrument; its words are now in the tooltips of the cells, TRACKs and heads (UI rule 2) | SeqView tooltips |
 
 ## Inside a pattern (Piano roll, Flint grid)
 

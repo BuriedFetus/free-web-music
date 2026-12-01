@@ -199,19 +199,18 @@
 /* song arrangement: instruments across, TRACK rows down */
 .fwm-arrw { overflow-x: auto; scrollbar-width: thin; }
 .fwm-arr { display: grid; gap: 6px; min-width: max-content; }
-.fwm-arow { display: grid; grid-template-columns: 130px repeat(var(--n), minmax(132px, 210px)) auto; gap: 6px; align-items: stretch; }
+.fwm-arow { display: grid; grid-template-columns: 96px repeat(var(--n), minmax(132px, 170px)) auto; gap: 6px; align-items: stretch; }
 .fwm-ihead { display: flex; flex-direction: column; gap: 4px; }
-.fwm-ithumb { width: 100%; height: 46px; display: flex; flex-direction: column; justify-content: center; gap: 3px; text-transform: uppercase; overflow: hidden; }
+.fwm-ithumb { width: 100%; height: 40px; display: flex; flex-direction: column; justify-content: center; gap: 3px; text-transform: uppercase; overflow: hidden; }
 .fwm-ithumb__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fwm-ithumb small { font: 600 11px/1 var(--fwm-font-ui); letter-spacing: 0; opacity: .8; text-transform: none; }
 .fwm-ithumb.is-on { outline: 2px solid var(--fwm-roll-ink); outline-offset: 2px; }
 .fwm-ithumb.fwm-tname { width: 100%; text-transform: none; }
 .fwm-ihead__btns { display: flex; gap: 4px; justify-content: center; }
-.fwm-addis { display: flex; flex-direction: column; gap: 4px; align-self: start; }
-.fwm-addi { white-space: nowrap; min-height: 36px; padding: 0 12px; border: 2px dashed color-mix(in srgb, var(--fwm-roll-ink) 40%, transparent); background: none; border-radius: 8px; color: var(--fwm-roll-ink); cursor: pointer; font-weight: 600; align-self: start; }
+.fwm-ihead__btns .fwm-tb--xs, .fwm-ra .fwm-tb--xs { display: inline-grid; place-items: center; padding: 0; width: 30px; min-width: 30px; height: 30px; flex: none; }
+.fwm-ihead__btns .fwm-i, .fwm-ra .fwm-i { width: 15px; height: 15px; }
+.fwm-addi { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 2px dashed color-mix(in srgb, var(--fwm-roll-ink) 40%, transparent); background: none; border-radius: 8px; color: var(--fwm-roll-ink); cursor: pointer; font-weight: 600; align-self: start; }
 .fwm-tl { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 6px 10px; border-radius: 8px; background: var(--fwm-roll2); color: var(--fwm-roll-ink); border: 0; cursor: pointer; text-align: left; }
 .fwm-tl b { font: 900 17px/1 var(--fwm-font-display); letter-spacing: .04em; }
-.fwm-tl small { font-size: 12px; opacity: .85; margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fwm-tl .fwm-av { position: absolute; top: 4px; right: 4px; }
 .fwm-arow.is-sel .fwm-tl { box-shadow: inset 0 0 0 2px var(--fwm-roll-ink); }
 .fwm-arow.is-now .fwm-tl { background: var(--fwm-roll-ink); color: var(--fwm-roll-deep); }
@@ -222,7 +221,7 @@
 .fwm-arow.is-now .fwm-cell { box-shadow: inset 0 0 0 2px var(--fwm-roll-ink); }
 .fwm-cell.has { display: flex; flex-direction: column; justify-content: flex-start; }
 .fwm-cell__top { display: flex; align-items: baseline; gap: 6px; min-width: 0; width: 100%; }
-.fwm-cell b { flex: 1; min-width: 0; font: 900 20px/1.1 var(--fwm-font-display); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fwm-cell b { flex: 0 1 auto; min-width: 0; font: 900 20px/1.1 var(--fwm-font-display); letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fwm-cell small { font-size: 12px; opacity: .9; white-space: nowrap; }
 /* pattern preview: a mini roll (or pad grid) under the name, with a playhead while it plays */
 .fwm-cell__pv { position: absolute; left: 9px; right: 9px; bottom: 9px; height: 26px; width: calc(100% - 18px); border-radius: 3px; background: color-mix(in srgb, var(--fwm-roll-deep) 45%, transparent); }
@@ -268,7 +267,9 @@
 .fwm-cell__ticks { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: repeating-linear-gradient(90deg, transparent 0 calc(var(--tw) - 2px), color-mix(in srgb, var(--fwm-roll-deep) 80%, transparent) calc(var(--tw) - 2px) var(--tw)); }
 .fwm-cell__pr { position: absolute; left: 0; bottom: 0; height: 5px; background: var(--fwm-note); box-shadow: 0 0 calc(8px * var(--fwm-glow)) var(--fwm-note); }
 .fwm-ra { display: flex; gap: 4px; align-items: center; }
-.fwm-addt { justify-self: start; }
+.fwm-addt { justify-self: start; display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px 0 6px; border: 2px dashed color-mix(in srgb, var(--fwm-roll-ink) 40%, transparent);
+  border-radius: 8px; background: none; color: var(--fwm-roll-ink); cursor: pointer; font: 900 14px/1 var(--fwm-font-display); letter-spacing: .04em; }
+.fwm-addt .fwm-i, .fwm-addi .fwm-i { width: 16px; height: 16px; }
 
 /* piano roll */
 .fwm-rl { display: flex; flex-direction: column; padding: 6px 8px 10px; height: 100%; min-height: 360px; box-sizing: border-box; }
@@ -657,6 +658,8 @@
 
 /* Fit: a whole view shrunk to its panel */
 .fwm-fit { position: relative; overflow: hidden; }
+/* the arrangement (content mode) stops shrinking at a readable size: past that its panel scrolls */
+.fwm-fit:not(.fwm-fit--fill) { overflow: visible; }
 .fwm-fit__in { transform-origin: top left; }
 
 /* ---------- the instrument shell in the studio (docs/INSTRUMENT-CONTRACT.md, devices/Shell.tsx) ----------
