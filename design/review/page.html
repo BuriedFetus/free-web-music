@@ -102,6 +102,9 @@ aside{display:grid;gap:12px}
 <script>
 {
 const VIEWS = [
+  {"id": "r12-roll-full", "round": 12, "name": "#14 Piano roll · ⚙", "hint": "Piano roll at full size, 1024×768, ⚙ open. Before = main today.", "shots": {"before": "img/r12b-roll-full.png", "after": "img/r12a-roll-gear.png"}, "pins": {"before": [[50, 94, "Help text", "\"How the Piano roll works\": gone (rule 2, the last item of #15)."], [72, 12, "Settings in the toolbar", "Snap, Fold, zoom and Lanes took the rest of the row."]], "after": [[38.5, 11.8, "⚙", "Your round-3 note: the toolbar keeps only 🗑 + Pattern ▾ ⚙. ⚙ opens these four, one per line. Esc or a click outside closes it."], [61, 29, "Zoom", "− and + are now small, beside the 🔍 and the %."]]}},
+  {"id": "r12-roll-small", "round": 12, "name": "#14 Piano roll · small", "hint": "The four panels at 1024×768: the Piano roll is bottom left.", "shots": {"before": "img/r12b-roll-small.png", "after": "img/r12a-roll-small.png"}, "pins": {"after": [[34, 54.5, "One row", "Before: two toolbar rows + the help line. Now one row: the notes get that room (about 3 more keys in a small panel)."]]}},
+  {"id": "r12-roll-big", "round": 12, "name": "#14 Piano roll · 1920", "hint": "Full size on a 1920×1080 screen, ⚙ open.", "shots": {"before": "img/r12b-roll-big.png", "after": "img/r12a-roll-big.png"}, "pins": {"after": []}},
   {"id": "r11-flint", "round": 11, "name": "#17 Flint · steps", "hint": "Flint at full size, 1024×768, pad 1 (Kick) selected.", "shots": {"before": "img/r11b-flint-full.png", "after": "img/r11a-flint-full.png"}, "pins": {"after": [[71, 79, "The pad's steps", "The empty side now holds the selected pad's 16 steps in the selected TRACK's pattern (two rows of 8). Click one: on or off. It is the same pattern and the same function as the Piano roll's drum grid, so the two always agree. Only at full size; a small panel stays as it was."], [48, 61, "Which pattern", "The pattern's name (Beat). Click it: the whole pattern in the Piano roll."], [55, 15, "SEND (#19)", "Flint's SEND sits in its header row, which was already there for the kit icon."]]}},
   {"id": "r11-opal", "round": 11, "name": "#19 Opal · SEND", "hint": "Opal at full size. Before = round 6.", "shots": {"before": "img/r6a-opal-full.png", "after": "img/r11a-opal-full.png"}, "pins": {"after": [[91, 56, "SEND after Level", "At the end of MOTION, the same knobs as the Mixer's Reverb / Delay. Cost: that row got wider, so Opal is a bit smaller (scale 0.88 → 0.82). Keep, or Mixer only?"]]}},
   {"id": "r11-quartz", "round": 11, "name": "#19 Quartz · SEND", "hint": "Quartz at full size. Before = round 6.", "shots": {"before": "img/r6a-quartz-full.png", "after": "img/r11a-quartz-full.png"}, "pins": {"after": [[91, 57, "SEND at the end of PLAY", "There was room: Quartz keeps its size (0.83). Keep?"]]}},
@@ -263,8 +266,8 @@ const lsLoad = () => { try { return JSON.parse(localStorage.getItem(LS) || '[]')
 const lsSave = () => { try { localStorage.setItem(LS, JSON.stringify(notes)); } catch {} };
 
 function render() {
-  const shown = VIEWS.filter((v) => v.round === 11 || showOld || v === view);
-  $('tabs').innerHTML = shown.map((v) => `<button type="button" class="${v.round === 11 ? '' : 'older'}" data-v="${v.id}" aria-pressed="${v === view}">${esc(v.name)}${countFor(v.id) ? ` · ${countFor(v.id)}` : ''}</button>`).join('')
+  const shown = VIEWS.filter((v) => v.round === 12 || showOld || v === view);
+  $('tabs').innerHTML = shown.map((v) => `<button type="button" class="${v.round === 12 ? '' : 'older'}" data-v="${v.id}" aria-pressed="${v === view}">${esc(v.name)}${countFor(v.id) ? ` · ${countFor(v.id)}` : ''}</button>`).join('')
     + `<button type="button" data-old="1" aria-pressed="${showOld}">${showOld ? 'Hide older rounds' : 'Show older rounds'}</button>`;
   $('shot').classList.toggle('nomine', hideMine);
   $('hidemine').setAttribute('aria-pressed', String(hideMine));
