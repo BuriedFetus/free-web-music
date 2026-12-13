@@ -32,6 +32,8 @@ const PATHS = {
   search: <><circle cx="11" cy="11" r="6" /><path d="M20 20l-4.5-4.5" /></>,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   edit: <><path d="M4 20h4L19 9l-4-4L4 16z" /><path d="M13.5 6.5l4 4" /></>,
+  accent: <path d="M5 6l14 6-14 6" />,
+  roll: <path d="M6 7v10M10.5 7v10M15 7v10M19 7v10" />,
   presets: <><rect x="3" y="5" width="18" height="14" rx="2" /><path d="M7 10h10M7 14h6" /></>,
   wave: <path d="M3 12c2-7 4-7 6 0s4 7 6 0 4-7 6 0" />,
   spectrum: <path d="M4 20V13M8 20V8M12 20V11M16 20V5M20 20v-9" />,

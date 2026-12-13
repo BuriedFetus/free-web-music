@@ -525,7 +525,7 @@ describe('<Studio>', () => {
     expect(p.notes(id, pat()).map(([, n]) => [n.m, n.s])).toEqual([[36, 0], [36, 4]]);
     fireEvent.click(within(roll).getByRole('button', { name: 'Accent' }));
     fireEvent.click(step(1, 5));
-    fireEvent.click(within(roll).getByRole('button', { name: 'Roll ×2 ×3 ×4' }));
+    fireEvent.click(within(roll).getByRole('button', { name: 'Roll' }));
     fireEvent.click(step(2, 9)); // new note with a ×2 roll
     fireEvent.click(step(2, 9)); // ×3
     const n = Object.fromEntries(p.notes(id, pat()).map(([, x]) => [`${x.m}@${x.s}`, x]));
@@ -542,6 +542,46 @@ describe('<Studio>', () => {
     fireEvent.click(within(roll).getByRole('button', { name: 'Mute pad 1' }));
     fireEvent.click(within(roll).getByRole('button', { name: 'Solo pad 2' }));
     expect(p.track(id)!.seq).toMatchObject({ pmute: 1, psolo: 2 });
+  });
+
+  it('Flint drum grid has the Piano roll\'s tools: Pattern menu (length for every row, double length per row), ⚙ zoom and lanes, automation', () => {
+    const p = mount();
+    addInst(screen, 'Flint');
+    const id = p.trackIds()[0];
+    const pat = () => p.cell(p.rows()[0].id, id)!;
+    const roll = within(screen.getByRole('region', { name: 'Piano roll' }));
+    expect(roll.queryByRole('textbox', { name: /^Rename pattern/ })).toBeNull(); // the name is in the Pattern menu, like the roll
+    fireEvent.click(roll.getByRole('button', { name: 'Pattern options' }));
+    roll.getByRole('textbox', { name: /^Rename pattern/ });
+    roll.getByRole('group', { name: /direction$/ });
+    roll.getByRole('group', { name: /rate$/ });
+    // Rows of their own length; Double length doubles each row on its own (hits copied one row-length later).
+    fireEvent.click(roll.getByRole('button', { name: 'Pad 1 step 1' }));
+    fireEvent.click(roll.getByRole('button', { name: 'Pad 2 row shorter' }));
+    fireEvent.click(roll.getByRole('button', { name: /^Pad 2 step 3(,|$)/ }));
+    fireEvent.click(roll.getByRole('button', { name: 'Double length' }));
+    expect(p.rowLens(id, pat()).slice(0, 2)).toEqual([32, 30]);
+    expect(p.notes(id, pat()).map(([, n]) => `${n.m}@${n.s}`).sort()).toEqual(['36@0', '36@16', '37@17', '37@2']);
+    // Length: every row the same again.
+    fireEvent.change(roll.getByRole('textbox', { name: 'Pattern length in bars' }), { target: { value: '1' } });
+    fireEvent.blur(roll.getByRole('textbox', { name: 'Pattern length in bars' }));
+    expect(p.rowLens(id, pat())).toEqual(Array(8).fill(16));
+    fireEvent.click(roll.getByRole('button', { name: 'Clear pattern' }));
+    expect(p.notes(id, pat())).toEqual([]);
+    // ⚙: zoom and lanes, no Snap or Fold (steps, no pitches).
+    fireEvent.click(roll.getByRole('button', { name: 'Piano roll settings' }));
+    expect(roll.queryByRole('combobox', { name: 'Snap when editing' })).toBeNull();
+    roll.getByRole('group', { name: 'Zoom the Piano roll' });
+    expect(roll.queryByLabelText(/^Velocity of pad/)).toBeNull(); // lanes start hidden, like the roll
+    fireEvent.change(roll.getByRole('combobox', { name: 'Lanes under the Piano roll' }), { target: { value: 'vel' } });
+    roll.getByLabelText(/^Velocity of pad 1/);
+    fireEvent.change(roll.getByRole('combobox', { name: 'Lanes under the Piano roll' }), { target: { value: 'auto' } });
+    fireEvent.change(roll.getByRole('combobox', { name: 'Automate a knob' }), { target: { value: 'p1.tune' } });
+    const lane = roll.getByLabelText('Automation lane for Tune');
+    lane.getBoundingClientRect = () => ({ left: 0, top: 0, width: 166, height: 66, right: 166, bottom: 66, x: 0, y: 0, toJSON() {} });
+    fireEvent.pointerDown(lane, { clientX: 5, clientY: 10, buttons: 1, pointerId: 1 });
+    expect(p.automation(id, pat(), 'p1.tune')[0]).toBeGreaterThan(0.5);
+    roll.getByRole('button', { name: 'Clear Pad 1 Tune automation' });
   });
 
   it('choosing an instrument is per person: it never changes what another person has selected', () => {

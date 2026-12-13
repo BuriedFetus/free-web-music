@@ -677,6 +677,17 @@ export class Project {
       p.set('len', Math.max(...cur));
     });
   }
+  /** Drum patterns: every pad row the same length (1…MAX_ROW), following the pattern length again. One undo step. */
+  setDrumLen(track: string, pat: string, len: number) {
+    const p = this.patMap(track, pat);
+    if (!p) return;
+    const v = Math.max(1, Math.min(MAX_ROW, Math.round(len)));
+    if (!p.get('lens') && p.get('len') === v) return;
+    this.action(() => {
+      p.delete('lens');
+      p.set('len', v);
+    });
+  }
   private autoMap(track: string, pat: string) {
     return this.patMap(track, pat)?.get('auto') as Y.Map<number> | undefined;
   }
@@ -754,8 +765,17 @@ export class Project {
     const a = this.autoMap(track, pat);
     const len = this.patternInfo(track, pat)?.len;
     if (!p || !m || len == null || len * 2 > MAX_LEN) return false;
+    // Drum rows with their own lengths: each row doubles on its own (its hits copied one row-length later).
+    const lens = p.get('lens') as Y.Map<number> | undefined;
+    const rows = lens ? this.rowLens(track, pat) : null;
+    if (rows && rows.some((l) => l * 2 > MAX_ROW)) return false;
     this.action(() => {
-      for (const n of [...m.values()]) if (n.s < len) m.set(uid('n'), clampNote({ ...n, s: n.s + len }));
+      for (const n of [...m.values()]) {
+        const i = n.m - PAD_NOTE;
+        const L = rows && i >= 0 && i < PADS ? rows[i] : len;
+        if (n.s < L) m.set(uid('n'), clampNote({ ...n, s: n.s + L }));
+      }
+      rows?.forEach((l, i) => lens!.set(String(i), l * 2));
       if (a)
         for (const [k, v] of [...a.entries()]) {
           const [param, step] = k.split('@');

@@ -655,7 +655,7 @@ async function runDrums(p: Project, engineRef: { current: Engine | null }, ok: (
     p.setRowLen(id, pat, 6, 5); // rim row: 5 steps
     p.setBpm(240);
     await sleep(200);
-    ok(document.querySelectorAll('.fwm-dg__row').length === 9, 'the Piano roll panel shows the drum grid (8 rows + velocity)');
+    ok(document.querySelectorAll('.fwm-dg__row').length === 8, 'the Piano roll panel shows the drum grid (8 pad rows; lanes hidden until ⚙)');
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
     btn('Play')!.click();

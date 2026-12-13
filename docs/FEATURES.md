@@ -96,15 +96,15 @@ than one place (see [Duplicates](#duplicates)).
 | Action | Where on screen | Code |
 |---|---|---|
 | Draw, move, resize, delete notes | Piano roll grid; arrows, Shift+arrows, Delete | RollView.tsx → `project.addNote` / `updateNote` / `deleteNote` |
-| Steps on drums | Piano roll's drum grid (every pad); Flint at full size: the selected pad's steps in the selected TRACK's pattern, under its sound, numbered 1–16; click = on / off, drag up / down = velocity (the red fills the step that far; the same note the grid's velocity lane edits) (#17, reuses the grid's `drawStep`, via `host.steps`) | DrumGrid.tsx `drawStep`; DeviceView `host.steps`; Flint `PadSteps` |
-| Velocity | Lane under the roll / grid | RollView.tsx, DrumGrid.tsx |
-| Automation lanes | "Automate a knob" under the roll; knob moves while Rec + Play | `project.setAutomation` (recording: DeviceView) |
-| Snap, fold to key, zoom, which lanes show | Piano roll toolbar: ⚙ (a pop-up; the toolbar is one row: 🗑 + Pattern ▾ ⚙, #14). The "How the Piano roll works" text ⚠ removed (rule 2) | RollView.tsx `RollSettings`: `ws.snap`, `ws.fold`; zoom and lanes are per browser |
+| Steps on drums | Piano roll's drum grid (every pad; tools Draw ✎ / Accent > / Roll ⦀ as icons in the toolbar row; 2026-12-13 its Name row, word buttons and help paragraph ⚠ removed); Flint at full size: the selected pad's steps in the selected TRACK's pattern, under its sound, numbered 1–16; click = on / off, drag up / down = velocity (the red fills the step that far; the same note the grid's velocity lane edits) (#17, reuses the grid's `drawStep`, via `host.steps`) | DrumGrid.tsx `drawStep`; DeviceView `host.steps`; Flint `PadSteps` |
+| Velocity | Lane under the roll / grid, shown by ⚙ Lanes (drum grid: the selected pad row) | RollView.tsx, DrumGrid.tsx |
+| Automation lanes | "Automate a knob" under the roll or the drum grid (every knob of the instrument, LFO target or not: Flint's pad knobs too); knob moves while Rec + Play | `project.setAutomation`; list + header shared: `views/AutoLanes.tsx` (recording: DeviceView) |
+| Snap, fold to key, zoom, which lanes show | Piano roll toolbar: ⚙ (drum grid: the same ⚙ with zoom = row size and lanes; no Snap / Fold) (a pop-up; the toolbar is one row: 🗑 + Pattern ▾ ⚙, #14). The "How the Piano roll works" text ⚠ removed (rule 2) | RollView.tsx `RollSettings`: `ws.snap`, `ws.fold`; zoom and lanes are per browser |
 | Quantize when recording | Piano roll "Pattern ▾" | `ws.recQuant` |
-| Rename, length, direction, rate | Piano roll "Pattern ▾" | `project.renamePattern`, `setPatternLen`, `setSeq` |
-| Duplicate (doubles the length) | Piano roll "Pattern ▾" | `project.duplicatePattern`. Not the same as "⧉ Copy" (a new pattern): similar names |
+| Rename, length, direction, rate | Piano roll "Pattern ▾", the same menu for the drum grid (drums: Length sets every pad row, up to 4 bars) | `project.renamePattern`, `setPatternLen` (drums `setDrumLen`), `setSeq` |
+| Duplicate (doubles the length) | Piano roll "Pattern ▾" (drums: each pad row doubles on its own) | `project.duplicatePattern`. Not the same as "⧉ Copy" (a new pattern): similar names |
 | Quantize existing notes | Piano roll "Pattern ▾" | `project.quantize` |
-| Clear | Piano roll "Pattern ▾"; Flint grid | `project.clearPattern` |
+| Clear | Piano roll "Pattern ▾" (drum grid too: its own Clear button ⚠ removed) | `project.clearPattern` |
 | Per-pad row length, mute, solo | Flint grid | DrumGrid.tsx → `project.setRowLen` |
 
 ## Mixer, effects, scope
