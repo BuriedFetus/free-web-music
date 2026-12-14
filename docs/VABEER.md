@@ -10,6 +10,22 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
   drag or click; LFOs, envelopes and routings work behind the scenes; the raw knobs are on the hidden back.
 - Not started: step 0 (P6 widths into the registry), the engine, the studio face. They wait for the maintainer's yes.
 
+## Maintainer's review notes (2026-12-14)
+1. **Clipping noise is easy to get, even from one drinker with no effect.** Root cause in the mock-up's worklet:
+   there is no headroom. Each voice is summed at full level (0.62 per drinker, ×1.4 for the loudest drink, a
+   resonant filter that can boost about 20× near its peak, drive), and the only safety is a `tanh` on the output
+   plus a compressor at −10 dB. The `tanh` *is* the noise you hear: it rounds the peaks off, audibly.
+   Fix (a guarantee, not a tweak): fixed headroom per voice, filter gain compensated for resonance, the output
+   stage a clean limiter that should never work hard, and a `?selftest` / engine test that renders the worst case
+   (8 voices, loudest drink, max resonance, max drive, Cheers merge) and fails if it peaks above 0 dBFS before the
+   limiter.
+2. **No clear way to turn one drinker down.** There is only the overall Level on the back page. Each drinker needs
+   its own level, as an object on the front (playful-macros rule). Where it sits waits for the new look (3).
+3. **The art style does not carry over: too cartoonish.** Keep **Geode's** aesthetic for the studio face
+   (and for the next mock-up round). The idea (two drinkers = two oscillators, macros as scene objects, the merge)
+   stays; the drawing style, palette and characters get redone the Geode way, with skin tokens, no hard-coded
+   colours.
+
 ## What I'd like the maintainer to review
 
 ### Now, in the mock-up (before the yes)
