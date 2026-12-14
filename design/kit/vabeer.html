@@ -564,6 +564,8 @@ function envPts(i) {
 function drawBoard() {
   const B = BOARD;
   ctx.fillStyle = C.boardEdge; rr(B.x - 10, B.y - 10, B.w + 20, B.h + 20, 10); ctx.fill();
+  // the board itself first: hits added later (tabs, dots) sit on top of it
+  hits.push({ x: B.x, y: B.y, w: B.w, h: B.h, tip: 'The chalkboard|The pour: ' + ENVS[boardTab][3] + '. Drag the dots.' });
   ctx.fillStyle = C.board; rr(B.x, B.y, B.w, B.h, 6); ctx.fill();
   // tabs: glass, foam, cheek (chalk icons)
   for (let i = 0; i < 3; i++) {
@@ -593,7 +595,6 @@ function drawBoard() {
   handle(pd[0], pd[1], ENVS[boardTab][2] + `|Decay and sustain: drag sideways = how long, up / down = how much is left · ${S[p + 'D'].toFixed(2)} s, ${Math.round(S[p + 'S'] * 100)}%`, (d) => {
     S[p + 'D'] = clamp(twInv(d.x - pa[0]), 0.01, 4); S[p + 'S'] = clamp((E.base - d.y) / Math.max(1, E.hgt * E.amt)); });
   handle(pr[0], pr[1], ENVS[boardTab][2] + `|Release: drag sideways · ${S[p + 'R'].toFixed(2)} s`, (d) => { S[p + 'R'] = clamp(twInv(d.x - ps[0]), 0.01, 8); });
-  hits.push({ x: BOARD.x, y: BOARD.y, w: BOARD.w, h: BOARD.h, tip: 'The chalkboard|The pour: ' + ENVS[boardTab][3] + '. Drag the dots.' });
 }
 
 /* ---------- the lamp: LFO 1 (global) ---------- */
