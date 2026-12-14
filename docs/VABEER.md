@@ -26,6 +26,21 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
    stays; the drawing style, palette and characters get redone the Geode way, with skin tokens, no hard-coded
    colours.
 
+### Done the same evening (round 2 of the mock-up)
+- **Clipping:** fixed at the root. Each voice has headroom, drive keeps full scale at full scale, the filter's
+  input comes down as the glint (resonance) goes up, the output soft clip is gone and a clean look-ahead limiter
+  (gain only, no shaping) ends the chain in place of the pumping compressor. Measured before the limiter: one note
+  at the harshest settings peaks about 0.65–0.73, every preset's chord under 0.6; only very big chords reach the
+  limiter, which just turns them down. `?selftest` checks all of it.
+- **One drinker's volume:** the neon LED scissors (the maintainer's idea, made in the artifact) now have one blade
+  per drinker: drag a blade down = dimmer and quieter. Replaces the left ↔ right mix.
+- **Geode's look:** neon line art on black, a wireframe bar in perspective, two crystal drinkers; the camera sits
+  closer, so the drinkers fill the scene.
+- **X-ray** (skeleton button in the dock): see inside both drinkers. Brain = reverb (shrinks), heart = sway (beats),
+  the wave across the chest = their drink, belly = their beer (fills with each note), foam bubbles up the neck,
+  the buzz runs up the veins. One-word labels.
+- Also from the artifact: blush became the buzz (a red nose), each drinker has its own beer envelope.
+
 ## What I'd like the maintainer to review
 
 ### Now, in the mock-up (before the yes)
