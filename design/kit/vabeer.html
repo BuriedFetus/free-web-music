@@ -15,9 +15,9 @@
    --dev-* tokens of the skin). */
 :root{color-scheme:dark;
   --wall:#2a1c17;--wall2:#3a271f;--wood:#5a3622;--wood2:#7a4a2c;--woodTop:#9a6238;--brass:#d9a441;--brass2:#8a6420;
-  --board:#1f3a2e;--boardEdge:#6b4a2e;--chalk:#f2efe6;--chalkBeer:#ffcf5a;--chalkFoam:#f7f4ea;--chalkBlush:#ff8fa8;
+  --board:#1f3a2e;--boardEdge:#6b4a2e;--chalk:#f2efe6;--chalkBeer:#ffcf5a;--chalkFoam:#f7f4ea;--chalkBlush:#ff7a5c;--chalkLeft:#8fe3d8;--chalkRight:#ffab8a;
   --lamp:#ffe2a0;--skin:#e9b48f;--skin2:#c98e6c;--shirt1:#2f8f86;--shirt2:#d4614a;--hair1:#3b2a22;--hair2:#e0b04a;
-  --ink:#f6eee4;--mute:#b9a796;--glass:#dff3ff;--blush:#ff6f8f;--spark:#fff3b0;--haze:#d8c7a8;
+  --xray:#0e2a3a;--ink:#f6eee4;--mute:#b9a796;--glass:#dff3ff;--blush:#d9472e;--spark:#fff3b0;--haze:#d8c7a8;
   --lager:#f2b632;--stout:#2a1610;--ipa:#e0812a;--wheat:#f3d27a;--cider:#cfd66a;--sour:#e2506a;--seltzer:#cfeeff;
   --foam:#fff8ea;--foamStout:#e9d2a8;--ui:#1a1210;--uiLine:#5c4433;--acc:#ffcf5a}
 *{box-sizing:border-box;min-width:0}
@@ -179,6 +179,9 @@ class Drinker {
   }
 }
 function env() { return { st: 0, v: 0 }; }
+// a voice is still keyed while either drinker's beer envelope has not been released
+const keyed = (v) => (v.amp.st > 0 && v.amp.st < 4) || (v.amp2.st > 0 && v.amp2.st < 4);
+function release(v) { for (const e of [v.amp, v.amp2, v.foam, v.blush]) if (e.st) e.st = 4; }
 function envStep(e, c) { // c = {a: per-sample rise, d, s, r: decay coefficients}
   switch (e.st) {
     case 1: e.v += c.a; if (e.v >= 1) { e.v = 1; e.st = 2; } break;
@@ -198,7 +201,7 @@ function svfRun(s, x, g, k, morph) { // TPT state-variable filter; morph 0 = low
 }
 class Voice {
   constructor() { this.st = 0; this.note = 60; this.f = 220; this.ft = 220; this.vel = 1; this.det = 0; this.upan = 0; this.age = 0;
-    this.amp = env(); this.foam = env(); this.blush = env(); this.a = new Drinker(); this.b = new Drinker();
+    this.amp = env(); this.amp2 = env(); this.foam = env(); this.blush = env(); this.a = new Drinker(); this.b = new Drinker();
     this.l = [Math.random(), Math.random()]; this.sh = [0, 0]; this.fl = svf(); this.fr = svf(); this.sw = [0, 0]; }
 }
 const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -213,43 +216,43 @@ class VaBeer extends AudioWorkletProcessor {
     this.port.onmessage = (e) => { const m = e.data;
       if (m.t === 'p') this.P = m.p; else if (m.t === 'on') this.on(m.n, m.vel); else if (m.t === 'off') this.off(m.n); else if (m.t === 'all') this.all(); };
   }
-  pick() { let best = null; for (const v of this.v) if (v.st === 0) return v; for (const v of this.v) if (v.amp.st === 4 && (!best || v.age < best.age)) best = v; if (best) return best; for (const v of this.v) if (!best || v.age < best.age) best = v; return best; }
+  pick() { let best = null; for (const v of this.v) if (v.st === 0) return v; for (const v of this.v) if (!keyed(v) && (!best || v.age < best.age)) best = v; if (best) return best; for (const v of this.v) if (!best || v.age < best.age) best = v; return best; }
   start(v, n, vel, det, upan, glideFrom) {
     v.note = n; v.ft = hz(n); v.f = glideFrom || v.ft; v.vel = vel; v.det = det; v.upan = upan; v.age = ++this.age; v.st = 1;
-    if (!glideFrom || v.amp.st === 0) { v.a.start(); v.b.start(); v.l[0] = this.P.syncSway ? 0 : v.l[0]; }
-    v.amp.st = 1; v.foam.st = 1; v.blush.st = 1; if (!glideFrom) { v.amp.v = 0; v.foam.v = 0; v.blush.v = 0; }
+    if (!glideFrom || (v.amp.st === 0 && v.amp2.st === 0)) { v.a.start(); v.b.start(); v.l[0] = this.P.syncSway ? 0 : v.l[0]; }
+    v.amp.st = 1; v.amp2.st = 1; v.foam.st = 1; v.blush.st = 1; if (!glideFrom) { v.amp.v = 0; v.amp2.v = 0; v.foam.v = 0; v.blush.v = 0; }
   }
   on(n, vel) {
     const P = this.P, mode = P.vmode | 0;
     this.held = this.held.filter((x) => x !== n); this.held.push(n);
     if (mode === 1) { // mono: one voice, glides, legato
-      const v = this.v[0]; const legato = v.st === 1 && v.amp.st !== 4;
-      for (let i = 1; i < 8; i++) this.v[i].amp.st = this.v[i].amp.st ? 4 : 0;
+      const v = this.v[0]; const legato = v.st === 1 && keyed(v);
+      for (let i = 1; i < 8; i++) release(this.v[i]);
       if (legato) { v.note = n; v.ft = hz(n); v.age = ++this.age; } else this.start(v, n, vel, 0, 0, P.glide > 0.001 && v.st ? v.f : 0);
       return;
     }
     if (mode === 2) { // unison: four voices on one note, detuned and spread
       const prev = this.v[0].st ? this.v[0].f : 0;
       const d = [-1, -0.33, 0.33, 1];
-      for (let i = 0; i < 8; i++) { const v = this.v[i]; if (i < 4) this.start(v, n, vel, d[i] * (P.uni || 12), d[i] * 0.7, P.glide > 0.001 ? (prev ? prev * Math.pow(2, d[i] * (P.uni || 12) / 1200) : 0) : 0); else if (v.st) v.amp.st = 4; }
+      for (let i = 0; i < 8; i++) { const v = this.v[i]; if (i < 4) this.start(v, n, vel, d[i] * (P.uni || 12), d[i] * 0.7, P.glide > 0.001 ? (prev ? prev * Math.pow(2, d[i] * (P.uni || 12) / 1200) : 0) : 0); else if (v.st) release(v); }
       return;
     }
-    for (const v of this.v) if (v.st && v.note === n && v.amp.st !== 4) { v.amp.st = v.foam.st = v.blush.st = 4; }
+    for (const v of this.v) if (v.st && v.note === n && keyed(v)) release(v);
     this.start(this.pick(), n, vel, 0, 0, 0);
   }
   off(n) {
     const mode = this.P.vmode | 0;
     this.held = this.held.filter((x) => x !== n);
     if (mode === 1 && this.held.length) { const v = this.v[0]; const m = this.held[this.held.length - 1]; v.note = m; v.ft = hz(m); return; }
-    for (const v of this.v) if (v.st && (v.note === n || mode === 2) && v.amp.st !== 4) { if (mode === 2 && this.held.length) { const m = this.held[this.held.length - 1]; v.note = m; v.ft = hz(m); continue; } v.amp.st = v.foam.st = v.blush.st = 4; }
+    for (const v of this.v) if (v.st && (v.note === n || mode === 2) && keyed(v)) { if (mode === 2 && this.held.length) { const m = this.held[this.held.length - 1]; v.note = m; v.ft = hz(m); continue; } release(v); }
   }
-  all() { for (const v of this.v) { v.st = 0; v.amp.st = 0; v.amp.v = 0; } this.held = []; }
+  all() { for (const v of this.v) { v.st = 0; v.amp.st = 0; v.amp.v = 0; v.amp2.st = 0; v.amp2.v = 0; } this.held = []; }
   coefs(A, D, S, R) { const sr = sampleRate; return { a: 1 / Math.max(1, A * sr), d: Math.exp(-4.6 / Math.max(1, D * sr)), s: S, r: Math.exp(-4.6 / Math.max(1, R * sr)) }; }
   process(_, outs) {
     const L = outs[0][0], R = outs[0][1] || outs[0][0]; const N = L.length; L.fill(0); if (R !== L) R.fill(0);
     if (this.seq.length) { const t = currentFrame; while (this.seq.length && this.seq[0][0] <= t + N) { const [, k, n, vel] = this.seq.shift(); k === 'on' ? this.on(n, vel) : this.off(n); } }
     const P = this.P, inv = 1 / sampleRate;
-    const ca = this.coefs(P.aA, P.aD, P.aS, P.aR), cf = this.coefs(P.fA, P.fD, P.fS, P.fR), cb = this.coefs(P.bA, P.bD, P.bS, P.bR);
+    const ca = this.coefs(P.aA, P.aD, P.aS, P.aR), cc = this.coefs(P.cA, P.cD, P.cS, P.cR), cf = this.coefs(P.fA, P.fD, P.fS, P.fR), cb = this.coefs(P.bA, P.bD, P.bS, P.bR);
     this.lamp = wrap(this.lamp + P.lampHz * N * inv);
     const lampV = Math.sin(TAU * this.lamp) * P.lampDepth;
     const glideC = P.glide > 0.001 && (P.vmode | 0) ? Math.exp(-1 / (P.glide * 0.6 * sampleRate / 32)) : 0;
@@ -280,31 +283,35 @@ class VaBeer extends AudioWorkletProcessor {
         const pa = pan(-0.85 * sep + v.sw[0] * P.swayPan + v.upan), pb = pan(0.85 * sep + v.sw[1] * P.swayPan + v.upan);
         const cut = clamp(P.cutHz * Math.pow(2, v.foam.v * P.fOct + lampV * P.lampCut + (v.note - 60) / 12 * P.keytrack), 30, 18000);
         const g = Math.tan(Math.PI * Math.min(0.45, cut * inv)), k = 2 - 1.95 * P.res, drv = 1 + P.drive * 6;
+        // the mix: centre = both full, each side fades the other drinker out
+        const mx = P.mix == null ? 0.5 : P.mix, gA = Math.min(1, 2 * (1 - mx)), gB = Math.min(1, 2 * mx), dk = 0.62 * drv, nd = 1.1 / Math.tanh(drv) / 0.62;
         for (let i = s0; i < s0 + n; i++) {
-          const e = envStep(v.amp, ca); envStep(v.foam, cf); envStep(v.blush, cb);
+          const e1 = envStep(v.amp, ca), e2 = envStep(v.amp2, cc); envStep(v.foam, cf); envStep(v.blush, cb);
           let a, b;
-          if (mm === 2 && m > 0) { b = v.b.gen(P.k2, f2, h2, P.z2, 0, inv); a = v.a.gen(P.k1, f1, h1, P.z1, b * m * 0.32, inv); }
+          if (mm === 2 && m > 0) { b = v.b.gen(P.k2, f2, h2, P.z2, 0, inv); a = v.a.gen(P.k1, f1, h1, P.z1, b * m * 0.32 * e2, inv); }
           else { a = v.a.gen(P.k1, f1, h1, P.z1, 0, inv); if (mm === 3 && m > 0.01 && v.a.wrapped) v.b.sync(); b = v.b.gen(P.k2, f2, h2, P.z2, 0, inv); }
           let ao = a, bo = b, mid = 0;
           if (mm === 1) { mid = a * b * 1.5 * m; ao *= 1 - m; bo *= 1 - m; }
           else if (mm === 2) bo *= 1 - m;
           if (v === newest || !newest) { this.wa[this.wi] = a; this.wb[this.wi] = b; }
-          let l = 0.62 * (ao * pa[0] + bo * pb[0]) + mid * 0.6, r = 0.62 * (ao * pa[1] + bo * pb[1]) + mid * 0.6;
-          if (drv > 1.01) { l = Math.tanh(l * drv) / Math.tanh(drv) * 1.1; r = Math.tanh(r * drv) / Math.tanh(drv) * 1.1; }
-          const amp = e * (0.55 + 0.45 * v.vel);
+          if (drv > 1.01) { ao = Math.tanh(ao * dk) * nd; bo = Math.tanh(bo * dk) * nd; mid = Math.tanh(mid * dk) * nd; }
+          // each drinker has its own beer envelope and its own share of the mix
+          ao *= e1 * gA; bo *= e2 * gB; mid *= Math.sqrt(e1 * e2 * gA * gB);
+          const l = 0.62 * (ao * pa[0] + bo * pb[0]) + mid * 0.6, r = 0.62 * (ao * pa[1] + bo * pb[1]) + mid * 0.6;
+          const amp = 0.55 + 0.45 * v.vel;
           L[i] += svfRun(v.fl, l, g, k, P.morph) * amp; R[i] += svfRun(v.fr, r, g, k, P.morph) * amp;
         }
         v.m = m; v.mm = mm;
       }
-      if (v.amp.st === 0) v.st = 0;
+      if (v.amp.st === 0 && v.amp2.st === 0) v.st = 0;
     }
     this.wi = (this.wi + 1) & 63;
     const lv = P.level == null ? 0.8 : P.level;
     for (let i = 0; i < N; i++) { L[i] = Math.tanh(L[i] * lv * 0.9); if (R !== L) R[i] = Math.tanh(R[i] * lv * 0.9); }
     if ((this.vizN += N) >= 1024) { this.vizN = 0;
-      let amp = 0, foam = 0, blush = 0, cnt = 0; for (const v of this.v) if (v.st) { cnt++; amp = Math.max(amp, v.amp.v); foam = Math.max(foam, v.foam.v); blush = Math.max(blush, v.blush.v); }
+      let amp = 0, amp2 = 0, foam = 0, blush = 0, cnt = 0; for (const v of this.v) if (v.st) { cnt++; amp = Math.max(amp, v.amp.v); amp2 = Math.max(amp2, v.amp2.v); foam = Math.max(foam, v.foam.v); blush = Math.max(blush, v.blush.v); }
       const nv = newest;
-      this.port.postMessage({ t: 'v', amp, foam, blush, cnt, lamp: lampV, sw: nv ? nv.sw.slice() : [0, 0], m: nv ? nv.m || 0 : 0, wa: this.wa.slice(), wb: this.wb.slice() });
+      this.port.postMessage({ t: 'v', amp, amp2, foam, blush, cnt, lamp: lampV, sw: nv ? nv.sw.slice() : [0, 0], m: nv ? nv.m || 0 : 0, wa: this.wa.slice(), wb: this.wb.slice() });
     }
     return true;
   }
@@ -338,22 +345,23 @@ const SCHEMA = [
   // macros: the front
   ['d1k', 'Left: drink', 0, 6, 1, 0, 'Macros (front)'], ['d1h', 'Left: head', 0, 1, 0.01, 0.35], ['d1z', 'Left: fizz', 0, 1, 0.01, 0.3], ['d1g', 'Left: glass', 0, 3, 1, 1], ['d1t', 'Left: tipsy', 0, 1, 0.01, 0.12], ['d1b', 'Left: habit', 0, 3, 1, 0],
   ['d2k', 'Right: drink', 0, 6, 1, 3], ['d2h', 'Right: head', 0, 1, 0.01, 0.5], ['d2z', 'Right: fizz', 0, 1, 0.01, 0.4], ['d2g', 'Right: glass', 0, 3, 1, 1], ['d2t', 'Right: tipsy', 0, 1, 0.01, 0.2], ['d2b', 'Right: habit', 0, 3, 1, 1],
-  ['dist', 'Closeness', 0, 1, 0.01, 0.3], ['mm', 'Merge', 0, 3, 1, 1],
+  ['dist', 'Closeness', 0, 1, 0.01, 0.3], ['mm', 'Merge', 0, 3, 1, 1], ['mix', 'Mix (left ↔ right)', 0, 1, 0.01, 0.5],
   ['lamp', 'Lamp swing', 0, 1, 0.01, 0.2], ['lampRate', 'Lamp speed', 0, 4, 1, 1],
   ['cut', 'Goggles (cutoff)', 0, 1, 0.01, 0.62], ['res', 'Glint (resonance)', 0, 0.95, 0.01, 0.25], ['ftype', 'Lenses', 0, 2, 1, 0],
-  ['foam', 'Foam amount', 0, 1, 0.01, 0.4], ['blush', 'Blush amount', 0, 1, 0.01, 0.3],
+  ['foam', 'Foam amount', 0, 1, 0.01, 0.4], ['blush', 'Buzz amount', 0, 1, 0.01, 0.3],
   ['t0fx', 'Tap 1', 0, 6, 1, 4], ['t0', 'Tap 1 pull', 0, 1, 0.01, 0.35], ['t1fx', 'Tap 2', 0, 6, 1, 2], ['t1', 'Tap 2 pull', 0, 1, 0.01, 0.25], ['t2fx', 'Tap 3', 0, 6, 1, 1], ['t2', 'Tap 3 pull', 0, 1, 0.01, 0.4],
   ['vmode', 'Voices', 0, 2, 1, 0], ['glide', 'Glide', 0, 1, 0.01, 0.15],
   // the three envelopes (drawn on the chalkboard)
-  ['aA', 'Beer: fill (A)', 0.001, 4, 0.001, 0.01, 'Envelopes (chalkboard)'], ['aD', 'Beer: first sips (D)', 0.01, 4, 0.01, 0.6], ['aS', 'Beer: left (S)', 0, 1, 0.01, 0.7], ['aR', 'Beer: finish (R)', 0.01, 8, 0.01, 0.6],
+  ['aA', 'Left beer: fill (A)', 0.001, 4, 0.001, 0.01, 'Envelopes (chalkboard)'], ['aD', 'Left beer: first sips (D)', 0.01, 4, 0.01, 0.6], ['aS', 'Left beer: what is left (S)', 0, 1, 0.01, 0.7], ['aR', 'Left beer: finish (R)', 0.01, 8, 0.01, 0.6],
+  ['cA', 'Right beer: fill (A)', 0.001, 4, 0.001, 0.01], ['cD', 'Right beer: first sips (D)', 0.01, 4, 0.01, 0.6], ['cS', 'Right beer: what is left (S)', 0, 1, 0.01, 0.7], ['cR', 'Right beer: finish (R)', 0.01, 8, 0.01, 0.6],
   ['fA', 'Foam: A', 0.001, 4, 0.001, 0.005], ['fD', 'Foam: D', 0.01, 4, 0.01, 0.4], ['fS', 'Foam: S', 0, 1, 0.01, 0.3], ['fR', 'Foam: R', 0.01, 8, 0.01, 0.5],
-  ['bA', 'Blush: A', 0.001, 4, 0.001, 0.8], ['bD', 'Blush: D', 0.01, 4, 0.01, 1.5], ['bS', 'Blush: S', 0, 1, 0.01, 0.6], ['bR', 'Blush: R', 0.01, 8, 0.01, 1.2],
+  ['bA', 'Buzz: A', 0.001, 4, 0.001, 0.8], ['bD', 'Buzz: D', 0.01, 4, 0.01, 1.5], ['bS', 'Buzz: S', 0, 1, 0.01, 0.6], ['bR', 'Buzz: R', 0.01, 8, 0.01, 1.2],
   // knobs only on the back
   ['swayHz', 'Sway speed', 0.05, 4, 0.01, 0.6, 'Behind the scenes'], ['drive', 'Filter drive', 0, 1, 0.01, 0.15], ['keytrack', 'Key tracking', 0, 1, 0.01, 0.5], ['uni', 'Unison detune (cents)', 0, 40, 1, 14], ['level', 'Level', 0, 1, 0.01, 0.8],
   // links: how far each macro pulls the knobs behind it
   ['L_tipsyPitch', 'Tipsy → pitch (cents)', 0, 100, 1, 30, 'Links (macro → knob, scale)'], ['L_tipsyPan', 'Tipsy → pan', 0, 1, 0.01, 0.5], ['L_tipsyHead', 'Tipsy → head', 0, 1, 0.01, 0.25], ['L_tipsyRate', 'Tipsy → sway speed', 0, 3, 0.01, 1.2],
   ['L_lampCut', 'Lamp → cutoff (oct)', 0, 4, 0.05, 1.5], ['L_lampDist', 'Lamp → closeness', 0, 0.5, 0.01, 0.2],
-  ['L_foamOct', 'Foam → cutoff (oct)', 0, 7, 0.1, 4], ['L_blushHead', 'Blush → right head', 0, 1, 0.01, 0.5], ['L_blushDist', 'Blush → closeness', 0, 0.6, 0.01, 0.3],
+  ['L_foamOct', 'Foam → cutoff (oct)', 0, 7, 0.1, 4], ['L_blushHead', 'Buzz → right head', 0, 1, 0.01, 0.5], ['L_blushDist', 'Buzz → closeness', 0, 0.6, 0.01, 0.3],
   ['L_revSize', 'Reverb pull → length (s)', 0.5, 8, 0.1, 4.5], ['L_dlyFb', 'Delay pull → repeats', 0, 0.9, 0.01, 0.65], ['L_drift', 'Drift pull → wobble (ms)', 0, 8, 0.1, 3.5],
   ['L_cho', 'Chorus pull → depth (ms)', 0, 8, 0.1, 3], ['L_lofi', 'Lo-fi pull → age (oct)', 0, 5, 0.1, 3.3], ['L_rowdy', 'Rowdy pull → drive', 0, 60, 1, 30],
 ];
@@ -368,10 +376,10 @@ function compute(s = S) {
     k1: s.d1k, h1: s.d1h, z1: s.d1z, o1: GLASSES[s.d1g][1], tipsy1: s.d1t, hab1: s.d1b, sway1Hz: s.swayHz * (1 + s.d1t * s.L_tipsyRate),
     k2: s.d2k, h2: s.d2h, z2: s.d2z, o2: GLASSES[s.d2g][1], tipsy2: s.d2t, hab2: s.d2b, sway2Hz: s.swayHz * 1.13 * (1 + s.d2t * s.L_tipsyRate),
     swayPitch: s.L_tipsyPitch, swayPan: s.L_tipsyPan, swayHead: s.L_tipsyHead,
-    dist: s.dist, mm: s.mm,
+    dist: s.dist, mm: s.mm, mix: s.mix,
     lampDepth: s.lamp, lampHz: (BPM / 60) * LAMP_RATES[s.lampRate][1], lampCut: s.L_lampCut, lampDist: s.L_lampDist,
     cutHz: 40 * Math.pow(2, s.cut * 9), res: s.res, morph: [0, 0.5, 1][s.ftype], drive: s.drive, keytrack: s.keytrack,
-    aA: s.aA, aD: s.aD, aS: s.aS, aR: s.aR, fA: s.fA, fD: s.fD, fS: s.fS, fR: s.fR, fOct: s.foam * s.L_foamOct,
+    aA: s.aA, aD: s.aD, aS: s.aS, aR: s.aR, cA: s.cA, cD: s.cD, cS: s.cS, cR: s.cR, fA: s.fA, fD: s.fD, fS: s.fS, fR: s.fR, fOct: s.foam * s.L_foamOct,
     bA: s.bA, bD: s.bD, bS: s.bS, bR: s.bR, bAmt: s.blush, blushHead: s.L_blushHead, blushDist: s.L_blushDist,
     vmode: s.vmode, glide: s.glide * 0.8, uni: s.uni, level: s.level,
   };
@@ -387,6 +395,8 @@ const PRESETS = [
   ['Fizzy hit', { d1k: 6, d1h: 0.8, d1z: 0.7, d2k: 6, d2h: 0.3, d2z: 0.9, d2g: 0, dist: 0.0, mm: 0, cut: 0.75, res: 0.2, ftype: 2, foam: 0.6, aA: 0.001, aD: 0.25, aS: 0, aR: 0.3, t0fx: 5, t0: 0.5, t1fx: 2, t1: 0.35, t2fx: 1, t2: 0.3 }],
 ];
 let presetI = 0;
+// a preset that only sets the left beer envelope gives the right drinker the same one
+const presetVals = (i) => { const p = { ...PRESETS[i][1] }; for (const x of 'ADSR') if (p['a' + x] != null && p['c' + x] == null) p['c' + x] = p['a' + x]; return { ...DEFAULTS, ...p }; };
 
 /* ======================================================================================================
    SOUND 2/2: the three taps (an effect chain in WebAudio; in the studio they are part of the engine).
@@ -492,8 +502,8 @@ const W = 1600, H = 900;
 const cv = $('cv'), ctx = cv.getContext('2d');
 const css = getComputedStyle(document.documentElement);
 const C = new Proxy({}, { get: (_, k) => css.getPropertyValue('--' + k).trim() || '#f0f' });
-const viz = { amp: 0, foam: 0, blush: 0, cnt: 0, lamp: 0, sw: [0, 0], m: 0, wa: new Float32Array(64), wb: new Float32Array(64), at: 0 };
-const anim = { amp: 0, foam: 0, blush: 0, lamp: 0, sw: [0, 0], t: 0 };
+const viz = { amp: 0, amp2: 0, foam: 0, blush: 0, cnt: 0, lamp: 0, sw: [0, 0], m: 0, wa: new Float32Array(64), wb: new Float32Array(64), at: 0 };
+const anim = { amp: 0, amp2: 0, foam: 0, blush: 0, lamp: 0, sw: [0, 0], t: 0 };
 let hits = [];
 const bubbles = [[], []], talks = [];
 function spawnTalk() { talks.push({ t: performance.now(), side: Math.random() < 0.5 ? 0 : 1 }); if (talks.length > 12) talks.shift(); }
@@ -513,14 +523,15 @@ const drinkCol = (k) => C[['lager', 'stout', 'ipa', 'wheat', 'cider', 'sour', 's
 
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+const mixG = (i) => Math.min(1, 2 * (i ? S.mix : 1 - S.mix)); // how much of drinker i you hear
 function fxOn(type) { let a = 0; for (let i = 0; i < 3; i++) if (S[`t${i}fx`] === type) a = Math.max(a, S[`t${i}`]); return a; }
 
 function draw(now) {
   const dt = Math.min(0.05, (now - (anim.last || now)) / 1000); anim.last = now; anim.t += dt;
   const k = 1 - Math.exp(-dt * 18);
-  for (const key of ['amp', 'foam', 'blush', 'lamp']) anim[key] += (viz[key] - anim[key]) * k;
+  for (const key of ['amp', 'amp2', 'foam', 'blush', 'lamp']) anim[key] += (viz[key] - anim[key]) * k;
   anim.sw[0] += (viz.sw[0] - anim.sw[0]) * k; anim.sw[1] += (viz.sw[1] - anim.sw[1]) * k;
-  if (!viz.cnt && now - viz.at > 200) { viz.amp *= 0.9; viz.foam *= 0.9; viz.blush *= 0.9; }
+  if (!viz.cnt && now - viz.at > 200) { viz.amp *= 0.9; viz.amp2 *= 0.9; viz.foam *= 0.9; viz.blush *= 0.9; }
   const sc = cv.width / W; ctx.setTransform(sc, 0, 0, sc, 0, 0); ctx.clearRect(0, 0, W, H);
   hits = [];
   const G = geo();
@@ -551,13 +562,13 @@ function drawWall(G) {
 
 /* ---------- the chalkboard: the three envelopes, drawn as the pour ---------- */
 const BOARD = { x: 40, y: 40, w: 440, h: 250 };
-let boardTab = 0; // 0 beer (amp), 1 foam (filter env), 2 blush (mod env)
-const ENVS = [['a', 'chalkBeer', 'The beer (volume)', 'fill · first sips · what is left · finishing it'], ['f', 'chalkFoam', 'The foam (filter)', 'rises and settles; drag the peak up / down = how much'], ['b', 'chalkBlush', 'The blush (moves the right drinker closer and brighter)', 'drag the peak up / down = how much']];
+let boardTab = 0; // 0 left beer (left amp), 1 right beer (right amp), 2 foam (filter env), 3 blush (mod env)
+const ENVS = [['a', 'chalkLeft', 'The left beer (left drinker\'s volume)', 'fill · first sips · what is left · finishing it'], ['c', 'chalkRight', 'The right beer (right drinker\'s volume)', 'fill · first sips · what is left · finishing it'], ['f', 'chalkFoam', 'The foam (filter envelope)', 'at the start of each note the goggles clear (brighter), then settle back (duller); drag the peak up / down = how much'], ['b', 'chalkBlush', 'The buzz (a slow change during each note)', 'while you hold a note, the right drinker\'s tone slowly changes and the two sound closer together; the peak = how strong, the dots = how fast it comes and goes']];
 const tw = (sec) => 46 * Math.sqrt(sec);
 const twInv = (px) => Math.pow(Math.max(0, px) / 46, 2);
 function envPts(i) {
   const p = ENVS[i][0], ix = BOARD.x + 30, base = BOARD.y + BOARD.h - 28, top = BOARD.y + 58, hgt = base - top;
-  const amt = i === 0 ? 1 : i === 1 ? S.foam : S.blush;
+  const amt = i < 2 ? 1 : i === 2 ? S.foam : S.blush;
   const xa = ix + tw(S[p + 'A']), xd = xa + tw(S[p + 'D']), xs = xd + 40, xr = xs + tw(S[p + 'R']);
   return { ix, base, hgt, amt, pts: [[ix, base], [xa, base - hgt * amt], [xd, base - hgt * amt * S[p + 'S']], [xs, base - hgt * amt * S[p + 'S']], [xr, base]] };
 }
@@ -565,21 +576,22 @@ function drawBoard() {
   const B = BOARD;
   ctx.fillStyle = C.boardEdge; rr(B.x - 10, B.y - 10, B.w + 20, B.h + 20, 10); ctx.fill();
   // the board itself first: hits added later (tabs, dots) sit on top of it
-  hits.push({ x: B.x, y: B.y, w: B.w, h: B.h, tip: 'The chalkboard|The pour: ' + ENVS[boardTab][3] + '. Drag the dots.' });
+  hits.push({ x: B.x, y: B.y, w: B.w, h: B.h, tip: 'The chalkboard|' + ENVS[boardTab][2] + ': ' + ENVS[boardTab][3] + '. Drag the dots.' });
   ctx.fillStyle = C.board; rr(B.x, B.y, B.w, B.h, 6); ctx.fill();
   // tabs: glass, foam, cheek (chalk icons)
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 4; i++) {
     const x = B.x + 26 + i * 54, y = B.y + 26, on = boardTab === i;
     ctx.strokeStyle = C[ENVS[i][1]]; ctx.lineWidth = on ? 3 : 1.6; ctx.globalAlpha = on ? 1 : 0.55;
-    if (i === 0) { ctx.beginPath(); ctx.moveTo(x - 9, y - 12); ctx.lineTo(x - 7, y + 12); ctx.lineTo(x + 7, y + 12); ctx.lineTo(x + 9, y - 12); ctx.stroke(); }
-    else if (i === 1) { ctx.beginPath(); ctx.arc(x - 6, y + 2, 7, Math.PI, 0); ctx.arc(x + 6, y + 2, 7, Math.PI, 0); ctx.lineTo(x + 13, y + 8); ctx.lineTo(x - 13, y + 8); ctx.closePath(); ctx.stroke(); }
-    else { circle(x, y, 11); ctx.stroke(); circle(x - 4, y + 3, 2.5); ctx.stroke(); circle(x + 5, y + 3, 2.5); ctx.stroke(); }
+    if (i < 2) { ctx.beginPath(); ctx.moveTo(x - 9, y - 12); ctx.lineTo(x - 7, y + 12); ctx.lineTo(x + 7, y + 12); ctx.lineTo(x + 9, y - 12); ctx.stroke();
+      ctx.fillStyle = C[ENVS[i][1]]; ctx.font = '700 12px system-ui'; ctx.textAlign = 'center'; ctx.fillText(i ? 'R' : 'L', x, y + 6); }
+    else if (i === 2) { ctx.beginPath(); ctx.arc(x - 6, y + 2, 7, Math.PI, 0); ctx.arc(x + 6, y + 2, 7, Math.PI, 0); ctx.lineTo(x + 13, y + 8); ctx.lineTo(x - 13, y + 8); ctx.closePath(); ctx.stroke(); }
+    else { circle(x, y, 11); ctx.stroke(); circle(x, y + 2, 3.5); ctx.fillStyle = C[ENVS[i][1]]; ctx.fill(); }
     if (on) { ctx.beginPath(); ctx.moveTo(x - 14, y + 20); ctx.lineTo(x + 14, y + 20); ctx.stroke(); }
     ctx.globalAlpha = 1;
-    hits.push({ x: x - 22, y: y - 20, w: 44, h: 44, tip: ENVS[i][2] + '|Click: edit it on the board', click: () => { boardTab = i; } });
+    hits.push({ x: x - 22, y: y - 20, w: 44, h: 44, tip: ENVS[i][2] + '|' + ENVS[i][3] + ' · click: edit it on the board', click: () => { boardTab = i; } });
   }
   // the three curves; the one being edited on top, with its handles
-  for (const i of [0, 1, 2].filter((j) => j !== boardTab).concat(boardTab)) {
+  for (const i of [0, 1, 2, 3].filter((j) => j !== boardTab).concat(boardTab)) {
     const { pts } = envPts(i), on = i === boardTab;
     ctx.strokeStyle = C[ENVS[i][1]]; ctx.lineWidth = on ? 3.5 : 2; ctx.globalAlpha = on ? 0.95 : 0.35; ctx.setLineDash(on ? [] : [6, 6]);
     ctx.beginPath(); pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
@@ -590,8 +602,8 @@ function drawBoard() {
     hits.push({ cx: x, cy: y, r: 20, tip, cursor: 'grab', drag: onDrag });
   };
   const [p0, pa, pd, ps, pr] = E.pts;
-  handle(pa[0], pa[1], ENVS[boardTab][2] + `|Attack: drag sideways${boardTab ? ', up / down = how much' : ''} · ${S[p + 'A'].toFixed(3)} s`, (d) => {
-    S[p + 'A'] = clamp(twInv(d.x - p0[0]), 0.001, 4); if (boardTab) { const a = clamp((E.base - d.y) / E.hgt); boardTab === 1 ? (S.foam = a) : (S.blush = a); } });
+  handle(pa[0], pa[1], ENVS[boardTab][2] + `|Attack: drag sideways${boardTab > 1 ? ', up / down = how much' : ''} · ${S[p + 'A'].toFixed(3)} s`, (d) => {
+    S[p + 'A'] = clamp(twInv(d.x - p0[0]), 0.001, 4); if (boardTab > 1) { const a = clamp((E.base - d.y) / E.hgt); boardTab === 2 ? (S.foam = a) : (S.blush = a); } });
   handle(pd[0], pd[1], ENVS[boardTab][2] + `|Decay and sustain: drag sideways = how long, up / down = how much is left · ${S[p + 'D'].toFixed(2)} s, ${Math.round(S[p + 'S'] * 100)}%`, (d) => {
     S[p + 'D'] = clamp(twInv(d.x - pa[0]), 0.01, 4); S[p + 'S'] = clamp((E.base - d.y) / Math.max(1, E.hgt * E.amt)); });
   handle(pr[0], pr[1], ENVS[boardTab][2] + `|Release: drag sideways · ${S[p + 'R'].toFixed(2)} s`, (d) => { S[p + 'R'] = clamp(twInv(d.x - ps[0]), 0.01, 8); });
@@ -711,21 +723,21 @@ function drawDrinker(G, i) {
   ctx.fillStyle = i ? C.hair2 : C.hair1;
   if (i) { ctx.beginPath(); for (let a = 0; a <= 12; a++) { const t = Math.PI + a / 12 * Math.PI, r = a % 2 ? 66 : 76; ctx.lineTo(Math.cos(t) * r, Math.sin(t) * r - 8); } ctx.closePath(); ctx.fill(); }
   else { ctx.beginPath(); ctx.arc(0, -10, 64, Math.PI, 0); ctx.lineTo(64, -4); ctx.lineTo(-64, -4); ctx.closePath(); ctx.fill(); rr(-70, -12, 140, 14, 7); ctx.fill(); }
+  if (rev) { // X-ray: see inside the head; the brain shrinks as the head space (the reverb) grows
+    ctx.save(); ctx.globalAlpha = 0.35 + rev * 0.65; circle(0, -22, 32); ctx.fillStyle = C.xray; ctx.fill(); ctx.strokeStyle = C.glass; ctx.lineWidth = 2; ctx.stroke(); ctx.clip();
+    ctx.globalAlpha *= 0.45; circle(0, -14, 27); ctx.stroke();
+    const br = 22 * (1 - rev * 0.7); ctx.globalAlpha = 0.85; ctx.fillStyle = C.glass; ctx.beginPath();
+    for (let a = 0; a <= 16; a++) { const t = a / 16 * Math.PI * 2, r = br * (0.82 + 0.18 * Math.sin(t * 5)); ctx.lineTo(Math.cos(t) * r * 1.15, -22 + Math.sin(t) * r * 0.85); } ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = C.xray; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, -22 - br * 0.7); ctx.lineTo(0, -22 + br * 0.7); ctx.stroke(); ctx.restore(); }
   // face: eyes squint with the beer, mouth sings while a note plays
-  const amp = anim.amp, singing = held.size > 0 && amp > 0.05;
+  const amp = i ? anim.amp2 : anim.amp, singing = held.size > 0 && amp * mixG(i) > 0.05;
   ctx.strokeStyle = C.wall; ctx.fillStyle = C.wall; ctx.lineWidth = 4;
   for (const ex of [-22, 22]) { if (amp > 0.6) { ctx.beginPath(); ctx.moveTo(ex - 8, 6); ctx.quadraticCurveTo(ex, -2, ex + 8, 6); ctx.stroke(); } else { circle(ex, 4, 5); ctx.fill(); } }
   if (singing) { ctx.beginPath(); ctx.ellipse(0, 32, 10, 6 + amp * 10, 0, 0, Math.PI * 2); ctx.fill(); } else { ctx.beginPath(); ctx.arc(0, 26, 14, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
   // blush (the mod envelope)
   const bl = clamp(0.08 + anim.blush * S.blush * 1.3);
-  ctx.fillStyle = C.blush; ctx.globalAlpha = bl * (i ? 1 : 0.6); circle(-36, 22, 13); ctx.fill(); circle(36, 22, 13); ctx.fill(); ctx.globalAlpha = 1;
+  ctx.fillStyle = C.blush; ctx.globalAlpha = bl * (i ? 1 : 0.6); circle(0, 13, 8); ctx.fill(); ctx.globalAlpha = 1; // the buzz: a red nose
   ctx.restore();
-  if (rev) { // a thought bubble: the brain inside it shrinks as the head space (the reverb) grows
-    const bx = headX + (i ? 70 : -70), by = headY - 112, br = 30 * (1 - rev * 0.7);
-    ctx.fillStyle = C.ink; ctx.globalAlpha = 0.9; circle(bx, by, 40); ctx.fill(); circle(headX + (i ? 40 : -40), headY - 70, 8); ctx.fill(); circle(headX + (i ? 54 : -54), headY - 86, 5); ctx.fill();
-    ctx.globalAlpha = 1; ctx.fillStyle = C.chalkBlush; ctx.beginPath();
-    for (let a = 0; a <= 16; a++) { const t = a / 16 * Math.PI * 2, r = br * (0.82 + 0.18 * Math.sin(t * 5)); ctx.lineTo(bx + Math.cos(t) * r * 1.15, by + Math.sin(t) * r * 0.85); } ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = C.blush; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(bx, by - br * 0.8); ctx.lineTo(bx, by + br * 0.8); ctx.stroke(); }
   // rowdy: shout lines
   const rowdy = fxOn(6); if (rowdy && held.size) { ctx.strokeStyle = C.spark; ctx.lineWidth = 3; for (let k = 0; k < 4; k++) { const a = (i ? -0.3 : Math.PI + 0.3) + (k - 1.5) * 0.25, r0 = 80, r1 = 80 + rowdy * 60 * (0.6 + Math.random() * 0.4); ctx.beginPath(); ctx.moveTo(headX + Math.cos(a) * r0, headY + 20 + Math.sin(a) * r0); ctx.lineTo(headX + Math.cos(a) * r1, headY + 20 + Math.sin(a) * r1); ctx.stroke(); } }
   const side = i ? 'Right' : 'Left', key = i ? 'd2' : 'd1';
@@ -749,14 +761,14 @@ function drawGlass(G, i) {
   const key = i ? 'd2' : 'd1', k = S[key + 'k'], gs = S[key + 'g'], head = S[key + 'h'], fizz = S[key + 'z'];
   const gx = i ? G.g2 : G.g1, gh = GLASS_H[gs], gw = GLASS_W[gs], top = G.counterY - gh, bot = G.counterY;
   const contrib = S.mm === 2 && i === 1 ? 1 - viz.m : 1;
-  const level = clamp(0.1 + anim.amp * 0.85 * contrib, 0.1, 0.95);
+  const level = clamp(0.1 + (i ? anim.amp2 : anim.amp) * 0.85 * contrib, 0.1, 0.95);
   const lt = bot - (gh - 8) * level;
   const wl = (y) => gw * (0.86 + 0.14 * (bot - y) / gh); // a little wider at the top
   // liquid with the wave on its surface
-  const wav = i ? viz.wb : viz.wa, amp = anim.amp * 7;
+  const wav = i ? viz.wb : viz.wa, amp = (i ? anim.amp2 : anim.amp) * 7;
   ctx.save(); ctx.beginPath(); ctx.moveTo(gx - wl(bot) / 2 + 4, bot - 4);
   for (let j = 0; j <= 32; j++) { const x = gx - wl(lt) / 2 + 4 + j / 32 * (wl(lt) - 8); ctx.lineTo(x, lt + (wav[(j * 2) % 64] || 0) * amp); }
-  ctx.lineTo(gx + wl(bot) / 2 - 4, bot - 4); ctx.closePath(); ctx.fillStyle = drinkCol(k); ctx.fill();
+  ctx.lineTo(gx + wl(bot) / 2 - 4, bot - 4); ctx.closePath(); ctx.fillStyle = drinkCol(k); ctx.globalAlpha = 0.3 + 0.7 * mixG(i); ctx.fill(); // fades as the mix turns away from this drinker
   if (k === 3) { ctx.fillStyle = '#ffffff30'; ctx.fill(); } // cloudy wheat
   ctx.clip();
   // bubbles = fizz
@@ -811,9 +823,18 @@ function drawMerge(G) {
   }
   // the merge sign: always there, between them
   const sy = G.counterY + 90;
+  // the mix: a neon pair of scissors pivoting on the sign; each blade glows as bright as you hear its drinker
+  ctx.save(); ctx.translate(x, sy); ctx.rotate((0.5 - S.mix) * 0.6); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.setLineDash([0.1, 9]); // RGB LED strip: the quieter side dips down and dims
+  for (const i of [0, 1]) { const s = i ? 1 : -1, col = C[i ? 'chalkRight' : 'chalkLeft'], g = mixG(i);
+    ctx.strokeStyle = col; ctx.shadowColor = col; ctx.shadowBlur = 4 + 18 * g; ctx.globalAlpha = 0.25 + 0.75 * g;
+    ctx.beginPath(); ctx.ellipse(s * 46, 46, 17, 11, s * 0.45, 0, Math.PI * 2); ctx.stroke(); // the finger loop, on its drinker's side
+    ctx.beginPath(); ctx.moveTo(s * 32, 38); ctx.lineTo(-s * 54, -66); ctx.lineTo(-s * 16, -12); ctx.stroke(); } // the blade, crossing over the pivot
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.restore();
   circle(x, sy, 30); ctx.fillStyle = C.ui; ctx.fill(); ctx.strokeStyle = m > 0.02 ? C.spark : C.uiLine; ctx.lineWidth = 3; ctx.stroke();
   drawMergeIcon(S.mm, x, sy, 18);
-  hits.push({ cx: x, cy: sy, r: 34, cursor: 'pointer', tip: `How they merge: ${MERGES[S.mm][0]}|${MERGES[S.mm][1]} · they merge when they sit close (drag a drinker)`,
+  hits.push({ x: x - 95, y: sy - 36, w: 190, h: 72, cursor: 'ew-resize',
+    tip: `The mix · how they merge: ${MERGES[S.mm][0]}|Drag sideways: who you hear more (left ${Math.round(mixG(0) * 100)}% · right ${Math.round(mixG(1) * 100)}%) · click: how they merge (${MERGES[S.mm][1]}; they merge when they sit close)`,
+    start: () => ({ mx: S.mix }), drag: (d, st) => { S.mix = clamp(st.mx + (d.x - st.x0) / 220); },
     click: (pt) => openTiles(pt, MERGES.map(([n, t], j) => ({ label: n, tip: t, on: S.mm === j, pick: () => (S.mm = j), icon: 'merge' + j }))) });
 }
 function drawMergeIcon(mm, x, y, r, g = ctx) {
@@ -923,8 +944,8 @@ function refreshDock() {
   $('glideFill').style.height = Math.round(S.glide * 100) + '%';
   $('dPreset').textContent = PRESETS[presetI][0] + (isEdited() ? ' •' : '');
 }
-const isEdited = () => { const want = { ...DEFAULTS, ...PRESETS[presetI][1] }; return Object.keys(want).some((k) => Math.abs(want[k] - S[k]) > 1e-6); };
-function loadPreset(i) { presetI = (i + PRESETS.length) % PRESETS.length; Object.assign(S, DEFAULTS, PRESETS[presetI][1]); changed(); }
+const isEdited = () => { const want = presetVals(presetI); return Object.keys(want).some((k) => Math.abs(want[k] - S[k]) > 1e-6); };
+function loadPreset(i) { presetI = (i + PRESETS.length) % PRESETS.length; Object.assign(S, presetVals(presetI)); changed(); }
 $('dPrev').onclick = () => loadPreset(presetI - 1); $('dNext').onclick = () => loadPreset(presetI + 1);
 $('dPreset').onclick = () => loadPreset(presetI);
 $('dVoice').onclick = () => { S.vmode = (S.vmode + 1) % 3; allOff(); changed(); };
@@ -976,7 +997,7 @@ $('demo').onclick = async () => {
   $('demo').textContent = '■ Stop';
   const chords = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]]; let step = 0, last = [];
   demoT = setInterval(() => {
-    const ch = chords[Math.floor(step / 8) % 4]; const slow = S.aA > 0.5 || S.vmode === 2;
+    const ch = chords[Math.floor(step / 8) % 4]; const slow = Math.max(S.aA, S.cA) > 0.5 || S.vmode === 2;
     for (const n of last) noteOff(n); last = [];
     if (slow) { if (step % 8 === 0) { last = ch.map((n) => n + (S.vmode ? 0 : 0)); last.forEach((n) => noteOn(n, 0.8)); } else last = []; if (step % 8 !== 7) last = []; }
     else { const n = ch[[0, 1, 2, 1, 0, 2, 1, 2][step % 8]] + (step % 16 > 11 ? 12 : 0); noteOn(n, step % 4 ? 0.7 : 1); last = [n]; }
@@ -1024,11 +1045,14 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
   { const lo = await render(sr, { ...dry, cut: 0.2 }), hi = await render(sr, { ...dry, cut: 0.95 }); ok(rms(lo[0], 2000) < rms(hi[0], 2000) * 0.8, 'goggles down (cutoff) makes it duller'); }
   { const a = await render(sr, { ...dry, d1t: 0, d2t: 0 }, undefined, 1.2), b = await render(sr, { ...dry, d1t: 1, d2t: 1 }, undefined, 1.2); ok(diff(a[0], b[0], 4000) / rms(a[0], 4000) > 0.2, 'tipsy sways the sound'); }
   { const a = await render(sr, { ...dry, lamp: 0 }, undefined, 1.2), b = await render(sr, { ...dry, lamp: 1, lampRate: 4 }, undefined, 1.2); ok(diff(a[0], b[0], 4000) / rms(a[0], 4000) > 0.2, 'the swinging lamp moves the sound'); }
-  { const a = await render(sr, { ...dry, aA: 0.001 }, undefined, 0.3), b = await render(sr, { ...dry, aA: 1.5 }, undefined, 0.3); ok(rms(b[0]) < rms(a[0]) * 0.6, 'a slow fill (attack) starts quieter'); }
+  { const a = await render(sr, { ...dry, aA: 0.001, cA: 0.001 }, undefined, 0.3), b = await render(sr, { ...dry, aA: 1.5, cA: 1.5 }, undefined, 0.3); ok(rms(b[0]) < rms(a[0]) * 0.6, 'a slow fill (attack) starts quieter'); }
+  { const a = await render(sr, { ...dry, mix: 1, cA: 0.001 }, undefined, 0.3), b = await render(sr, { ...dry, mix: 1, cA: 1.5 }, undefined, 0.3); ok(rms(b[0]) < rms(a[0]) * 0.6, 'the right drinker has its own beer envelope'); }
+  { const a = await render(sr, { ...dry, mix: 0, aA: 0.001 }, undefined, 0.3), b = await render(sr, { ...dry, mix: 0, aA: 1.5 }, undefined, 0.3); ok(rms(b[0]) < rms(a[0]) * 0.6, 'the left drinker has its own beer envelope'); }
+  { const a = await render(sr, { ...dry, d1k: 0, d2k: 5, mix: 0, cut: 0.95 }), b = await render(sr, { ...dry, d1k: 0, d2k: 5, mix: 1, cut: 0.95 }); ok(diff(a[0], b[0], 2000) / rms(a[0], 2000) > 0.3, 'the mix moves between the drinkers'); }
   const notes = [[0, 'on', 57, 0.9], [0.15, 'off', 57, 0]];
   const none = await render(sr, dry, notes, 1.5);
   for (let fx = 1; fx < 7; fx++) { const x = await render(sr, { ...dry, t0fx: fx, t0: 1 }, notes, 1.5); const d = diff(none[0], x[0], 0) / Math.max(1e-6, rms(none[0], 0)); const pk = Math.max(...x[0].map(Math.abs)); ok(finite(x[0]) && d > 0.15 && pk < 1.05, `tap ${FX[fx]} changes the sound (${d.toFixed(2)}, peak ${pk.toFixed(2)})`); }
-  { let worst = 0; for (const [, p] of PRESETS) { const [l] = await render(sr, { ...DEFAULTS, ...p }, [[0, 'on', 57, 1], [0, 'on', 60, 1], [0, 'on', 64, 1]], 0.8); worst = Math.max(worst, ...l.map(Math.abs)); } ok(worst < 1.05 && worst > 0.05, `presets: chords stay in range (peak ${worst.toFixed(2)})`); }
+  { let worst = 0; for (let pi = 0; pi < PRESETS.length; pi++) { const [l] = await render(sr, presetVals(pi), [[0, 'on', 57, 1], [0, 'on', 60, 1], [0, 'on', 64, 1]], 0.8); worst = Math.max(worst, ...l.map(Math.abs)); } ok(worst < 1.05 && worst > 0.05, `presets: chords stay in range (peak ${worst.toFixed(2)})`); }
   ok(true, `done: ${fails ? fails + ' failed' : 'all passed'}`);
   document.title = fails ? 'selftest FAIL' : 'selftest PASS';
   try { await fetch('./log', { method: 'POST', body: out.join('\n') }); } catch { /* no log endpoint */ }
