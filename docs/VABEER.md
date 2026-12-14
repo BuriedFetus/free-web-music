@@ -1,0 +1,66 @@
+# VA_BEER: where it stands, what to review, what comes next
+
+Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock-up: `design/kit/vabeer.html`
+(serve with `python3 spikes/serve.py`; `?selftest` = 44 sound checks).
+
+## Where it stands (2026-12-14)
+- **Step 1, the mock-up with sound: done.** The maintainer's verdict: "quite close to a perfect score".
+  One note so far (the chalkboard dots did not drag), fixed the same day.
+- The idea, in one line: two drinkers at a bar are the two oscillators. Every macro is an object in the scene you
+  drag or click; LFOs, envelopes and routings work behind the scenes; the raw knobs are on the hidden back.
+- Not started: step 0 (P6 widths into the registry), the engine, the studio face. They wait for the maintainer's yes.
+
+## What I'd like the maintainer to review
+
+### Now, in the mock-up (before the yes)
+Play each one and say "keep" or what feels wrong. The last 10% of a perfect score is usually in these:
+1. **Feel of each object.** Is the drag direction obvious without the tooltip? (glass sideways = fizz, foam up/down =
+   head, drinker along the bar = closeness, head = tipsy, goggles up/down + sideways, tap pull + sideways, lamp swing,
+   chalkboard dots.) Anything too sensitive or too slow?
+2. **The merge.** Does dragging the drinkers together feel like the signature moment? Are the four merge modes
+   (Share, Cheers, Arm in arm, Same round) different enough, and is the coaster the right place to pick them?
+3. **The seven drinks.** Is any drink dull, too harsh or too similar to another? Is a sound missing (e.g. a pure
+   sine / organ, a pluck)?
+4. **Effects on the taps.** Which of Reverb, Delay, Drift, Chorus, Lo-fi, Rowdy are worth keeping? Is the brain
+   shrinking for Reverb funny and readable?
+5. **Presets.** Do the seven presets show the range? Which one should be the default?
+6. **What you missed on the front.** Anything you went to the Back (debug) page for while playing means it should
+   be an object in the bar.
+7. **Too busy?** Is anything distracting while playing (bubbles, sway, crowd, scanlines)?
+
+### Later, in the studio (step 4 review round)
+- How the bar fits a **small panel** and 800×480 (the scene is wide; it will be scaled to fit, like Geode).
+- Two people in the room: both hear and see the same thing when one drags a drinker.
+- Notes from the Piano roll and the song play it like the other instruments; presets save and load.
+- **A/B listening** against the mock-up (below).
+
+## Will the sound be exactly the same in the studio?
+**Very close, not bit-for-bit.** In the studio the sound comes from the Rust engine (as every other instrument),
+not from the mock-up's JavaScript, because the engine is what everyone in the room hears in sync.
+- **The same:** the oscillators (the seven drinks, same anti-aliased waveforms), the merge modes, the three
+  envelopes, the LFOs, the filter with drive. I will port the mock-up's code line by line, so these should sound the
+  same to the ear.
+- **Different, by necessity:** the mock-up's effects use the browser's built-in nodes (the Reverb is a convolution
+  reverb, the Chorus and Drift use delay nodes). The engine has its own Reverb, Delay and Lo-fi already (the ones in
+  the Mixer); Drift, Chorus and Rowdy are new and will be written in Rust. The Reverb is the one most likely to sound
+  different.
+- **How I will check it:** render the same notes and settings in the mock-up and in the engine and compare loudness
+  and brightness per drink, per merge mode and per effect, as a test that fails when they drift apart. Then the
+  maintainer listens to both side by side and says where it's not the same.
+- Things that may get **better**: the engine runs every voice through the same tested code as the other
+  instruments, so no clicks on voice stealing, and the effects follow the song tempo.
+
+## Open questions for the maintainer
+1. Should the Reverb in the studio match the mock-up's (worth extra work), or is the Mixer's Reverb fine?
+2. Is the name VA_BEER final? It breaks the minerals rule (contract N9) on purpose; I'll note it as an exception.
+3. Small panel: show the whole bar scaled down, or zoom in on the two drinkers and hide the wall (chalkboard, taps)?
+4. Keep the on-screen keys and computer keys of the mock-up, or use the studio's own (Opal / Quartz on-screen keys)?
+
+## Next steps for the agent (after the yes)
+0. Move each instrument's P6 width from `DeviceView` into its registry entry.
+1. Engine: `packages/engine/src/devices/vabeer.rs` (new kind), `devices/vabeer.json`, tests incl. the mock-up
+   comparison; rebuild the wasm.
+2. Studio: `packages/studio/src/devices/vabeer/`, skin, registry entry (`noSendKnobs`), hidden back `?vabeerback`,
+   Library chapter, `docs/FEATURES.md`.
+3. Checks: `?e2e=check` at 1024×768 and 1920×1080, a new `?e2e=vabeer` role, review round, docs status.
+   Full plan: the plan file from 2026-12-13 (in the agent's memory).
