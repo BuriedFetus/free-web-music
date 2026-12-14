@@ -41,6 +41,19 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
   the buzz runs up the veins. One-word labels.
 - Also from the artifact: blush became the buzz (a red nose), each drinker has its own beer envelope.
 
+### Round 3 (same night): the bodies do the work
+- **X-ray always on** (the toggle is gone).
+- **Each drinker has their own filter: sunglasses on their face.** Tint = wet/dry (slide them down over the
+  eyes = full tint = wet; up the forehead = clear = dry). Tint colour = cutoff (drag sideways), lens shape =
+  filter type, glint = resonance (click: tiles). Replaces the hanging beer goggles.
+- **Each drinker has their own three effects, inside the body, in the order the sound flows: stomach → heart →
+  brain** (a dotted line shows the flow). Click an organ = the list of effects; drag it up / down = how much.
+  Each effect moves the organ its own way (reverb rings grow out, delay echoes trail, drift wanders, chorus
+  doubles, lo-fi scanlines, rowdy shakes). Replaces the three taps on the wall.
+- The stomach no longer shows the beer envelope (the glass does).
+- Engine note for the studio: each drinker is a separate output with its own filter and effect chain.
+- Open: the maintainer's note "Each effect should …" was cut off; for now an organ's drag = how much.
+
 ## What I'd like the maintainer to review
 
 ### Now, in the mock-up (before the yes)

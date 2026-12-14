@@ -17,7 +17,7 @@
    close to the drinkers. All colours are tokens below (in the studio: --dev-* tokens of the skin). */
 :root{color-scheme:dark;
   --bg:#04050a;--line:#5fd4ff;--ink:#e6f4ff;--mute:#7f93a8;--acc:#ffd166;--lampGlow:rgba(255,209,102,.16);
-  --left:#5fe8d4;--right:#ffa24a;--xray:#9fdcff;--buzz:#ff5a4a;--glass:#cdeeff;--foamLine:#f2f6ff;--foam:#f2f6ff;--foamStout:#e9d2a8;
+  --tintLo:#ff7a2a;--tintHi:#5fd4ff;--left:#5fe8d4;--right:#ffa24a;--xray:#9fdcff;--buzz:#ff5a4a;--glass:#cdeeff;--foamLine:#f2f6ff;--foam:#f2f6ff;--foamStout:#e9d2a8;
   --lager:#ffcf4a;--stout:#c08a5a;--ipa:#ff9a3c;--wheat:#ffe08a;--cider:#c8e85a;--sour:#ff5a8a;--seltzer:#bfeaff;
   --ui:#0a0e16;--uiLine:#1d2a3a;--uiHi:#12202e}
 *{box-sizing:border-box;min-width:0}
@@ -67,7 +67,7 @@ button:focus-visible{outline:2px solid var(--line);outline-offset:2px}
 <body>
 <main>
   <h1>VA_BEER</h1>
-  <p class="lead">Mock-up with sound. Play with <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> … <kbd>K</kbd> (<kbd>Z</kbd> / <kbd>X</kbd> octave, <kbd>Esc</kbd> all off) or the keys below. Everything in the bar is a control: hover it, drag it or click it. The skeleton button shows the drinkers by X-ray.</p>
+  <p class="lead">Mock-up with sound. Play with <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> … <kbd>K</kbd> (<kbd>Z</kbd> / <kbd>X</kbd> octave, <kbd>Esc</kbd> all off) or the keys below. Everything in the bar is a control: hover it, drag it or click it. You see inside the drinkers: their sunglasses are their filter, stomach → heart → brain their effects.</p>
   <div class="flip"><div class="card" id="card">
     <div class="face">
       <div class="scene" id="scene">
@@ -77,7 +77,6 @@ button:focus-visible{outline:2px solid var(--line);outline-offset:2px}
           <button id="dPreset" class="pname" aria-label="Preset">Golden hour</button>
           <button id="dNext" aria-label="Next preset">›</button>
           <button id="dVoice" aria-label="Voices" data-tip="Who drinks|Poly: a round for everyone (8 voices) · Mono: one drinker at a time, glides · Unison: the whole bar sings one note"></button>
-          <button id="dXray" aria-label="X-ray" aria-pressed="false" data-tip="X-ray|See inside the drinkers: brain = reverb, heart = sway, the wave = their drink, belly = their beer, foam and buzz in the veins"><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.6"/><path d="M12 8v9M8 10.5c2 1 6 1 8 0M8 13c2 1 6 1 8 0M8 15.5c2 1 6 1 8 0M12 17l-3 4M12 17l3 4"/></svg></button>
           <button id="dGlide" aria-label="Glide" data-tip="Slide|Drag up / down: how far the glass slides from one note to the next (Mono and Unison)"><span class="fill" id="glideFill"></span><svg viewBox="0 0 24 24"><path d="M3 18h18M6 18l3-9h6l3 9"/><path d="M14 5l4-2"/></svg></button>
         </div>
         <div class="tiles" id="tiles" hidden role="dialog"></div>
@@ -206,7 +205,7 @@ function svfRun(s, x, g, k, morph) { // TPT state-variable filter; morph 0 = low
 class Voice {
   constructor() { this.st = 0; this.note = 60; this.f = 220; this.ft = 220; this.vel = 1; this.det = 0; this.upan = 0; this.age = 0;
     this.amp = env(); this.amp2 = env(); this.foam = env(); this.blush = env(); this.a = new Drinker(); this.b = new Drinker();
-    this.l = [Math.random(), Math.random()]; this.sh = [0, 0]; this.fl = svf(); this.fr = svf(); this.sw = [0, 0]; }
+    this.l = [Math.random(), Math.random()]; this.sh = [0, 0]; this.fa = svf(); this.fb = svf(); this.sw = [0, 0]; }
 }
 const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
 class VaBeer extends AudioWorkletProcessor {
@@ -253,7 +252,9 @@ class VaBeer extends AudioWorkletProcessor {
   all() { for (const v of this.v) { v.st = 0; v.amp.st = 0; v.amp.v = 0; v.amp2.st = 0; v.amp2.v = 0; } this.held = []; }
   coefs(A, D, S, R) { const sr = sampleRate; return { a: 1 / Math.max(1, A * sr), d: Math.exp(-4.6 / Math.max(1, D * sr)), s: S, r: Math.exp(-4.6 / Math.max(1, R * sr)) }; }
   process(_, outs) {
-    const L = outs[0][0], R = outs[0][1] || outs[0][0]; const N = L.length; L.fill(0); if (R !== L) R.fill(0);
+    // two outputs: the left drinker and the right drinker (each goes through their own effects: stomach, heart, brain)
+    const AL = outs[0][0], AR = outs[0][1] || outs[0][0], BL = outs[1] ? outs[1][0] : AL, BR = outs[1] ? outs[1][1] || outs[1][0] : AR, N = AL.length;
+    for (const o of [AL, AR, BL, BR]) o.fill(0);
     if (this.seq.length) { const t = currentFrame; while (this.seq.length && this.seq[0][0] <= t + N) { const [, k, n, vel] = this.seq.shift(); k === 'on' ? this.on(n, vel) : this.off(n); } }
     const P = this.P, inv = 1 / sampleRate;
     const ca = this.coefs(P.aA, P.aD, P.aS, P.aR), cc = this.coefs(P.cA, P.cD, P.cS, P.cR), cf = this.coefs(P.fA, P.fD, P.fS, P.fR), cb = this.coefs(P.bA, P.bD, P.bS, P.bR);
@@ -285,12 +286,15 @@ class VaBeer extends AudioWorkletProcessor {
         if (mm === 3) f2 *= Math.pow(2, m * 19 / 12); // Same round: as they merge, the synced one sweeps up
         const pan = (x) => { const a = (clamp(x, -1, 1) + 1) * Math.PI / 4; return [Math.cos(a), Math.sin(a)]; };
         const pa = pan(-0.85 * sep + v.sw[0] * P.swayPan + v.upan), pb = pan(0.85 * sep + v.sw[1] * P.swayPan + v.upan);
-        const cut = clamp(P.cutHz * Math.pow(2, v.foam.v * P.fOct + lampV * P.lampCut + (v.note - 60) / 12 * P.keytrack), 30, 18000);
-        const g = Math.tan(Math.PI * Math.min(0.45, cut * inv)), k = 2 - 1.95 * P.res, drv = 1 + P.drive * 6;
+        // each drinker wears their own sunglasses: their own filter (cutoff, glint, lens) and how much of it (the tint)
+        const mod = Math.pow(2, v.foam.v * P.fOct + lampV * P.lampCut + (v.note - 60) / 12 * P.keytrack);
+        const gfA = Math.tan(Math.PI * Math.min(0.45, clamp(P.cutHz1 * mod, 30, 18000) * inv)), kA = 2 - 1.95 * P.res1, wA = P.wet1;
+        const gfB = Math.tan(Math.PI * Math.min(0.45, clamp(P.cutHz2 * mod, 30, 18000) * inv)), kB = 2 - 1.95 * P.res2, wB = P.wet2;
+        const drv = 1 + P.drive * 6;
         // each drinker's own volume (the neon scissors), squared so the blade feels even; drive keeps full scale at full scale
         const gA = (P.v1 == null ? 1 : P.v1) ** 2, gB = (P.v2 == null ? 1 : P.v2) ** 2, nd = 1 / Math.tanh(drv);
         // headroom: a resonant filter rings louder than its input, so its input comes down as the glint goes up
-        const rc = VOICE_G / (1 + 2.2 * P.res * P.res);
+        const rcA = VOICE_G / (1 + 2.2 * (P.res1 * wA) ** 2), rcB = VOICE_G / (1 + 2.2 * (P.res2 * wB) ** 2);
         for (let i = s0; i < s0 + n; i++) {
           const e1 = envStep(v.amp, ca), e2 = envStep(v.amp2, cc); envStep(v.foam, cf); envStep(v.blush, cb);
           let a, b;
@@ -303,9 +307,11 @@ class VaBeer extends AudioWorkletProcessor {
           if (drv > 1.01) { ao = Math.tanh(ao * drv) * nd; bo = Math.tanh(bo * drv) * nd; mid = Math.tanh(mid * drv) * nd; }
           // each drinker has its own beer envelope and its own share of the mix
           ao *= e1 * gA; bo *= e2 * gB; mid *= Math.sqrt(e1 * e2 * gA * gB);
-          const l = 0.5 * (ao * pa[0] + bo * pb[0]) + mid * 0.5, r = 0.5 * (ao * pa[1] + bo * pb[1]) + mid * 0.5;
-          const amp = (0.55 + 0.45 * v.vel) * rc;
-          L[i] += svfRun(v.fl, l, g, k, P.morph) * amp; R[i] += svfRun(v.fr, r, g, k, P.morph) * amp;
+          // the merged part (Cheers) is shared half and half; then each drinker through their own sunglasses
+          const xa = ao + mid * 0.5, xb = bo + mid * 0.5, vel = 0.55 + 0.45 * v.vel;
+          const ya = (xa + (svfRun(v.fa, xa, gfA, kA, P.morph1) - xa) * wA) * rcA * vel * 0.5;
+          const yb = (xb + (svfRun(v.fb, xb, gfB, kB, P.morph2) - xb) * wB) * rcB * vel * 0.5;
+          AL[i] += ya * pa[0]; AR[i] += ya * pa[1]; BL[i] += yb * pb[0]; BR[i] += yb * pb[1];
         }
         v.m = m; v.mm = mm;
       }
@@ -314,7 +320,7 @@ class VaBeer extends AudioWorkletProcessor {
     this.wi = (this.wi + 1) & 63;
     // no clipping here: the level is plain gain; the limiter at the end of the chain is the only safety
     const lv = P.level == null ? 0.9 : P.level;
-    for (let i = 0; i < N; i++) { L[i] *= lv; if (R !== L) R[i] *= lv; }
+    for (const o of new Set([AL, AR, BL, BR])) for (let i = 0; i < N; i++) o[i] *= lv;
     if ((this.vizN += N) >= 1024) { this.vizN = 0;
       let amp = 0, amp2 = 0, foam = 0, blush = 0, cnt = 0; for (const v of this.v) if (v.st) { cnt++; amp = Math.max(amp, v.amp.v); amp2 = Math.max(amp2, v.amp2.v); foam = Math.max(foam, v.foam.v); blush = Math.max(blush, v.blush.v); }
       const nv = newest;
@@ -378,9 +384,11 @@ const SCHEMA = [
   ['d2k', 'Right: drink', 0, 6, 1, 3], ['d2h', 'Right: head', 0, 1, 0.01, 0.5], ['d2z', 'Right: fizz', 0, 1, 0.01, 0.4], ['d2g', 'Right: glass', 0, 3, 1, 1], ['d2t', 'Right: tipsy', 0, 1, 0.01, 0.2], ['d2b', 'Right: habit', 0, 3, 1, 1],
   ['dist', 'Closeness', 0, 1, 0.01, 0.3], ['mm', 'Merge', 0, 3, 1, 1], ['v1', 'Left: volume', 0, 1, 0.01, 1], ['v2', 'Right: volume', 0, 1, 0.01, 1],
   ['lamp', 'Lamp swing', 0, 1, 0.01, 0.2], ['lampRate', 'Lamp speed', 0, 4, 1, 1],
-  ['cut', 'Goggles (cutoff)', 0, 1, 0.01, 0.62], ['res', 'Glint (resonance)', 0, 0.95, 0.01, 0.25], ['ftype', 'Lenses', 0, 2, 1, 0],
+  ['cut1', 'Left sunglasses: cutoff', 0, 1, 0.01, 0.62], ['res1', 'Left sunglasses: glint', 0, 0.95, 0.01, 0.25], ['ft1', 'Left sunglasses: lenses', 0, 2, 1, 0], ['wet1', 'Left sunglasses: tint (wet)', 0, 1, 0.01, 1],
+  ['cut2', 'Right sunglasses: cutoff', 0, 1, 0.01, 0.62], ['res2', 'Right sunglasses: glint', 0, 0.95, 0.01, 0.25], ['ft2', 'Right sunglasses: lenses', 0, 2, 1, 0], ['wet2', 'Right sunglasses: tint (wet)', 0, 1, 0.01, 1],
   ['foam', 'Foam amount', 0, 1, 0.01, 0.4], ['blush', 'Buzz amount', 0, 1, 0.01, 0.3],
-  ['t0fx', 'Tap 1', 0, 6, 1, 4], ['t0', 'Tap 1 pull', 0, 1, 0.01, 0.35], ['t1fx', 'Tap 2', 0, 6, 1, 2], ['t1', 'Tap 2 pull', 0, 1, 0.01, 0.25], ['t2fx', 'Tap 3', 0, 6, 1, 1], ['t2', 'Tap 3 pull', 0, 1, 0.01, 0.4],
+  ['a0fx', 'Left stomach (1st effect)', 0, 6, 1, 4], ['a0', 'Left stomach: how much', 0, 1, 0.01, 0.35], ['a1fx', 'Left heart (2nd effect)', 0, 6, 1, 2], ['a1', 'Left heart: how much', 0, 1, 0.01, 0.25], ['a2fx', 'Left brain (3rd effect)', 0, 6, 1, 1], ['a2', 'Left brain: how much', 0, 1, 0.01, 0.4],
+  ['b0fx', 'Right stomach (1st effect)', 0, 6, 1, 4], ['b0', 'Right stomach: how much', 0, 1, 0.01, 0.35], ['b1fx', 'Right heart (2nd effect)', 0, 6, 1, 2], ['b1', 'Right heart: how much', 0, 1, 0.01, 0.25], ['b2fx', 'Right brain (3rd effect)', 0, 6, 1, 1], ['b2', 'Right brain: how much', 0, 1, 0.01, 0.4],
   ['vmode', 'Voices', 0, 2, 1, 0], ['glide', 'Glide', 0, 1, 0.01, 0.15],
   // the three envelopes (drawn on the chalkboard)
   ['aA', 'Left beer: fill (A)', 0.001, 4, 0.001, 0.01, 'Envelopes (chalkboard)'], ['aD', 'Left beer: first sips (D)', 0.01, 4, 0.01, 0.6], ['aS', 'Left beer: what is left (S)', 0, 1, 0.01, 0.7], ['aR', 'Left beer: finish (R)', 0.01, 8, 0.01, 0.6],
@@ -409,7 +417,8 @@ function compute(s = S) {
     swayPitch: s.L_tipsyPitch, swayPan: s.L_tipsyPan, swayHead: s.L_tipsyHead,
     dist: s.dist, mm: s.mm, v1: s.v1, v2: s.v2,
     lampDepth: s.lamp, lampHz: (BPM / 60) * LAMP_RATES[s.lampRate][1], lampCut: s.L_lampCut, lampDist: s.L_lampDist,
-    cutHz: 40 * Math.pow(2, s.cut * 9), res: s.res, morph: [0, 0.5, 1][s.ftype], drive: s.drive, keytrack: s.keytrack,
+    cutHz1: 40 * Math.pow(2, s.cut1 * 9), res1: s.res1, morph1: [0, 0.5, 1][s.ft1], wet1: s.wet1,
+    cutHz2: 40 * Math.pow(2, s.cut2 * 9), res2: s.res2, morph2: [0, 0.5, 1][s.ft2], wet2: s.wet2, drive: s.drive, keytrack: s.keytrack,
     aA: s.aA, aD: s.aD, aS: s.aS, aR: s.aR, cA: s.cA, cD: s.cD, cS: s.cS, cR: s.cR, fA: s.fA, fD: s.fD, fS: s.fS, fR: s.fR, fOct: s.foam * s.L_foamOct,
     bA: s.bA, bD: s.bD, bS: s.bS, bR: s.bR, bAmt: s.blush, blushHead: s.L_blushHead, blushDist: s.L_blushDist,
     vmode: s.vmode, glide: s.glide * 0.8, uni: s.uni, level: s.level,
@@ -427,7 +436,11 @@ const PRESETS = [
 ];
 let presetI = 0;
 // a preset that only sets the left beer envelope gives the right drinker the same one
-const presetVals = (i) => { const p = { ...PRESETS[i][1] }; for (const x of 'ADSR') if (p['a' + x] != null && p['c' + x] == null) p['c' + x] = p['a' + x]; return { ...DEFAULTS, ...p }; };
+// presets written with one filter (cut, res, ftype) and one effect chain (t0fx…) give both drinkers the same
+const presetVals = (i) => { const p = { ...PRESETS[i][1] }; for (const x of 'ADSR') if (p['a' + x] != null && p['c' + x] == null) p['c' + x] = p['a' + x];
+  for (const [from, to] of [['cut', 'cut'], ['res', 'res'], ['ftype', 'ft']]) if (p[from] != null) { p[to + '1'] ??= p[from]; p[to + '2'] ??= p[from]; delete p[from]; }
+  for (let j = 0; j < 3; j++) for (const x of ['fx', '']) { const k = 't' + j + x; if (p[k] != null) { p['a' + j + x] ??= p[k]; p['b' + j + x] ??= p[k]; delete p[k]; } }
+  return { ...DEFAULTS, ...p }; };
 
 /* ======================================================================================================
    SOUND 2/2: the three taps (an effect chain in WebAudio; in the studio they are part of the engine).
@@ -482,19 +495,22 @@ function makeFx(ctx, type) {
   } else { wet.gain.value = 0; }
   return fx;
 }
-/** Builds the whole sound in a context (live or offline): worklet → 3 taps → limiter (the only safety) → out. */
+/** Builds the whole sound in a context (live or offline): worklet (two drinkers) → each drinker's 3 effects → limiter (the only safety) → out. */
 function buildChain(ctx, P, seq, bypass = false) {
-  const node = new AudioWorkletNode(ctx, 'vabeer', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { P, seq } });
+  const node = new AudioWorkletNode(ctx, 'vabeer', { numberOfInputs: 0, numberOfOutputs: 2, outputChannelCount: [2, 2], processorOptions: { P, seq } });
   const comp = new AudioWorkletNode(ctx, 'vabeer-limit', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { bypass } });
   const master = ctx.createGain(); master.gain.value = 1; comp.connect(master).connect(ctx.destination);
-  const chain = { node, comp, master, taps: [null, null, null] };
+  // each drinker: stomach → heart → brain (three effects), then both into the limiter
+  const chain = { node, comp, master, fx: [[null, null, null], [null, null, null]] };
   chain.wire = (s) => {
-    node.disconnect(); for (const t of chain.taps) if (t) t.out.disconnect();
-    for (let i = 0; i < 3; i++) { const want = s[`t${i}fx`]; if (!chain.taps[i] || chain.taps[i].type !== want) chain.taps[i] = makeFx(ctx, want); }
-    let prev = node; for (const t of chain.taps) { prev.connect(t.inp); prev = t.out; } prev.connect(comp);
+    node.disconnect(); for (const side of chain.fx) for (const t of side) if (t) t.out.disconnect();
+    for (let d = 0; d < 2; d++) {
+      for (let i = 0; i < 3; i++) { const want = s['ab'[d] + i + 'fx']; if (!chain.fx[d][i] || chain.fx[d][i].type !== want) chain.fx[d][i] = makeFx(ctx, want); }
+      node.connect(chain.fx[d][0].inp, d); for (let i = 0; i < 2; i++) chain.fx[d][i].out.connect(chain.fx[d][i + 1].inp); chain.fx[d][2].out.connect(comp);
+    }
     chain.set(s);
   };
-  chain.set = (s) => { chain.taps.forEach((t, i) => { t.set(s[`t${i}`], s); t.first = false; }); };
+  chain.set = (s) => { chain.fx.forEach((side, d) => side.forEach((t, i) => { t.set(s['ab'[d] + i], s); t.first = false; })); };
   return chain;
 }
 
@@ -514,7 +530,7 @@ async function start() {
 let sendT = 0, wiredSig = '';
 function changed() {
   if (live) {
-    const sig = `${S.t0fx},${S.t1fx},${S.t2fx}`;
+    const sig = ['a0fx', 'a1fx', 'a2fx', 'b0fx', 'b1fx', 'b2fx'].map((k) => S[k]).join();
     if (sig !== wiredSig) { wiredSig = sig; live.wire(S); } else live.set(S);
     const now = performance.now(); if (now - sendT > 15) { sendT = now; live.node.port.postMessage({ t: 'p', p: compute() }); } else { clearTimeout(changed.tm); changed.tm = setTimeout(() => live && live.node.port.postMessage({ t: 'p', p: compute() }), 20); }
   }
@@ -534,8 +550,7 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 const css = getComputedStyle(document.documentElement);
 const C = new Proxy({}, { get: (_, k) => css.getPropertyValue('--' + k).trim() || '#f0f' });
 const viz = { amp: 0, amp2: 0, foam: 0, blush: 0, cnt: 0, lamp: 0, sw: [0, 0], m: 0, wa: new Float32Array(64), wb: new Float32Array(64), at: 0 };
-const anim = { amp: 0, amp2: 0, foam: 0, blush: 0, lamp: 0, sw: [0, 0], t: 0, xr: 0 };
-const ui = { xray: false }; // a way of looking, not a sound setting: not saved in presets
+const anim = { amp: 0, amp2: 0, foam: 0, blush: 0, lamp: 0, sw: [0, 0], t: 0 };
 let hits = [];
 const bubbles = [[], []], talks = [];
 function spawnTalk() { talks.push({ t: performance.now(), side: Math.random() < 0.5 ? 0 : 1 }); if (talks.length > 12) talks.shift(); }
@@ -565,7 +580,9 @@ function neon(col, w = 2, glow = 10, a = 1) { ctx.strokeStyle = col; ctx.fillSty
 function plain() { ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.setLineDash([]); }
 const vol = (i) => S[i ? 'v2' : 'v1']; // the blade: 0..1
 const heard = (i) => vol(i) ** 2;       // how much of drinker i you hear
-function fxOn(type) { let a = 0; for (let i = 0; i < 3; i++) if (S[`t${i}fx`] === type) a = Math.max(a, S[`t${i}`]); return a; }
+/** How much of an effect a drinker has (in any of their organs); fxOn: either drinker. */
+function fxSide(type, d) { let a = 0; for (let i = 0; i < 3; i++) if (S['ab'[d] + i + 'fx'] === type) a = Math.max(a, S['ab'[d] + i]); return a; }
+const fxOn = (type) => Math.max(fxSide(type, 0), fxSide(type, 1));
 function label(text, x, y, col = C.mute, align = 'center') { ctx.save(); plain(); ctx.fillStyle = col; ctx.font = '500 13px Saira, system-ui, sans-serif'; ctx.textAlign = align; ctx.fillText(text.toUpperCase().split('').join(String.fromCharCode(8202)), x, y); ctx.restore(); }
 
 function draw(now) {
@@ -573,7 +590,6 @@ function draw(now) {
   const k = 1 - Math.exp(-dt * 18);
   for (const key of ['amp', 'amp2', 'foam', 'blush', 'lamp']) anim[key] += (viz[key] - anim[key]) * k;
   anim.sw[0] += (viz.sw[0] - anim.sw[0]) * k; anim.sw[1] += (viz.sw[1] - anim.sw[1]) * k;
-  anim.xr += ((ui.xray ? 1 : 0) - anim.xr) * (1 - Math.exp(-dt * 10));
   if (!viz.cnt && now - viz.at > 200) { viz.amp *= 0.9; viz.amp2 *= 0.9; viz.foam *= 0.9; viz.blush *= 0.9; }
   const sc = cv.width / W; ctx.setTransform(sc, 0, 0, sc, 0, 0);
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
@@ -582,14 +598,12 @@ function draw(now) {
   const drift = fxOn(3);
   ctx.save();
   if (drift) { ctx.translate(800, 450); ctx.rotate(Math.sin(anim.t * 1.1) * drift * 0.015); ctx.translate(-800, -450); }
-  drawRoom(G); drawBoard(); drawTaps(G); drawLamp(G); drawGoggles();
+  drawRoom(G); drawBoard(); drawLamp(G);
   const crowd = fxOn(4); if (crowd) drawCrowd(crowd);
   drawDrinker(G, 0); drawDrinker(G, 1);
   drawCounter(G); drawGlass(G, 0); drawGlass(G, 1); drawMerge(G);
   drawTalk(G);
   ctx.restore();
-  // beer goggles: the lower the cutoff, the dimmer the world
-  const haze = (1 - S.cut) * 0.5; if (haze > 0.01) { ctx.fillStyle = C.bg; ctx.globalAlpha = haze * 0.6; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
   const lofi = fxOn(5); if (lofi) { ctx.globalAlpha = lofi * 0.14; ctx.fillStyle = C.line; for (let y = 0; y < H; y += 6) ctx.fillRect(0, y, W, 1.5); ctx.globalAlpha = 1; }
   if (drag && drag.hit.preview) drag.hit.preview();
   requestAnimationFrame(draw);
@@ -683,53 +697,6 @@ function drawLamp(G) {
     drag: (d) => { S.lamp = clamp(Math.abs(d.x - 800) / 230); }, click: (pt) => openTiles(pt, LAMP_RATES.map(([n], i) => ({ label: n, on: S.lampRate === i, pick: () => (S.lampRate = i), icon: 'lamp' + i }))) });
 }
 
-/* ---------- the beer goggles: the filter ---------- */
-function drawGoggles() {
-  const hx = 560, x = hx, y = 104 + (1 - S.cut) * 110;
-  neon(C.line, 1, 0, 0.6); line([[hx, 60], [x, y - 22]]); circle(hx, 60, 3); ctx.fill(); plain();
-  const lens = (cx) => { ctx.beginPath();
-    if (S.ftype === 0) ctx.arc(cx, y, 22, 0, Math.PI * 2);
-    else if (S.ftype === 1) { ctx.moveTo(cx, y + 20); ctx.bezierCurveTo(cx - 33, y - 2, cx - 15, y - 28, cx, y - 11); ctx.bezierCurveTo(cx + 15, y - 28, cx + 33, y - 2, cx, y + 20); }
-    else { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 10 : 25; ctx.lineTo(cx + Math.cos(a) * r, y + Math.sin(a) * r); } ctx.closePath(); } };
-  for (const cx of [x - 28, x + 28]) { lens(cx); ctx.fillStyle = C.bg; ctx.fill(); neon(C.glass, 2, 10); ctx.stroke(); plain(); }
-  neon(C.glass, 2, 6); ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.quadraticCurveTo(x, y - 7, x + 6, y); ctx.stroke(); plain();
-  const gl = S.res; if (gl > 0.02) { neon(C.acc, 1.6, 12); for (const cx of [x - 36, x + 20]) { const r = 4 + gl * 16; line([[cx - r, y - 10], [cx + r, y - 10]]); line([[cx, y - 10 - r], [cx, y - 10 + r]]); } plain(); }
-  hits.push({ cx: x, cy: y, r: 58, cursor: 'move',
-    tip: `Beer goggles (the filter)|Pull them down: duller (lower cutoff) · sideways: more glint (resonance) · click: the lenses (${FILTERS[S.ftype].split(' (')[0]})`,
-    drag: (d, st) => { S.cut = clamp(st.cut - (d.y - st.y0) / 300); S.res = clamp(st.res + (d.x - st.x0) / 300, 0, 0.95); }, start: () => ({ cut: S.cut, res: S.res }),
-    click: (pt) => openTiles(pt, FILTERS.map((n, i) => ({ label: n.split(' (')[1].replace(')', ''), tip: n, on: S.ftype === i, pick: () => (S.ftype = i), icon: 'lens' + i }))) });
-}
-
-/* ---------- the three taps: the effect stack ---------- */
-const TAP_X = [1190, 1316, 1442], TAP_Y = 150;
-function drawTaps(G) {
-  neon(C.acc, 2, 8, 0.8); line([[1120, TAP_Y], [1510, TAP_Y]]); line([[1120, TAP_Y + 8], [1510, TAP_Y + 8]]); plain();
-  for (const i of [0, 1, 2]) {
-    let x = TAP_X[i]; if (drag && drag.hit.tap === i && drag.st.mode === 'move') x = drag.st.tx;
-    const a = S[`t${i}`], fx = S[`t${i}fx`], ang = a * 1.1;
-    neon(C.acc, 1.6, 6, 0.8); rr(x - 7, TAP_Y + 8, 14, 34, 4); ctx.stroke();
-    if (a > 0.02 && fx) { neon(C.lager, 2 + a * 4, 14, 0.5 + a * 0.5); line([[x, TAP_Y + 44], [x, TAP_Y + 84]]); }
-    neon(C.acc, 1.4, 4, 0.6); line([[x - 24, TAP_Y + 90], [x + 24, TAP_Y + 90]]);
-    ctx.save(); ctx.translate(x, TAP_Y - 4); ctx.rotate(ang);
-    neon(fx ? C.acc : C.mute, 2, fx ? 10 : 0, fx ? 1 : 0.6); rr(-10, -104, 20, 104, 8); ctx.fillStyle = C.bg; ctx.fill(); ctx.stroke();
-    ctx.restore(); plain();
-    const bx = x + Math.sin(ang) * 112, by = TAP_Y - 4 - Math.cos(ang) * 112;
-    circle(bx, by, 24); ctx.fillStyle = C.bg; ctx.fill(); neon(fx ? C.line : C.mute, 1.8, fx ? 10 : 0, fx ? 1 : 0.6); ctx.stroke(); plain();
-    drawFxIcon(fx, bx, by, 14);
-    hits.push({ x: x - 26, y: TAP_Y - 116, w: 52, h: 160, cursor: 'grab', tap: i,
-      tip: `Tap ${i + 1}: ${FX[fx]}|Pull it down: more ${FX[fx].toLowerCase()} · drag sideways: change the order (left plays first) · ${Math.round(a * 100)}%`,
-      start: () => ({ a: S[`t${i}`] }),
-      drag: (d, st) => {
-        if (!st.mode) st.mode = Math.abs(d.x - st.x0) > Math.abs(d.y - st.y0) + 6 ? 'move' : Math.abs(d.y - st.y0) > 6 ? 'pull' : null;
-        if (st.mode === 'pull') S[`t${i}`] = clamp(st.a + (d.y - st.y0) / 160);
-        if (st.mode === 'move') st.tx = clamp(d.x, 1140, 1490);
-      },
-      end: (d, st) => { if (st.mode === 'move') { const j = TAP_X.map((tx) => Math.abs(tx - st.tx)).reduce((b, v, k, arr) => (v < arr[b] ? k : b), 0); if (j !== i) swapTaps(i, j); } } });
-    hits.push({ cx: bx, cy: by, r: 28, cursor: 'pointer', tip: `Tap ${i + 1}: ${FX[fx]}|${FX_TIP[fx]} · click: pick the effect`,
-      click: (pt) => openTiles(pt, FX.map((n, j) => ({ label: n, tip: FX_TIP[j], on: fx === j, pick: () => (S[`t${i}fx`] = j), icon: 'fx' + j }))) });
-  }
-}
-function swapTaps(i, j) { for (const s of ['fx', '']) { const a = S[`t${i}${s}`]; S[`t${i}${s}`] = S[`t${j}${s}`]; S[`t${j}${s}`] = a; } }
 function drawFxIcon(fx, x, y, r, g = ctx) {
   g.save(); g.strokeStyle = C.ink; g.fillStyle = C.ink; g.lineWidth = 2; g.lineCap = 'round';
   g.beginPath();
@@ -749,16 +716,56 @@ function drawCrowd(a) {
 }
 const G0 = () => geo().backY;
 
-/* ---------- the drinkers: the oscillators. Two crystal figures in neon lines; X-ray shows what moves them ---------- */
+/* ---------- the drinkers: the oscillators. Two crystal figures, always seen by X-ray: inside each one are their
+   own sunglasses (their filter) and their own three effects, in the order the sound flows: stomach → heart → brain ---------- */
+const ORGANS = ['stomach', 'heart', 'brain'];
+const spots = {}; // where the clickable parts were drawn last frame (the self-test drags them)
 function headShape(i, R) { // left: a flat-topped crystal; right: a pointed one with a spiky crown
   const pts = [];
   if (i) { for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + k * Math.PI / 3; pts.push([Math.cos(a) * R, Math.sin(a) * R * 1.02]); } pts[0] = [0, -R * 1.18]; }
   else { for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + Math.PI / 6 + k * Math.PI / 3; pts.push([Math.cos(a) * R, Math.sin(a) * R]); } }
   return pts;
 }
+/** One organ's outline as a path, centred on (cx, cy), size u. */
+function organPath(kind, cx, cy, u, wob = 0) {
+  ctx.beginPath();
+  if (kind === 0) ctx.ellipse(cx, cy, u * 1.9, u, 0, 0, Math.PI * 2); // stomach
+  else if (kind === 1) { const h = u; ctx.moveTo(cx, cy + h); ctx.bezierCurveTo(cx - h * 1.6, cy, cx - h * 0.8, cy - h * 1.2, cx, cy - h * 0.4); ctx.bezierCurveTo(cx + h * 0.8, cy - h * 1.2, cx + h * 1.6, cy, cx, cy + h); } // heart
+  else { for (let a = 0; a <= 28; a++) { const t = a / 28 * Math.PI * 2, r = u * (0.86 + 0.14 * Math.sin(t * 7 + wob)); a ? ctx.lineTo(cx + Math.cos(t) * r * 1.2, cy + Math.sin(t) * r * 0.82) : ctx.moveTo(cx + Math.cos(t) * r * 1.2, cy + Math.sin(t) * r * 0.82); } ctx.closePath(); } // brain
+}
+/** An organ holding an effect: its glow is how much, its motion is which effect. */
+function drawOrgan(kind, cx, cy, u, fx, amt, side) {
+  const t = anim.t, on = fx > 0, a = on ? 0.35 + 0.65 * amt : 0.3, col = on ? C.xray : C.mute, s = side ? 1 : -1;
+  ctx.save();
+  ctx.fillStyle = C.bg; organPath(kind, cx, cy, u); ctx.globalAlpha = 0.7; ctx.fill(); ctx.globalAlpha = 1;
+  if (on && amt > 0.01) {
+    if (fx === 1) { for (let r = 0; r < 3; r++) { const k = (t * 0.5 + r / 3) % 1; neon(col, 1.2, 8, a * (1 - k)); organPath(kind, cx, cy, u * (1 + k * (0.3 + amt * 0.9))); ctx.stroke(); } } // reverb: the room grows out of it
+    else if (fx === 2) { const n = 1 + Math.round(amt * 4); for (let r = n; r >= 1; r--) { neon(col, 1.2, 6, a * Math.pow(0.6, r)); organPath(kind, cx - s * r * u * 0.45, cy - r * 3, u); ctx.stroke(); } } // delay: echoes trail behind
+    else if (fx === 3) { ctx.translate(Math.sin(t * 1.7) * u * 0.25 * amt, Math.cos(t * 1.3) * u * 0.12 * amt); } // drift: it wanders
+    else if (fx === 4) { for (const d of [-1, 1]) { neon(col, 1.2, 6, a * 0.6); organPath(kind, cx + d * u * 0.22 * amt * (1 + 0.4 * Math.sin(t * 2.4 + d)), cy, u); ctx.stroke(); } } // chorus: friends alongside
+    else if (fx === 6) { ctx.translate((Math.random() - 0.5) * u * 0.12 * amt, (Math.random() - 0.5) * u * 0.12 * amt); } // rowdy: it shakes
+  }
+  neon(col, on ? 2 : 1.4, on ? 6 + 14 * amt : 0, a); if (!on) ctx.setLineDash([4, 6]);
+  organPath(kind, cx, cy, u, t * 0.6); ctx.stroke(); plain();
+  if (on && fx === 5 && amt > 0.01) { ctx.save(); organPath(kind, cx, cy, u); ctx.clip(); neon(col, 1, 0, a * 0.5); for (let y = cy - u * 1.2; y < cy + u * 1.2; y += 5) line([[cx - u * 2, y], [cx + u * 2, y]]); ctx.restore(); plain(); } // lo-fi: scanlines
+  if (on && fx === 6 && amt > 0.01) { neon(C.acc, 1.4, 8, a); for (let q = 0; q < 5; q++) { const an = q / 5 * Math.PI * 2 + t * 3, r0 = u * 1.25, r1 = r0 + u * 0.5 * amt * Math.random(); line([[cx + Math.cos(an) * r0, cy + Math.sin(an) * r0 * 0.8], [cx + Math.cos(an) * r1, cy + Math.sin(an) * r1 * 0.8]]); } plain(); }
+  drawFxIcon(fx, cx, cy, Math.min(12, u * 0.6));
+  ctx.restore();
+}
+function organHit(i, j, x, y, r) {
+  const key = 'ab'[i] + j, fx = S[key + 'fx'], amt = S[key], side = i ? 'Right' : 'Left';
+  spots['organ' + i + j] = { x, y };
+  hits.push({ cx: x, cy: y, r, cursor: 'ns-resize',
+    tip: `${side} ${ORGANS[j]}: ${FX[fx]}${fx ? ' ' + Math.round(amt * 100) + '%' : ''}|Effect ${j + 1} of 3 (the sound flows stomach → heart → brain) · drag up / down: how much · click: pick the effect`,
+    start: () => ({ a: S[key] }), drag: (d, st) => { S[key] = clamp(st.a - (d.y - st.y0) / 140); },
+    click: (pt) => openTiles(pt, FX.map((n, k) => ({ label: n, tip: FX_TIP[k], on: fx === k, pick: () => { S[key + 'fx'] = k; if (k && S[key] < 0.05) S[key] = 0.4; }, icon: 'fx' + k }))) });
+}
+const fxLabel = (i, j) => { const key = 'ab'[i] + j, fx = S[key + 'fx']; return fx ? `${FX[fx]} ${Math.round(S[key] * 100)}%` : 'empty'; };
+const TINT_GLINT = [['None', 0], ['A little', 0.3], ['Lots', 0.6], ['Mirror', 0.85]];
+
 function drawDrinker(G, i) {
   const x = i ? G.x2 : G.x1, s = i ? -1 : 1, tipsy = S[i ? 'd2t' : 'd1t'], hab = S[i ? 'd2b' : 'd1b'], sw = anim.sw[i];
-  const col = sideCol(i), xr = anim.xr, R = HEAD_R;
+  const col = sideCol(i), R = HEAD_R, n = i + 1;
   const idle = Math.sin(anim.t * (0.8 + i * 0.2)) * tipsy;
   let tilt = (live ? sw * 0.5 : idle * 0.4) + s * S.dist * 0.08, bob = 0;
   if (hab === 1) { tilt *= 0.3; bob = (live ? sw : idle) * 10; }
@@ -766,104 +773,110 @@ function drawDrinker(G, i) {
   if (hab === 3) bob = (live ? sw : idle) * -14;
   const bodyY = G.bodyY + (hab === 2 ? bob : 0), neckY = bodyY - 6, headY = G.headY + bob;
   const lit = 0.45 + 0.55 * heard(i); // a quieter drinker glows less (the LED blade)
-  const amp = i ? anim.amp2 : anim.amp, k = S[i ? 'd2k' : 'd1k'];
-  // torso: a faceted crystal, its bottom hidden behind the counter
+  const amp = i ? anim.amp2 : anim.amp;
+  const pivot = [x, headY + R * 0.7], toWorld = (px, py) => [pivot[0] + Math.cos(tilt) * px - Math.sin(tilt) * (py - R * 0.7), pivot[1] + Math.sin(tilt) * px + Math.cos(tilt) * (py - R * 0.7)];
+  // torso: a see-through crystal, its bottom hidden behind the counter
   const T = [[-112, bodyY + 18], [-78, bodyY - 6], [78, bodyY - 6], [112, bodyY + 18], [126, G.backY + 20], [-126, G.backY + 20]].map(([a, b]) => [x + a, b]);
-  poly(T); ctx.fillStyle = C.bg; ctx.globalAlpha = 1 - 0.55 * xr; ctx.fill(); plain();
-  neon(xr > 0.5 ? C.xray : col, 2, 10 * lit, lit); poly(T); ctx.stroke();
-  ctx.globalAlpha = 0.35 * lit * (1 - xr); line([[x - 78, bodyY - 6], [x - 20, bodyY + 70], [x - 126, G.backY + 20]]); line([[x - 20, bodyY + 70], [x + 112, bodyY + 18]]); plain();
+  poly(T); ctx.fillStyle = C.bg; ctx.globalAlpha = 0.45; ctx.fill(); plain();
+  neon(C.xray, 2, 10 * lit, lit); poly(T); ctx.stroke(); plain();
   // arm towards the glass
   const gx = i ? G.g2 : G.g1, gs = S[i ? 'd2g' : 'd1g'], hy = G.counterY - GLASS_H[gs] * 0.45, hx = gx - s * (GLASS_W[gs] / 2 + 6);
-  neon(xr > 0.5 ? C.xray : col, 2, 8 * lit, lit); line([[x + s * 100, bodyY + 30], [x + s * 128, bodyY + 120], [hx, hy]]); circle(hx, hy, 9); ctx.stroke(); plain();
-  // reverb from the outside: head space rings
-  const rev = fxOn(1);
-  if (rev && xr < 0.99) { neon(C.acc, 1.2, 6, rev * 0.5 * (1 - xr)); for (let r = 1; r <= 3; r++) { circle(x + Math.sin(tilt) * 60, headY, R + 18 + r * 24 * rev); ctx.stroke(); } plain(); }
-  // the neck: in X-ray, the foam rises up it as bubbles (the filter envelope)
-  neon(xr > 0.5 ? C.xray : col, 2, 6 * lit, lit); line([[x - 18, neckY], [x - 14, headY + R * 0.7]]); line([[x + 18, neckY], [x + 14, headY + R * 0.7]]); plain();
-  if (xr > 0.01) drawInside(G, i, x, bodyY, headY, tilt, lit, xr);
-  // head
-  ctx.save(); ctx.translate(x, headY + R * 0.7); ctx.rotate(tilt); ctx.translate(0, -R * 0.7);
+  neon(C.xray, 2, 8 * lit, lit); line([[x + s * 100, bodyY + 30], [x + s * 128, bodyY + 120], [hx, hy]]); circle(hx, hy, 9); ctx.stroke(); plain();
+  // neck
+  neon(C.xray, 2, 6 * lit, lit); line([[x - 18, neckY], [x - 14, headY + R * 0.7]]); line([[x + 18, neckY], [x + 14, headY + R * 0.7]]); plain();
+  // the head (drawn under the organs that sit in it)
+  ctx.save(); ctx.translate(pivot[0], pivot[1]); ctx.rotate(tilt); ctx.translate(0, -R * 0.7);
   const hp = headShape(i, R);
-  poly(hp); ctx.fillStyle = C.bg; ctx.globalAlpha = 1 - 0.6 * xr; ctx.fill(); plain();
-  neon(xr > 0.5 ? C.xray : col, 2.2, 12 * lit, lit); poly(hp); ctx.stroke();
-  ctx.globalAlpha = 0.35 * lit * (1 - xr); line([hp[0], [0, -R * 0.2], hp[3]]); line([[0, -R * 0.2], hp[i ? 5 : 4]]); plain();
-  if (i) { neon(col, 1.6, 8 * lit, lit * (1 - xr * 0.7)); line([[-R * 0.5, -R * 0.86], [-R * 0.36, -R * 1.22], [-R * 0.2, -R * 0.98], [0, -R * 1.38], [R * 0.2, -R * 0.98], [R * 0.36, -R * 1.22], [R * 0.5, -R * 0.86]]); plain(); }
-  else { neon(col, 1.6, 8 * lit, lit * (1 - xr * 0.7)); line([[-R * 0.95, -R * 0.42], [R * 0.95, -R * 0.42]]); line([[-R * 0.62, -R * 0.42], [-R * 0.5, -R * 0.86], [R * 0.5, -R * 0.86], [R * 0.62, -R * 0.42]]); plain(); }
-  if (xr > 0.01) drawBrain(i, R, rev, lit, xr);
-  // face: the mouth sings with the beer (the amp envelope), eyes squint when it's full
-  const singing = held.size > 0 && amp * heard(i) > 0.05;
-  neon(xr > 0.5 ? C.xray : col, 2, 6 * lit, lit * (1 - xr * 0.5));
-  for (const ex of [-R * 0.3, R * 0.3]) { if (amp > 0.6) { ctx.beginPath(); ctx.moveTo(ex - 9, 4); ctx.quadraticCurveTo(ex, -4, ex + 9, 4); ctx.stroke(); } else { ctx.beginPath(); ctx.ellipse(ex, 2, 4.5, 6.5, 0, 0, 7); ctx.fill(); } }
-  if (singing) { ctx.beginPath(); ctx.ellipse(0, R * 0.42, 9 + amp * 3, 4 + amp * 10, 0, 0, 7); ctx.stroke(); } else { ctx.beginPath(); ctx.moveTo(-12, R * 0.38); ctx.quadraticCurveTo(0, R * 0.46, 12, R * 0.38); ctx.stroke(); }
-  plain();
-  // the buzz (the mod envelope): a red nose that glows
-  const bl = clamp(0.06 + anim.blush * S.blush * 1.3);
-  circle(0, R * 0.16, 7); neon(C.buzz, 1.6, 18 * bl, 0.25 + bl * 0.75); ctx.globalAlpha = bl; ctx.fill(); ctx.globalAlpha = 0.25 + bl * 0.75; ctx.stroke(); plain();
+  poly(hp); ctx.fillStyle = C.bg; ctx.globalAlpha = 0.4; ctx.fill(); plain();
+  neon(C.xray, 2.2, 12 * lit, lit); poly(hp); ctx.stroke(); plain();
+  if (i) { neon(col, 1.6, 8 * lit, lit * 0.5); line([[-R * 0.5, -R * 0.86], [-R * 0.36, -R * 1.22], [-R * 0.2, -R * 0.98], [0, -R * 1.38], [R * 0.2, -R * 0.98], [R * 0.36, -R * 1.22], [R * 0.5, -R * 0.86]]); plain(); }
   ctx.restore();
-  const headX = x + Math.sin(tilt) * R * 0.7;
-  // rowdy: shout lines
-  const rowdy = fxOn(6); if (rowdy && held.size) { neon(C.acc, 2, 10); for (let q = 0; q < 4; q++) { const a = (i ? -0.3 : Math.PI + 0.3) + (q - 1.5) * 0.25, r0 = R + 12, r1 = r0 + rowdy * 60 * (0.6 + Math.random() * 0.4); line([[headX + Math.cos(a) * r0, headY + 20 + Math.sin(a) * r0], [headX + Math.cos(a) * r1, headY + 20 + Math.sin(a) * r1]]); } plain(); }
+  // inside: skeleton, the drink's wave, foam and buzz, and the flow of the effects
+  const st = { x: x - s * 28, y: G.backY - 46 }, ht = { x: x - s * 40, y: bodyY + 50 };
+  const brainL = [0, -R * 0.5], brainW = toWorld(brainL[0], brainL[1]);
+  drawInside(G, i, x, bodyY, headY, tilt, lit);
+  // the flow: stomach → heart → brain, a dotted line with the sound moving up it
+  neon(col, 3, 12, 0.85 * lit); ctx.setLineDash([2, 9]); ctx.lineCap = 'round'; ctx.lineDashOffset = -anim.t * 40;
+  ctx.beginPath(); ctx.moveTo(st.x, st.y - 26); ctx.quadraticCurveTo(st.x - s * 40, (st.y + ht.y) / 2, ht.x, ht.y + 24); ctx.moveTo(ht.x, ht.y - 12); ctx.quadraticCurveTo(x - s * 4, neckY, brainW[0], brainW[1] + R * 0.3); ctx.stroke();
+  ctx.lineDashOffset = 0; ctx.lineCap = 'butt'; plain();
+  drawOrgan(0, st.x, st.y, 26, S['ab'[i] + '0fx'], S['ab'[i] + '0'], i);
+  drawOrgan(1, ht.x, ht.y, 25, S['ab'[i] + '1fx'], S['ab'[i] + '1'], i);
+  // head contents: brain, face, sunglasses
+  ctx.save(); ctx.translate(pivot[0], pivot[1]); ctx.rotate(tilt); ctx.translate(0, -R * 0.7);
+  drawOrgan(2, brainL[0], brainL[1], R * 0.27, S['ab'[i] + '2fx'], S['ab'[i] + '2'], i);
+  // eyes (seen through the sunglasses when they are clear), nose = the buzz, mouth sings with the beer
+  const singing = held.size > 0 && amp * heard(i) > 0.05;
+  neon(col, 2, 6 * lit, lit);
+  for (const ex of [-R * 0.3, R * 0.3]) { ctx.beginPath(); ctx.ellipse(ex, R * 0.08, 4.5, 6, 0, 0, 7); ctx.fill(); }
+  if (singing) { ctx.beginPath(); ctx.ellipse(0, R * 0.6, 8 + amp * 3, 3 + amp * 9, 0, 0, 7); ctx.stroke(); } else { ctx.beginPath(); ctx.moveTo(-11, R * 0.56); ctx.quadraticCurveTo(0, R * 0.64, 11, R * 0.56); ctx.stroke(); }
+  plain();
+  const bl = clamp(0.06 + anim.blush * S.blush * 1.3);
+  circle(0, R * 0.36, 6); neon(C.buzz, 1.6, 18 * bl, 0.25 + bl * 0.75); ctx.globalAlpha = bl; ctx.fill(); ctx.globalAlpha = 0.25 + bl * 0.75; ctx.stroke(); plain();
+  // sunglasses = their filter. Tint = how much (wet: full tint over the eyes; dry: clear, pushed up the forehead).
+  // Colour of the tint = cutoff (warm = duller, cool = brighter). Lens shape = the filter type. Glint = resonance.
+  const wet = S['wet' + n], cut = S['cut' + n], res = S['res' + n], ft = S['ft' + n];
+  const gy = R * 0.08 - (1 - wet) * R * 0.3, lr = R * 0.22;
+  const lens = (cx) => { ctx.beginPath();
+    if (ft === 0) ctx.arc(cx, gy, lr, 0, Math.PI * 2);
+    else if (ft === 1) { ctx.moveTo(cx, gy + lr * 0.95); ctx.bezierCurveTo(cx - lr * 1.55, gy - lr * 0.1, cx - lr * 0.7, gy - lr * 1.3, cx, gy - lr * 0.5); ctx.bezierCurveTo(cx + lr * 0.7, gy - lr * 1.3, cx + lr * 1.55, gy - lr * 0.1, cx, gy + lr * 0.95); }
+    else { for (let q = 0; q < 10; q++) { const an = -Math.PI / 2 + q * Math.PI / 5, r = q % 2 ? lr * 0.45 : lr * 1.12; ctx.lineTo(cx + Math.cos(an) * r, gy + Math.sin(an) * r); } ctx.closePath(); } };
+  for (const cx of [-R * 0.3, R * 0.3]) {
+    lens(cx); ctx.fillStyle = C.bg; ctx.globalAlpha = wet * 0.75; ctx.fill();
+    ctx.fillStyle = C.tintLo; ctx.globalAlpha = wet * (1 - cut) * 0.55; ctx.fill(); ctx.fillStyle = C.tintHi; ctx.globalAlpha = wet * cut * 0.4; ctx.fill(); plain();
+    neon(col, 2, 10 * lit, lit); lens(cx); ctx.stroke(); plain();
+  }
+  neon(col, 2, 6 * lit, lit); ctx.beginPath(); ctx.moveTo(-R * 0.3 + lr * 0.8, gy - 2); ctx.quadraticCurveTo(0, gy - 9, R * 0.3 - lr * 0.8, gy - 2); ctx.stroke();
+  line([[-R * 0.3 - lr, gy - 3], [-R * 0.82, gy - 8]]); line([[R * 0.3 + lr, gy - 3], [R * 0.82, gy - 8]]); plain();
+  if (res > 0.02) { neon(C.acc, 1.5, 10, 0.4 + 0.6 * wet); for (const cx of [-R * 0.3 - lr * 0.45, R * 0.3 - lr * 0.45]) { const r = 3 + res * 11; line([[cx - r, gy - lr * 0.4], [cx + r, gy - lr * 0.4]]); line([[cx, gy - lr * 0.4 - r], [cx, gy - lr * 0.4 + r]]); } plain(); }
+  ctx.restore();
+  // labels for the brain (above it, inside the head) and the other organs (on the outer side)
+  const ox = x + (i ? 132 : -132), oal = i ? 'left' : 'right';
+  label(fxLabel(i, 2), x + (i ? R + 22 : -R - 22), brainW[1] + 5, C.xray, oal);
+  label(fxLabel(i, 1), ox, ht.y + 5, C.xray, oal);
+  label(fxLabel(i, 0), ox, st.y + 5, C.xray, oal);
+  // rowdy in any organ: shout lines
+  const headX = x + Math.sin(tilt) * R * 0.7, rowdy = fxSide(6, i);
+  if (rowdy && held.size) { neon(C.acc, 2, 10); for (let q = 0; q < 4; q++) { const an = (i ? -0.3 : Math.PI + 0.3) + (q - 1.5) * 0.25, r0 = R + 12, r1 = r0 + rowdy * 60 * (0.6 + Math.random() * 0.4); line([[headX + Math.cos(an) * r0, headY + 20 + Math.sin(an) * r0], [headX + Math.cos(an) * r1, headY + 20 + Math.sin(an) * r1]]); } plain(); }
+  // hits: head (tipsy) and body (closeness) first, the organs and sunglasses on top of them
   const side = i ? 'Right' : 'Left', key = i ? 'd2' : 'd1';
   hits.push({ cx: headX, cy: headY, r: R, cursor: 'ew-resize',
     tip: `${side} drinker's head|Drag sideways: how tipsy (they sway: pitch wobble, pan, a little tone) · click: their habit (${HABITS[hab]}) · ${Math.round(tipsy * 100)}%`,
-    start: () => ({ t: S[key + 't'] }), drag: (d, st) => { S[key + 't'] = clamp(st.t + s * (d.x - st.x0) / 200); },
-    click: (pt) => openTiles(pt, HABITS.map((n, j) => ({ label: n, on: hab === j, pick: () => (S[key + 'b'] = j), icon: 'hab' + j }))) });
+    start: () => ({ t: S[key + 't'] }), drag: (d, st0) => { S[key + 't'] = clamp(st0.t + s * (d.x - st0.x0) / 200); },
+    click: (pt) => openTiles(pt, HABITS.map((nm, j) => ({ label: nm, on: hab === j, pick: () => (S[key + 'b'] = j), icon: 'hab' + j }))) });
   hits.push({ x: x - 112, y: bodyY, w: 224, h: G.backY - bodyY, cursor: 'ew-resize',
     tip: `${side} drinker|Drag along the bar: apart = side by side in stereo, close = they merge (${MERGES[S.mm][0]})`,
-    start: () => ({ d: S.dist }), drag: (d, st) => { S.dist = clamp(st.d + s * (d.x - st.x0) / 440); } });
+    start: () => ({ d: S.dist }), drag: (d, st0) => { S.dist = clamp(st0.d + s * (d.x - st0.x0) / 440); } });
+  organHit(i, 0, st.x, st.y, 44); organHit(i, 1, ht.x, ht.y, 34); organHit(i, 2, brainW[0], brainW[1], R * 0.34);
+  const gw = toWorld(0, gy); spots['glasses' + i] = { x: gw[0], y: gw[1] };
+  hits.push({ x: gw[0] - R * 0.58, y: gw[1] - lr - 4, w: R * 1.16, h: lr * 2 + 8, cursor: 'move',
+    tip: `${side} sunglasses (their own filter)|Slide down over the eyes: more filter (wet, full tint) · up the forehead: none (dry, clear) · sideways: duller ↔ brighter (cutoff) · click: lenses and glint · tint ${Math.round(wet * 100)}%`,
+    start: () => ({ w: S['wet' + n], c: S['cut' + n] }), drag: (d, st0) => { S['wet' + n] = clamp(st0.w + (d.y - st0.y0) / 90); S['cut' + n] = clamp(st0.c + (d.x - st0.x0) / 300); },
+    click: (pt) => openTiles(pt, [
+      ...FILTERS.map((nm, j) => ({ label: nm.split(' (')[1].replace(')', ''), tip: nm, on: ft === j, pick: () => (S['ft' + n] = j), icon: 'lens' + j })),
+      { sep: true },
+      ...TINT_GLINT.map(([nm, v]) => ({ label: nm, tip: 'Glint (resonance)', on: Math.abs(res - v) < 0.08, pick: () => (S['res' + n] = v), icon: 'glint' + Math.round(v * 10) }))]) });
 }
-/** X-ray, inside the head: the brain shrinks as the head space (the reverb) grows. */
-function drawBrain(i, R, rev, lit, xr) {
-  const br = R * 0.42 * (1 - rev * 0.65), cy = -R * 0.12;
-  ctx.save(); ctx.globalAlpha = xr;
-  neon(C.xray, 1.8, 12, xr * (0.6 + 0.4 * lit)); ctx.beginPath();
-  for (let a = 0; a <= 24; a++) { const t = a / 24 * Math.PI * 2, r = br * (0.84 + 0.16 * Math.sin(t * 7 + i)); ctx.lineTo(Math.cos(t) * r * 1.18, cy + Math.sin(t) * r * 0.82); }
-  ctx.closePath(); ctx.stroke();
-  line([[0, cy - br * 0.7], [0, cy + br * 0.7]]);
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.arc(d * br * 0.5, cy, br * 0.32, 0, Math.PI * 2); ctx.stroke(); }
-  plain(); ctx.restore();
-  if (xr > 0.5) label(rev ? 'reverb · ' + Math.round(rev * 100) + '%' : 'reverb', 0, cy - br - 10, C.xray);
-}
-/** X-ray, inside the body: the heart beats with their sway, the voice is their drink's wave, the belly is the beer
-    (their volume envelope), the foam rises up the neck, the buzz runs up the veins, the spine leans when tipsy. */
-function drawInside(G, i, x, bodyY, headY, tilt, lit, xr) {
-  const a = xr * (0.55 + 0.45 * lit), k = S[i ? 'd2k' : 'd1k'], amp = i ? anim.amp2 : anim.amp, sw = anim.sw[i], tipsy = S[i ? 'd2t' : 'd1t'];
-  const lab = (t, lx, ly, al = 'center') => { if (xr > 0.5) label(t, lx, ly, C.xray, al); };
-  // spine
-  neon(C.xray, 1.4, 6, a * 0.7);
-  for (let v = 0; v < 7; v++) { const t = v / 6, vy = bodyY + 8 + t * (G.backY - bodyY - 4), vx = x + Math.sin(tilt) * (1 - t) * 26; rr(vx - 7, vy - 4, 14, 8, 3); ctx.stroke(); }
-  // ribs
-  ctx.globalAlpha = a * 0.4; for (let r = 0; r < 3; r++) { const ry = bodyY + 26 + r * 22; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 8, ry); ctx.quadraticCurveTo(x + d * 70, ry - 6, x + d * 84, ry + 18); ctx.stroke(); } }
-  plain();
-  // heart: beats with their sway (the per-drinker LFO); faster and bigger when tipsy
-  const hx = x + (i ? 34 : -34), hy = bodyY + 46, beat = live ? 0.5 + 0.5 * Math.abs(sw) / Math.max(0.05, tipsy || 0.05) : 0.5 + 0.5 * Math.abs(Math.sin(anim.t * 3));
-  const hs = 9 + 7 * clamp(beat);
-  neon(C.buzz, 1.8, 12, a); ctx.beginPath(); ctx.moveTo(hx, hy + hs); ctx.bezierCurveTo(hx - hs * 1.6, hy, hx - hs * 0.8, hy - hs * 1.2, hx, hy - hs * 0.4); ctx.bezierCurveTo(hx + hs * 0.8, hy - hs * 1.2, hx + hs * 1.6, hy, hx, hy + hs); ctx.stroke(); plain();
+/** Inside the body: the spine leans when tipsy, the drink's wave runs across the chest, foam bubbles up the neck
+    (the filter envelope), the buzz runs up the veins (the mod envelope). */
+function drawInside(G, i, x, bodyY, headY, tilt, lit) {
+  const a = 0.55 + 0.45 * lit, k = S[i ? 'd2k' : 'd1k'], amp = i ? anim.amp2 : anim.amp;
   const ox = x + (i ? 132 : -132), oal = i ? 'left' : 'right';
-  lab('sway', ox, bodyY + 52, oal);
-  // the voice: their drink's waveform, live, across the chest
-  const wav = i ? viz.wb : viz.wa, wy = bodyY + 104, ww = 150;
+  neon(C.xray, 1.4, 6, a * 0.6);
+  for (let v = 0; v < 7; v++) { const t = v / 6, vy = bodyY + 8 + t * (G.backY - bodyY - 4), vx = x + Math.sin(tilt) * (1 - t) * 26; rr(vx - 7, vy - 4, 14, 8, 3); ctx.stroke(); }
+  ctx.globalAlpha = a * 0.3; for (let r = 0; r < 3; r++) { const ry = bodyY + 26 + r * 22; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 8, ry); ctx.quadraticCurveTo(x + d * 70, ry - 6, x + d * 84, ry + 18); ctx.stroke(); } }
+  plain();
+  const wav = i ? viz.wb : viz.wa, wy = bodyY + 98, ww = 150;
   neon(drinkCol(k), 2, 12, a); ctx.beginPath();
-  for (let j = 0; j <= 48; j++) { const v = held.size || amp > 0.01 ? (wav[(j + 8) % 64] || 0) : Math.sin(j / 48 * Math.PI * 4) * 0.3; const px = x - ww / 2 + j / 48 * ww; j ? ctx.lineTo(px, wy - v * 22) : ctx.moveTo(px, wy - v * 22); }
+  for (let j = 0; j <= 48; j++) { const v = held.size || amp > 0.01 ? (wav[(j + 8) % 64] || 0) : Math.sin(j / 48 * Math.PI * 4) * 0.3; const px = x - ww / 2 + j / 48 * ww; j ? ctx.lineTo(px, wy - v * 18) : ctx.moveTo(px, wy - v * 18); }
   ctx.stroke(); plain();
-  lab(DRINKS[k].toLowerCase(), ox, wy + 5, oal);
-  // belly: fills with the beer as the note plays (their own beer envelope)
-  const by = G.backY - 40, brx = 66, bry = 34, lvl = clamp(0.06 + amp * 0.94);
-  ctx.save(); ctx.beginPath(); ctx.ellipse(x, by, brx, bry, 0, 0, 7); ctx.clip();
-  ctx.fillStyle = drinkCol(k); ctx.globalAlpha = a * 0.45 * (0.3 + 0.7 * heard(i)); ctx.fillRect(x - brx, by + bry - lvl * bry * 2, brx * 2, lvl * bry * 2);
-  neon(C.foamLine, 2, 8, a); line([[x - brx, by + bry - lvl * bry * 2], [x + brx, by + bry - lvl * bry * 2]]);
-  ctx.restore(); neon(C.xray, 1.8, 8, a); ctx.beginPath(); ctx.ellipse(x, by, brx, bry, 0, 0, 7); ctx.stroke(); plain();
-  lab('beer', ox, by + 5, oal);
-  // foam: bubbles up the neck when the filter envelope opens
+  label(DRINKS[k].toLowerCase(), ox, wy + 5, C.mute, oal);
   const fo = anim.foam * S.foam;
   if (fo > 0.02) { neon(C.foamLine, 1.4, 8, a * clamp(fo * 2)); for (let b = 0; b < 5; b++) { const t = (anim.t * 1.4 + b / 5) % 1; circle(x + Math.sin(b * 2.1 + anim.t * 3) * 6, bodyY - t * (bodyY - headY - HEAD_R * 0.7), 3 + fo * 3); ctx.stroke(); } plain(); }
-  lab('foam', x + (i ? -30 : 30), bodyY - 16, i ? 'right' : 'left');
-  // buzz: veins from the belly up to the head light up with the mod envelope
   const bz = clamp(anim.blush * S.blush * 1.4);
-  neon(C.buzz, 1.4, 10 * bz, a * (0.15 + 0.85 * bz)); ctx.setLineDash([3, 6]);
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 30, by - bry + 4); ctx.bezierCurveTo(x + d * 90, bodyY + 120, x + d * 40, bodyY + 10, x + d * 10, headY + HEAD_R * 0.6); ctx.stroke(); }
+  neon(C.buzz, 1.4, 10 * bz, a * (0.1 + 0.8 * bz)); ctx.setLineDash([3, 6]);
+  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 60, G.backY - 10); ctx.bezierCurveTo(x + d * 95, bodyY + 120, x + d * 50, bodyY + 10, x + d * 10, headY + HEAD_R * 0.6); ctx.stroke(); }
   plain();
-  lab('buzz', ox, bodyY + 20, oal);
+  label('buzz', ox, bodyY + 22, C.mute, oal);
 }
 
 function drawCounter(G) {
@@ -970,9 +983,10 @@ function drawMergeIcon(mm, x, y, r, g = ctx) {
 
 /* ---------- delay: the same story told again (speech bubbles that repeat and fade) ---------- */
 function drawTalk(G) {
-  const dly = fxOn(2); if (!dly) return;
-  const now = performance.now(), period = 60 / BPM * 0.75 * 1000, reps = 1 + Math.round(dly * S.L_dlyFb * 7);
+  if (!fxOn(2)) return;
+  const now = performance.now(), period = 60 / BPM * 0.75 * 1000;
   for (const t of talks) {
+    const dly = fxSide(2, t.side); if (!dly) continue; const reps = 1 + Math.round(dly * S.L_dlyFb * 7);
     for (let r = 0; r < reps; r++) {
       const age = now - t.t - r * period; if (age < 0 || age > 700) continue;
       const hx = t.side ? G.x2 : G.x1, x = hx + (t.side ? -1 : 1) * (HEAD_R + 40 + r * 50), y = G.headY - 90 - r * 28;
@@ -1052,6 +1066,7 @@ function tileIcon(c, id) {
       else if (kind === 'merge') drawMergeIcon(n, 40, 40, 26, g);
       else if (kind === 'hab') { g.beginPath(); if (n === 0) { for (let i = 0; i <= 20; i++) g.lineTo(12 + i * 2.8, 40 + Math.sin(i / 20 * 6.3) * 14); } else if (n === 1) { g.moveTo(14, 30); g.lineTo(40, 54); g.lineTo(66, 30); } else if (n === 2) { g.moveTo(12, 56); g.lineTo(12, 30); g.lineTo(30, 30); g.lineTo(30, 56); g.lineTo(48, 56); g.lineTo(48, 30); g.lineTo(66, 30); } else { [20, 34, 50, 62].forEach((x, i) => { g.moveTo(x, 60); g.lineTo(x, 60 - [24, 10, 30, 16][i]); }); } g.stroke(); }
       else if (kind === 'lens') { g.beginPath(); if (n === 0) g.arc(40, 40, 20, 0, 7); else if (n === 1) { g.moveTo(40, 60); g.bezierCurveTo(10, 40, 26, 14, 40, 30); g.bezierCurveTo(54, 14, 70, 40, 40, 60); } else { for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 9 : 22; g.lineTo(40 + Math.cos(a) * r, 40 + Math.sin(a) * r); } g.closePath(); } g.stroke(); }
+      else if (kind === 'glint') { const r = 4 + n * 2.4; g.strokeStyle = C.acc; g.beginPath(); g.moveTo(40 - r, 40); g.lineTo(40 + r, 40); g.moveTo(40, 40 - r); g.lineTo(40, 40 + r); g.stroke(); g.beginPath(); g.arc(40, 40, 22, 0, 7); g.strokeStyle = C.ink; g.stroke(); }
       else if (kind === 'lamp') { const sw = [8, 14, 20, 26, 32][n]; g.beginPath(); g.moveTo(40, 6); g.lineTo(40, 40); g.moveTo(40 - sw, 54); g.quadraticCurveTo(40, 66, 40 + sw, 54); g.stroke(); g.beginPath(); g.arc(40, 46, 9, 0, 7); g.fill(); }
     }
   }
@@ -1070,7 +1085,6 @@ const isEdited = () => { const want = presetVals(presetI); return Object.keys(wa
 function loadPreset(i) { presetI = (i + PRESETS.length) % PRESETS.length; Object.assign(S, presetVals(presetI)); changed(); }
 $('dPrev').onclick = () => loadPreset(presetI - 1); $('dNext').onclick = () => loadPreset(presetI + 1);
 $('dPreset').onclick = () => loadPreset(presetI);
-$('dXray').onclick = () => { ui.xray = !ui.xray; $('dXray').setAttribute('aria-pressed', String(ui.xray)); };
 $('dVoice').onclick = () => { S.vmode = (S.vmode + 1) % 3; allOff(); changed(); };
 { let g0 = null; const b = $('dGlide');
   b.addEventListener('pointerdown', (e) => { g0 = { y: e.clientY, v: S.glide }; b.setPointerCapture(e.pointerId); });
@@ -1105,7 +1119,7 @@ function buildRear() {
     grid.appendChild(row);
   }
 }
-const fmt = (k) => { const v = S[k]; if (k.endsWith('k')) return DRINKS[v] ?? v; if (/^t\dfx$/.test(k)) return FX[v]; if (k.endsWith('g')) return GLASSES[v][0]; if (k === 'mm') return MERGES[v][0]; if (k === 'vmode') return VOICES[v]; if (k === 'lampRate') return LAMP_RATES[v][0]; if (k === 'ftype') return ['LP', 'BP', 'HP'][v]; if (/^d\db$/.test(k)) return HABITS[v]; return Math.abs(v) >= 10 ? Math.round(v) : v.toFixed(v < 1 ? 2 : 1); };
+const fmt = (k) => { const v = S[k]; if (k.endsWith('k')) return DRINKS[v] ?? v; if (/^[ab]\dfx$/.test(k)) return FX[v]; if (k.endsWith('g')) return GLASSES[v][0]; if (k === 'mm') return MERGES[v][0]; if (k === 'vmode') return VOICES[v]; if (k === 'lampRate') return LAMP_RATES[v][0]; if (/^ft\d$/.test(k)) return ['LP', 'BP', 'HP'][v]; if (/^d\db$/.test(k)) return HABITS[v]; return Math.abs(v) >= 10 ? Math.round(v) : v.toFixed(v < 1 ? 2 : 1); };
 function refreshRear() { if (!$('card').classList.contains('back')) return; document.querySelectorAll('#rearBody input').forEach((el) => { const k = el.dataset.k; if (document.activeElement !== el) el.value = S[k]; el.parentNode.querySelector('output').textContent = fmt(k); }); }
 buildRear();
 $('flip').onclick = () => { $('card').classList.toggle('back'); refreshRear(); };
@@ -1129,7 +1143,6 @@ $('demo').onclick = async () => {
 };
 
 refreshDock();
-if (new URLSearchParams(location.search).has('xray')) $('dXray').click();
 requestAnimationFrame(draw);
 
 /* ======================================================================================================
@@ -1156,33 +1169,46 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
     const check = async (name, key, x0, y0, x1, y1, dir) => { await frame(); const v0 = S[key]; dragOn(x0, y0, x1, y1); ok(Math.sign(S[key] - v0) === dir, `drag: ${name} (${key} ${v0.toFixed(2)} → ${S[key].toFixed(2)})` + (Math.sign(S[key] - v0) === dir ? "" : ` (grabbed: ${grabbed})`)); };
     await check('left scissor blade down = quieter', 'v1', 760, sy - 40, 760, sy + 40, -1);
     await check('right scissor blade down = quieter', 'v2', 840, sy - 40, 840, sy + 40, -1);
-    await check('left drinker towards the middle = closer', 'dist', G.x1 - 40, G.bodyY + 120, G.x1 + 60, G.bodyY + 120, 1);
+    await check('left drinker (the side of the body) towards the middle = closer', 'dist', G.x1 - 98, G.bodyY + 150, G.x1 + 2, G.bodyY + 150, 1);
     { await frame(); const ft = G.counterY - (GLASS_H[S.d2g] - 8) * 0.1 - (4 + S.d2h * 36) / 2; await check('right foam up = more head', 'd2h', geo().g2, ft, geo().g2, ft - 60, 1); }
-    await check('goggles down = duller', 'cut', 560, 104 + (1 - S.cut) * 110, 560, 300, -1);
-    await check('left head sideways = tipsier', 'd1t', geo().x1, G.headY, geo().x1 + 80, G.headY, 1);
-    await check('tap 1 pulled down = more', 't0', TAP_X[0], TAP_Y - 60, TAP_X[0], TAP_Y + 20, 1);
+    { await frame(); const g = spots.glasses0; await check('left sunglasses pushed up the forehead = drier', 'wet1', g.x, g.y, g.x, g.y - 60, -1); }
+    { await frame(); const g = spots.glasses1; await check('right sunglasses sideways = brighter', 'cut2', g.x, g.y, g.x + 90, g.y, 1); }
+    { await frame(); const o = spots.organ01; await check('left heart dragged up = more of its effect', 'a1', o.x, o.y, o.x, o.y - 50, 1); }
+    { await frame(); const o = spots.organ12; await check('right brain dragged down = less of its effect', 'b2', o.x, o.y, o.x, o.y + 40, -1); }
+    { await frame(); const o = spots.organ10, r = cv.getBoundingClientRect(); cv.dispatchEvent(new PointerEvent('pointerdown', at(o.x, o.y))); cv.dispatchEvent(new PointerEvent('pointerup', at(o.x, o.y)));
+      ok(!$('tiles').hidden && $('tiles').querySelectorAll('button').length === FX.length, 'clicking the right stomach lists the effects'); closeTiles(); }
+    await check('left head (its edge) sideways = tipsier', 'd1t', geo().x1 - HEAD_R * 0.75, G.headY + HEAD_R * 0.35, geo().x1 + 5, G.headY + HEAD_R * 0.35, 1);
     Object.assign(S, keep); changed(); }
-  { const was = ui.xray; $('dXray').click(); ok(ui.xray === !was && $('dXray').getAttribute('aria-pressed') === String(!was), 'the X-ray button toggles X-ray'); $('dXray').click(); }
-  const dry = { ...DEFAULTS, t0fx: 0, t1fx: 0, t2fx: 0, lamp: 0, d1t: 0, d2t: 0, blush: 0 };
+  const NOFX = { a0fx: 0, a1fx: 0, a2fx: 0, b0fx: 0, b1fx: 0, b2fx: 0 }, both = (k, v) => ({ [k + '1']: v, [k + '2']: v });
+  const dry = { ...DEFAULTS, ...NOFX, lamp: 0, d1t: 0, d2t: 0, blush: 0 };
   for (const sr of [44100, 48000]) {
     for (let k = 0; k < 7; k++) {
-      const [l, r] = await render(sr, { ...dry, d1k: k, d2k: k, cut: 0.95 });
+      const [l, r] = await render(sr, { ...dry, d1k: k, d2k: k, ...both('cut', 0.95) });
       const v = (rms(l, 2000) + rms(r, 2000)) / 2;
       ok(finite(l) && finite(r) && v > 0.04 && v < 0.5, `${sr}: ${DRINKS[k]} sounds (rms ${v.toFixed(3)})`);
     }
   }
   const sr = 48000;
   for (let k = 0; k < 7; k++) for (const mac of ['h', 'z']) {
-    const b = { ...dry, d1k: k, d2k: k, cut: 0.95 };
+    const b = { ...dry, d1k: k, d2k: k, ...both('cut', 0.95) };
     const lo = await render(sr, { ...b, [`d1${mac}`]: 0.05, [`d2${mac}`]: 0.05 }), hi = await render(sr, { ...b, [`d1${mac}`]: 0.95, [`d2${mac}`]: 0.95 });
     const d = diff(lo[0], hi[0], 2000) / Math.max(1e-6, rms(lo[0], 2000));
     ok(d > 0.2, `${DRINKS[k]}: ${mac === 'h' ? 'Head' : 'Fizz'} changes the sound (${d.toFixed(2)})`);
   }
-  const base = await render(sr, { ...dry, dist: 1, mm: 0, d1k: 4, d2k: 0, cut: 0.95 });
-  for (const mm of [1, 2, 3]) { const x = await render(sr, { ...dry, dist: 1, mm, d1k: 4, d2k: 0, cut: 0.95 }); const d = diff(base[0], x[0], 2000) / rms(base[0], 2000); ok(d > 0.3, `merge ${MERGES[mm][0]} differs from Share (${d.toFixed(2)})`); }
-  { const [l, r] = await render(sr, { ...dry, dist: 0, d1k: 0, d2k: 5, cut: 0.95 }); const d = diff(l, r, 2000) / rms(l, 2000); ok(d > 0.3, `apart: left and right differ (stereo ${d.toFixed(2)})`); }
-  { const [l, r] = await render(sr, { ...dry, dist: 0.5, d1k: 0, d2k: 5, cut: 0.95 }); const d = diff(l, r, 2000) / rms(l, 2000); ok(d < 0.05, `side by side at the middle: mono (${d.toFixed(3)})`); }
-  { const lo = await render(sr, { ...dry, cut: 0.2 }), hi = await render(sr, { ...dry, cut: 0.95 }); ok(rms(lo[0], 2000) < rms(hi[0], 2000) * 0.8, 'goggles down (cutoff) makes it duller'); }
+  const base = await render(sr, { ...dry, dist: 1, mm: 0, d1k: 4, d2k: 0, ...both('cut', 0.95) });
+  for (const mm of [1, 2, 3]) { const x = await render(sr, { ...dry, dist: 1, mm, d1k: 4, d2k: 0, ...both('cut', 0.95) }); const d = diff(base[0], x[0], 2000) / rms(base[0], 2000); ok(d > 0.3, `merge ${MERGES[mm][0]} differs from Share (${d.toFixed(2)})`); }
+  { const [l, r] = await render(sr, { ...dry, dist: 0, d1k: 0, d2k: 5, ...both('cut', 0.95) }); const d = diff(l, r, 2000) / rms(l, 2000); ok(d > 0.3, `apart: left and right differ (stereo ${d.toFixed(2)})`); }
+  { const [l, r] = await render(sr, { ...dry, dist: 0.5, d1k: 0, d2k: 5, ...both('cut', 0.95) }); const d = diff(l, r, 2000) / rms(l, 2000); ok(d < 0.05, `side by side at the middle: mono (${d.toFixed(3)})`); }
+  { const lo = await render(sr, { ...dry, ...both('cut', 0.2) }), hi = await render(sr, { ...dry, ...both('cut', 0.95) }); ok(rms(lo[0], 2000) < rms(hi[0], 2000) * 0.8, 'sunglasses darker (cutoff) makes it duller'); }
+  { const e = (x) => Math.hypot(rms(x[0], 2000), rms(x[1], 2000)), steady = { d1k: 0, d2k: 0, d1z: 0, d2z: 0 }; // no random phases
+    const own = e(await render(sr, { ...dry, ...steady, v2: 0, cut1: 0.2 })) / e(await render(sr, { ...dry, ...steady, v2: 0, cut1: 0.95 }));
+    const other = e(await render(sr, { ...dry, ...steady, v1: 0, cut1: 0.2 })) / e(await render(sr, { ...dry, ...steady, v1: 0, cut1: 0.95 }));
+    ok(own < 0.8 && Math.abs(other - 1) < 0.05, `each drinker has their own sunglasses (left's cutoff: left ${own.toFixed(2)}, right ${other.toFixed(2)})`);
+    const dryG = e(await render(sr, { ...dry, v2: 0, wet1: 0, cut1: 0.2 })) / e(await render(sr, { ...dry, v2: 0, wet1: 0, cut1: 0.95 }));
+    ok(Math.abs(dryG - 1) < 0.05, `clear sunglasses (dry) = no filter (${dryG.toFixed(2)})`);
+    const fxOther = e(await render(sr, { ...dry, ...steady, v1: 0, a0fx: 6, a0: 1 })) / e(await render(sr, { ...dry, ...steady, v1: 0 }));
+    const fxOwn = diff((await render(sr, { ...dry, v2: 0, a0fx: 6, a0: 1, d1k: 0, d2k: 0 }))[0], (await render(sr, { ...dry, v2: 0, d1k: 0, d2k: 0 }))[0], 2000);
+    ok(Math.abs(fxOther - 1) < 0.05 && fxOwn > 0.01, `the left stomach's effect stays with the left drinker (right drinker ${fxOther.toFixed(2)})`); }
   { const a = await render(sr, { ...dry, d1t: 0, d2t: 0 }, undefined, 1.2), b = await render(sr, { ...dry, d1t: 1, d2t: 1 }, undefined, 1.2); ok(diff(a[0], b[0], 4000) / rms(a[0], 4000) > 0.2, 'tipsy sways the sound'); }
   { const a = await render(sr, { ...dry, lamp: 0 }, undefined, 1.2), b = await render(sr, { ...dry, lamp: 1, lampRate: 4 }, undefined, 1.2); ok(diff(a[0], b[0], 4000) / rms(a[0], 4000) > 0.2, 'the swinging lamp moves the sound'); }
   { const a = await render(sr, { ...dry, aA: 0.001, cA: 0.001 }, undefined, 0.3), b = await render(sr, { ...dry, aA: 1.5, cA: 1.5 }, undefined, 0.3); ok(rms(b[0]) < rms(a[0]) * 0.6, 'a slow fill (attack) starts quieter'); }
@@ -1194,16 +1220,16 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
   // HEADROOM: the limiter is a last resort. With it bypassed, one note at the harshest settings and every preset's
   // chord stay under full scale (so nothing ever crackles); with it on, eight loud notes through every tap stay under 1.
   { let worst = 0, at = '';
-    for (const k of [0, 2, 3, 4, 6]) for (const mm of [0, 1, 2]) { const st = { ...dry, d1k: k, d2k: k, d1h: 1, d2h: 1, res: 0.95, drive: 1, cut: 0.5, dist: mm ? 1 : 0.5, mm };
+    for (const k of [0, 2, 3, 4, 6]) for (const mm of [0, 1, 2]) { const st = { ...dry, d1k: k, d2k: k, d1h: 1, d2h: 1, ...both('res', 0.95), drive: 1, ...both('cut', 0.5), dist: mm ? 1 : 0.5, mm };
       const [l, r] = await render(sr, st, [[0, 'on', 45, 1]], 0.5, true); const pk = Math.max(...l.map(Math.abs), ...r.map(Math.abs)); if (pk > worst) { worst = pk; at = `${DRINKS[k]}, ${MERGES[mm][0]}`; } }
     ok(worst < 0.95, `headroom: one note, full glint and drive, stays under the limiter (peak ${worst.toFixed(2)}, ${at})`); }
   { let worst = 0, at = ''; for (let pi = 0; pi < PRESETS.length; pi++) { const [l] = await render(sr, presetVals(pi), [[0, 'on', 57, 1], [0, 'on', 60, 1], [0, 'on', 64, 1]], 0.8, true); const pk = Math.max(...l.map(Math.abs)); if (pk > worst) { worst = pk; at = PRESETS[pi][0]; } }
     ok(worst < 0.97, `headroom: every preset's chord stays under the limiter (peak ${worst.toFixed(2)}, ${at})`); }
-  { const st = { ...dry, d1k: 3, d2k: 3, res: 0.9, drive: 1, cut: 0.6, dist: 0.5, t0fx: 6, t0: 1, t1fx: 4, t1: 1, t2fx: 2, t2: 1 }, chord = [45, 52, 57, 60, 64, 67, 72, 76].map((n) => [0, 'on', n, 1]);
-    const [l, r] = await render(sr, st, chord, 1.2); const pk = Math.max(...l.map(Math.abs), ...r.map(Math.abs)); ok(finite(l) && pk <= 1, `eight loud notes through Rowdy, Chorus and Delay: the limiter holds (peak ${pk.toFixed(3)})`); }
+  { const st = { ...dry, d1k: 3, d2k: 3, ...both('res', 0.9), drive: 1, ...both('cut', 0.6), dist: 0.5, a0fx: 6, a0: 1, a1fx: 4, a1: 1, a2fx: 2, a2: 1, b0fx: 6, b0: 1, b1fx: 4, b1: 1, b2fx: 2, b2: 1 }, chord = [45, 52, 57, 60, 64, 67, 72, 76].map((n) => [0, 'on', n, 1]);
+    const [l, r] = await render(sr, st, chord, 1.2); const pk = Math.max(...l.map(Math.abs), ...r.map(Math.abs)); ok(finite(l) && pk <= 1, `eight loud notes through Rowdy, Chorus and Delay in both drinkers: the limiter holds (peak ${pk.toFixed(3)})`); }
   const notes = [[0, 'on', 57, 0.9], [0.15, 'off', 57, 0]];
   const none = await render(sr, dry, notes, 1.5);
-  for (let fx = 1; fx < 7; fx++) { const x = await render(sr, { ...dry, t0fx: fx, t0: 1 }, notes, 1.5); const d = diff(none[0], x[0], 0) / Math.max(1e-6, rms(none[0], 0)); const pk = Math.max(...x[0].map(Math.abs)); ok(finite(x[0]) && d > 0.15 && pk < 1.05, `tap ${FX[fx]} changes the sound (${d.toFixed(2)}, peak ${pk.toFixed(2)})`); }
+  for (let fx = 1; fx < 7; fx++) { const x = await render(sr, { ...dry, a0fx: fx, a0: 1, b0fx: fx, b0: 1 }, notes, 1.5); const d = diff(none[0], x[0], 0) / Math.max(1e-6, rms(none[0], 0)); const pk = Math.max(...x[0].map(Math.abs)); ok(finite(x[0]) && d > 0.15 && pk < 1.05, `${FX[fx]} in the stomachs changes the sound (${d.toFixed(2)}, peak ${pk.toFixed(2)})`); }
   { let worst = 0; for (let pi = 0; pi < PRESETS.length; pi++) { const [l] = await render(sr, presetVals(pi), [[0, 'on', 57, 1], [0, 'on', 60, 1], [0, 'on', 64, 1]], 0.8); worst = Math.max(worst, ...l.map(Math.abs)); } ok(worst < 1.05 && worst > 0.05, `presets: chords stay in range (peak ${worst.toFixed(2)})`); }
   ok(true, `done: ${fails ? fails + ' failed' : 'all passed'}`);
   document.title = fails ? 'selftest FAIL' : 'selftest PASS';
