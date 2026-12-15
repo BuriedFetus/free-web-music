@@ -74,6 +74,52 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
   the board's time axis is logarithmic so it fits. The value of each handle is written by it on the board.
   Review aid: `?board=e1&sync`.
 
+## Sound check before the engine (2026-12-15)
+The maintainer signed the mock-up off and asked to verify the sound and look for improvements before the port.
+Measured on the mock-up's own code (raw oscillators and merge modes rendered offline, aliasing = energy off the
+harmonic series, in dB below the signal, counting only what lands below 12 kHz where it is easy to hear):
+
+| What | Mock-up (2-point PolyBLEP, 1×) | Engine's `dsp/osc.rs` (4-point BLEP) 1× | same, 2× + half-band |
+|---|---|---|---|
+| Saw, C6 | −51 dB | −74 dB | −90 dB |
+| Thin pulse, C7 | −42 dB (and a DC offset of −0.63) | −72 dB, no DC | −89 dB |
+| Folded triangle (Stout), C7 | −32 dB | −72 dB | −90 dB |
+
+| Merge / stage, C6 (mock-up's code) | 1× | 2× | 4× |
+|---|---|---|---|
+| Same round (sync), naive phase reset | −18 dB | −24 dB | −30 dB |
+| Arm in arm (FM: phase offset on a saw) | −21 dB | −26 dB | −33 dB |
+| Cheers (ring: saw × saw) | −29 dB | −40 dB | −48 dB |
+| Full drive (tanh) | −26 dB | −33 dB | −39 dB |
+| IPA (sync inside the drink) | −34 dB | −41 dB | −47 dB |
+
+What it means: the plain drinks are fine to the ear in the middle of the keyboard, but the merge modes, drive and
+sync add audible grit from about C5 up, because a phase reset or a non-linear stage makes edges no correction
+handles. Oversampling alone only buys ~6 dB per doubling there; the fix is to correct the edges themselves.
+
+**Improvements for the port (proposed):**
+1. **Build the drinks on the engine's oscillator** (`dsp/osc.rs`, 4-point BLEP/BLAMP), not a line-by-line copy
+   of the mock-up's 2-point one: ~25 dB cleaner at no audible change of tone. The thin pulse loses its DC offset
+   (more headroom, no thump at note start / end).
+2. **Run the voice at 2× like Basalt** (oscillators → merge → drive), sum the voices at 2× and decimate once per
+   drinker channel with `dsp/halfband.rs` (4 decimators in all, not one per voice): Cheers (ring) becomes clean
+   because the product of two band-limited waves fits under the 2× Nyquist.
+3. **Sync with edge correction**: when the left drinker starts a round (Same round) or IPA's master wraps, add a
+   BLEP for the jump at the exact sub-sample moment. Expected: as clean as a normal saw edge (the test will say).
+4. **Arm in arm as true FM on the rate** (the modulator changes the carrier's phase *step*), so the carrier's edges
+   stay corrected; the mock-up offsets the phase, which jumps the edges. Same character, to be A/B'd.
+5. **Drive with ADAA** (antiderivative anti-aliasing of tanh) inside the 2× section.
+6. **The engine's filter** (TPT SVF whose band-pass state saturates): high glint sings instead of only ringing
+   louder; slightly warmer resonance than the mock-up. To be A/B'd.
+7. **No click on voice stealing**: the mock-up drops a stolen voice to 0 at once; the engine fades it over ~3 ms
+   (as Flint does for pads), and parameters are smoothed (`dsp/smooth.rs`) so drags never zipper.
+8. **Denormals**: every decaying state through `flush` (wasm has no flush-to-zero).
+
+Kept as they are (checked, fine): Cider FM (−88 dB), Sour ring at low and middle notes, Seltzer, the envelopes,
+the merge fades, the headroom plan and the limiter. Measured CPU of the engine oscillator on the Pi 5: 8 ns per
+sample at 1×; with 2× and shared decimators the whole instrument should stay well under 10 % of a core (to measure).
+Engine tests will hold each number above as a limit, so it can't slip back.
+
 ## What I'd like the maintainer to review
 
 ### Now, in the mock-up (before the yes)
@@ -116,7 +162,7 @@ not from the mock-up's JavaScript, because the engine is what everyone in the ro
 
 ## Open questions for the maintainer
 1. Should the Reverb in the studio match the mock-up's (worth extra work), or is the Mixer's Reverb fine?
-2. Is the name VA_BEER final? It breaks the minerals rule (contract N9) on purpose; I'll note it as an exception.
+2. ~~Is the name VA_BEER final?~~ Yes (2026-12-15): it breaks the minerals rule on purpose (contract N9 exception).
 3. Small panel: show the whole bar scaled down, or zoom in on the two drinkers and hide the wall (chalkboard, taps)?
 4. Keep the on-screen keys and computer keys of the mock-up, or use the studio's own (Opal / Quartz on-screen keys)?
 
