@@ -220,6 +220,19 @@ checker are updated as the port shows gaps. The eight improvements above are in.
     - Fast sine and tanh in the voice loop; rate ratios cached; one tanh antiderivative per sample.
     - wasm is about 1.5–2.5× slower. That is the heaviest instrument, and it gets watched in the studio.
 
+- Step 4 done (2026-12-15).
+  - Files: `devices/vabeer/scene.ts` (the mock-up's drawing), `VaBeer.tsx`, `presets.ts`, `skins/vabeer.css`, the
+    `--dev-vabeer-*` tokens, the registry entry, `?vabeer` in the harness, `?vabeerback`.
+  - The wave pictures are each drinker's last 64 samples, as in the mock-up.
+- Step 5 done except the review round.
+  - Checks:
+    - `?e2e=check` passes at all three sizes
+    - `?e2e=vabeer` passes: drags, tiles, links and sound, in a panel and at full size
+    - the Library chapter passes `?e2e=manual`
+  - Docs: FEATURES.md, the contract ("What adding an instrument touches today").
+  - A/B: the mock-up's **Sound: mock-up / engine** button sends the same notes, settings and links to the engine.
+    Its self-test checks that the engine plays and the bar sees it.
+
 ## Old next steps (superseded by the plan above)
 0. Move each instrument's P6 width from `DeviceView` into its registry entry.
 1. Engine: `packages/engine/src/devices/vabeer.rs` (new kind), `devices/vabeer.json`, tests incl. the mock-up

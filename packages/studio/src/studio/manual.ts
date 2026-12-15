@@ -220,6 +220,66 @@ export const MANUAL: Chapter[] = [
     ],
   },
   {
+    device: 'vabeer',
+    pages: [
+      {
+        title: 'Meet the two drinkers',
+        body: [
+          'VA_BEER is a synth in a bar. The two drinkers are its two sounds: whatever they drink, wear or do changes how it sounds.',
+          'Everything in the bar is a control. Hover anything to see what it does, drag it to change it, click it for choices.',
+        ],
+        spots: [
+          { at: '.fwm-vabeer__bar@0.27,0.56', title: 'A drinker', text: 'The left one is one sound, the right one the other. Drag one along the bar to move them apart or together.' },
+          { at: '.fwm-vabeer__bar@0.35,0.64', title: 'Their glass', text: 'Click it for another drink (the kind of sound) or another glass (higher or lower). Drag it sideways for more fizz.' },
+          { at: '.fwm-vabeer__dock', title: 'The dock', text: 'Sounds (the preset icon), Who drinks (one note or many, or the whole bar on one note) and Slide (how far a note slides to the next).' },
+          SOUNDS,
+        ],
+      },
+      {
+        title: 'Apart or together',
+        body: ['Apart, you hear them side by side: one left, one right. Close together, their two sounds merge into one.'],
+        spots: [
+          { at: '.fwm-vabeer__bar@0.5,0.81', title: 'How they merge', text: 'Click it to choose: Share (each tastes the other\'s drink), Cheers (clinking: a metal ring), Arm in arm (one leans on the other: bell-like), Same round (the left one starts every round: a sweeping, biting sound).' },
+          { at: '.fwm-vabeer__bar@0.46,0.81', title: 'The level meters', text: 'One per drinker. The lights show what each one plays; drag its bar down to turn that drinker down.' },
+        ],
+      },
+      {
+        title: 'Drinks, foam and fizz',
+        body: ['Seven drinks, from a plain buzzy Lager to a bubbly Seltzer. The foam and the bubbles change each drink in its own way.'],
+        spots: [
+          { at: '.fwm-vabeer__bar@0.35,0.53', title: 'The foam', text: 'Drag it up or down: more or less of what makes this drink special (its shape, its bite, its bell).' },
+          { at: '.fwm-vabeer__bar@0.73,0.64', title: 'The other glass', text: 'Each drinker has their own drink and glass. Give them different ones for a richer sound.' },
+        ],
+      },
+      {
+        title: 'Sunglasses and what is inside',
+        body: ['You see inside the drinkers. Their sunglasses darken or brighten their sound; their stomach, heart and brain hold three effects, in that order.'],
+        spots: [
+          { at: '.fwm-vabeer__bar@0.27,0.34', title: 'Sunglasses', text: 'Slide them down over the eyes for more effect, up the forehead for none; sideways for duller or brighter. Click them for other lenses and more glint.' },
+          { at: '.fwm-vabeer__bar@0.25,0.5', title: 'The heart', text: 'Each organ holds one effect: click it to choose (Reverb, Delay, Drift, Chorus, Lo-fi, Rowdy), drag it up or down for more or less.' },
+        ],
+      },
+      {
+        title: 'The head, the lamp and the board',
+        body: ['Things that move by themselves while you play.'],
+        spots: [
+          { at: '.fwm-vabeer__bar@0.24,0.31', title: 'Their head', text: 'Drag it sideways: how tipsy they are. They sway, and so does their sound. Click it for their habit (sway, nod, tap, hiccups).' },
+          { at: '.fwm-vabeer__bar@0.5,0.17', title: 'The lamp', text: 'Push it: how far it swings. It sweeps both drinkers, in time with the song. Click it for how fast.' },
+          { at: '.fwm-vabeer__bar@0.14,0.15', title: 'The board', text: 'How each note pours: the beers (each drinker\'s loudness over a note), the foam and the buzz. Drag the dots.' },
+        ],
+      },
+      {
+        title: 'The boxes on the counter',
+        body: ['Three envelopes on the left, three wobbles (LFOs) on the right. They move other things for you.'],
+        spots: [
+          { at: '.fwm-vabeer__bar@0.72,0.78', title: 'A box', text: 'Hold it and drop it on anything you drag in the bar: that thing now moves with the box. A small icon in the box\'s colour appears next to it.' },
+          { at: '.fwm-vabeer__bar@0.28,0.78', title: 'Its settings', text: 'Click a box: its shape on the board, with Retrig or Free (start again on every note, or run on) and Hz or Sync (its own speed, or the song\'s).' },
+          { at: '.fwm-vabeer__bar@0.17,0.62', title: 'A link\'s icon', text: 'Drag it up or down: how much. Double-click it to remove the link.' },
+        ],
+      },
+    ],
+  },
+  {
     device: 'flint',
     pages: [
       {

@@ -1,4 +1,4 @@
-import { deviceEntry } from '@fwm/studio';
+import { LIBRARY, deviceEntry } from '@fwm/studio';
 // In-page end-to-end test for two tabs (no browser automation needed). Results are POSTed to ./log.
 //   tab A: ?e2e=a&room=R   plays, turns Cutoff, adds a note, plays a key
 //   tab B: ?e2e=b&room=R   checks it sees and hears all of that, and that its undo is its own
@@ -2153,7 +2153,8 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     dispatchEvent(new Event('fwm:reset-layout'));
     await sleep(600);
     out.push(`INFO check: screen ${innerWidth}×${innerHeight}`);
-    for (const inst of ['Basalt', 'Garnet', 'Opal', 'Quartz', 'Flint', 'Geode', 'VA_BEER']) {
+    // every instrument in the library, so a new one is checked without anyone adding it here
+    for (const inst of LIBRARY.filter((e) => e.available).map((e) => e.name)) {
       await addInst(inst);
       await sleep(1500); // Fit settles (one refit per frame, the Geode room draws)
       inspect(inst, 'small panel');

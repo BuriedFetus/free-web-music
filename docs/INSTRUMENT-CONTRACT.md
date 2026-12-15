@@ -39,7 +39,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **G7** | **Pointer in the face's own pixels.** A drag or click is handed to the instrument already in the pixels it draws in, whatever the scale. The instrument never reads `clientX` itself. | ✅ `primitives/space.ts` `pointerSpace(el)`: own pixels (`x`, `y`) or fractions (`fx`, `fy`), tested at ×0.5 / ×1 / ×2 with borders. Used by Geode's room, the Fader, the Keys, Garnet's neck and whammy |
 | **G8** | **Playing together.** Parameter changes, presence (who touches which control), other people's held keys and automation recording go through the store and the host. The instrument only calls `store.setParam` and `host.touch` / `host.paramChanged`. | ✅ `useDeviceSync`, `DeviceHost` |
 | **G9** | **Looks.** Themes, skins and each person's look (`docs/THEMING.md`, `docs/LOOKS.md`) restyle the instrument through its tokens, without the instrument doing anything. | ✅ |
-| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 and G2 for every instrument in a small panel and at full size, any screen size; G2 (the badge's corner) also for every view (Song arrangement, Piano roll, Mixer, Effects, Scope, Library), small and full size with the back chip; proves itself on planted mistakes. All pass at 1024×768 and 1920×1080. Not yet: G1 / N1 / N4 for the views, contrast |
+| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 and G2 for every instrument of the registry (the list comes from `LIBRARY`, so a new instrument is checked without touching the checker, 2026-12-15) in a small panel and at full size, any screen size; G2 (the badge's corner) also for every view (Song arrangement, Piano roll, Mixer, Effects, Scope, Library), small and full size with the back chip; proves itself on planted mistakes. All pass at 1024×768 and 1920×1080. Not yet: G1 / N1 / N4 for the views, contrast |
 
 ## The instrument may not
 
@@ -68,6 +68,17 @@ Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not p
 - ~~Garnet's neck and whammy read `clientX`~~ (`N3`): on `pointerSpace` since #31.
 - ~~The Scope can draw outside its window after a loud onset~~ (`G6`, `N8`): `primitives/trace.ts` since #31.
 
+Found while porting VA_BEER (2026-12-15, the first case of #33):
+
+- ~~A face drawn on a canvas has no tooltips~~: the studio's one tooltip (`studio/Tips.tsx`) needed an element per
+  control. `showRegionTip` lets a canvas face name the part under the pointer (its box on screen and its words);
+  same look, same timing.
+- ~~The checker's instrument list was written out by hand~~ (`G10`): VA_BEER was not checked until it was added.
+  It comes from the registry now.
+- **The checker's planted-mistake self-test depends on which instrument it runs on last**: with Geode last, the
+  shrunken root does not shrink the face (its room keeps `starMin`), so the planted G1 is not caught. Today the list
+  ends on Flint and it passes. The self-test should plant on an instrument of its own.
+
 ## Adding an instrument (once step 1 is done)
 
 1. Manifest + DSP + presets (`P1`, `P3`), skin (`P8`).
@@ -77,6 +88,21 @@ Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not p
 4. Run the checker (`?e2e=check`, at 1024×768 and 1920×1080) and the tests (#25). They report by clause code. When they pass, the instrument keeps
    every promise above, with no review round needed for them; the review is for taste (does it sound and look
    good), not for "does it fit".
+
+A face drawn on a canvas (Geode's room, VA_BEER's bar) draws in its own pixels at its preferred shape, reads the
+pointer with `pointerSpace` (`G7`), takes every colour from its tokens (`N6`), keeps its pop-ups inside its box
+(`N1`) and names the part under the pointer with `showRegionTip`. VA_BEER is the example (`devices/vabeer/`).
+
+**What adding an instrument touches today** (VA_BEER, 2026-12-15). This is the list #33 has to shrink or generate:
+- engine: `src/devices/<id>.rs` and `devices/mod.rs`; `lib.rs` (`DeviceKind`, `from_index`, `Slot`, `device` /
+  `device_ref`, its memory in `add_device` if it has effects); `device.rs` `ModSource` if it brings new sources
+  (then every other instrument's `match` gets a `_` arm); `devices/<id>.json`; `web/<id>.json` (a link);
+  `web/engine.js` (`KINDS`, `MOD_SOURCES`, the manifest lists); `web/engine.d.ts` (`DeviceId`, `ModSourceId`);
+  `build.sh`.
+- studio: `devices/<id>/`; `registry.ts`; `skins/<id>.css`, its tokens in `skins/device-base.css`, the import in
+  `styles/studio.css`, their names in `model/look.ts` (a test makes sure); `index.ts` exports; `studio/manual.ts`
+  (a chapter; the manual test shows every instrument).
+- harness: `main.tsx` (`?<id>` alone), `e2e.ts` (its role).
 
 Today (#12 and #31 done): the face goes inside `<Shell>` (`devices/Shell.tsx`; Opal is the simplest example), drawn
 with the primitives, `pointerSpace` and `trace`. Until the checker (#24) exists, the "does it fit, no dead space, no
