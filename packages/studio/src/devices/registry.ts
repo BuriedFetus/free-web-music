@@ -20,6 +20,9 @@ import { QUARTZ_PRESETS } from './quartz/presets';
 import geodeManifest from '@fwm/engine/devices/geode.json';
 import { Geode } from './geode/Geode';
 import { GEODE_PRESETS } from './geode/presets';
+import vabeerManifest from '@fwm/engine/devices/vabeer.json';
+import { VaBeer } from './vabeer/VaBeer';
+import { VABEER_PRESETS } from './vabeer/presets';
 
 export interface DeviceEntry {
   id: string;
@@ -71,6 +74,10 @@ export const LIBRARY: DeviceEntry[] = [
     id: 'geode', name: 'Geode', kind: "Sampler: record anything into Mica's room", category: 'Samplers', roll: { low: 36, high: 84 }, rootNote: 60,
     available: true, manifest: geodeManifest as unknown as DeviceManifest, Component: Geode, presets: GEODE_PRESETS,
     shape: { width: FACE_WIDTH, starMin: 380 },
+  },
+  {
+    id: 'vabeer', name: 'VA_BEER', kind: 'Two drinkers at a bar: a playful analog synth', category: 'Synths', roll: { low: 36, high: 84 }, rootNote: 60,
+    available: true, manifest: vabeerManifest as unknown as DeviceManifest, Component: VaBeer, presets: VABEER_PRESETS,
   },
   {
     id: 'flint', name: 'Flint', kind: 'Drum machine', category: 'Drums', roll: { low: 36, high: 43 }, rootNote: 36, layout: 'pads',

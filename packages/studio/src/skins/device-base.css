@@ -52,4 +52,36 @@
   --dev-geode-edge: #24405a;       /* their edges */
   --dev-geode-pitch-sat: 90;       /* waves and sparks are coloured by pitch: saturation (%) … */
   --dev-geode-pitch-light: 66;     /* … and lightness (%) */
+  --dev-vabeer-bg: #04050a;        /* VA_BEER: the bar's darkness */
+  --dev-vabeer-line: #5fd4ff;      /* the room, the counter, the board */
+  --dev-vabeer-ink: #e6f4ff;       /* icons and text in the bar */
+  --dev-vabeer-mute: #7f93a8;      /* quiet text, empty organs */
+  --dev-vabeer-acc: #ffd166;       /* the lamp, glint, the merge */
+  --dev-vabeer-lamp-glow: rgba(255,209,102,.16); /* the lamp's light cone */
+  --dev-vabeer-left: #5fe8d4;      /* the left drinker */
+  --dev-vabeer-right: #ffa24a;     /* the right drinker */
+  --dev-vabeer-xray: #9fdcff;      /* the drinkers' crystal bodies and organs */
+  --dev-vabeer-buzz: #ff5a4a;      /* the buzz (nose, veins), the meters' top lights */
+  --dev-vabeer-glass: #cdeeff;     /* the glasses */
+  --dev-vabeer-foam-line: #f2f6ff; /* the foam's outline and bubbles */
+  --dev-vabeer-foam: #f2f6ff;      /* foam in the tile icons … */
+  --dev-vabeer-foam-stout: #e9d2a8;/* … and on a stout */
+  --dev-vabeer-tint-lo: #ff7a2a;   /* sunglasses tint: duller (low cutoff) … */
+  --dev-vabeer-tint-hi: #5fd4ff;   /* … brighter */
+  --dev-vabeer-m1: #ffe14d;        /* the boxes: ENV 1, ENV 2, ENV 3 … */
+  --dev-vabeer-m2: #9b7bff;
+  --dev-vabeer-m3: #ff9ecf;
+  --dev-vabeer-m4: #ff3b5c;        /* … LFO 1, LFO 2, LFO 3 */
+  --dev-vabeer-m5: #e05cff;
+  --dev-vabeer-m6: #a8ff3e;
+  --dev-vabeer-lager: #ffcf4a;     /* the drinks */
+  --dev-vabeer-stout: #c08a5a;
+  --dev-vabeer-ipa: #ff9a3c;
+  --dev-vabeer-wheat: #ffe08a;
+  --dev-vabeer-cider: #c8e85a;
+  --dev-vabeer-sour: #ff5a8a;
+  --dev-vabeer-seltzer: #bfeaff;
+  --dev-vabeer-ui-hi: #12202e;     /* a switch that is on */
+  --dev-vabeer-panel: rgba(4,5,10,.9); /* the dock and the tiles */
+  --dev-vabeer-edge: #1d2a3a;      /* their edges */
 }

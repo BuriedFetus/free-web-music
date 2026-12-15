@@ -3,9 +3,21 @@
 // Timing follows the usual guidance: shows after 450 ms of hovering, at once while you slide to a
 // neighbour (within 700 ms of the last one), at once on keyboard focus, and after a 500 ms press on touch.
 // The element keeps its aria-label: the tip is for eyes, the label for screen readers.
+// A face drawn on a canvas (VA_BEER's bar) has no element per control: it names the part under the pointer with
+// `showRegionTip` (a box on screen and its words), and the same tip shows, with the same timing.
 import { useEffect, useRef, useState } from 'react';
 
 const DELAY = 450;
+
+/** A tip for a part of a canvas face: `rect` is where that part is on screen; null = the pointer left it. */
+export interface RegionTip {
+  title: string;
+  more?: string;
+  rect: { left: number; top: number; width: number; height: number };
+}
+export function showRegionTip(t: RegionTip | null) {
+  dispatchEvent(new CustomEvent<RegionTip | null>('fwm:tip', { detail: t }));
+}
 const WARM = 700;
 const PRESS = 500;
 
@@ -79,6 +91,23 @@ export function Tips() {
       e.stopPropagation();
     };
     const key = (e: KeyboardEvent) => e.key === 'Escape' && hide();
+    let region: HTMLElement | null = null; // stands in for `cur` while a canvas part is hovered
+    const regionTip = (e: Event) => {
+      const t = (e as CustomEvent<RegionTip | null>).detail;
+      if (!t) return void (cur === region && hide());
+      const warm = performance.now() - lastHide < WARM || !!cur;
+      clearTimeout(timer);
+      setTip(null);
+      region = cur = document.body; // any element: only "something is hovered" matters for the warm-up
+      const go = () => {
+        const r = t.rect;
+        const above = r.top + r.height + 90 > innerHeight;
+        setTip({ title: t.title, more: t.more || null, key: null, x: r.left + r.width / 2, y: above ? r.top - 8 : r.top + r.height + 8, above });
+      };
+      if (warm) go();
+      else timer = window.setTimeout(go, DELAY);
+    };
+    addEventListener('fwm:tip', regionTip);
     addEventListener('pointerover', over);
     addEventListener('pointerout', leave);
     addEventListener('focusin', focus);
@@ -99,6 +128,7 @@ export function Tips() {
       removeEventListener('keydown', key);
       removeEventListener('scroll', hide, true);
       removeEventListener('click', click, true);
+      removeEventListener('fwm:tip', regionTip);
     };
   }, []);
 

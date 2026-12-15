@@ -934,7 +934,6 @@ pub struct VaBeer {
     viz: [f32; VIZ_LEN],
     wave: [[f32; WAVE]; 2],
     wi: usize,
-    wn: usize,
     newest: usize,
     /// Until the first sound, a set value jumps there (a loaded preset does not glide in from the defaults).
     started: bool,
@@ -984,7 +983,6 @@ impl VaBeer {
             viz: [0.0; VIZ_LEN],
             wave: [[0.0; WAVE]; 2],
             wi: 0,
-            wn: 0,
             newest: 0,
             started: false,
         };
@@ -1306,7 +1304,7 @@ impl VaBeer {
 
     /// One sub-sample (at 2×) of voice `vi`: (left drinker, right drinker), before panning.
     #[inline]
-    fn voice_sample(&mut self, vi: usize, c: &Sub2) -> (f32, f32) {
+    fn voice_sample(&mut self, vi: usize, c: &Sub2, capture: bool) -> (f32, f32) {
         let v = &mut self.voices[vi];
         let e1 = v.amp.step(&self.envc[0]);
         let e2 = v.amp2.step(&self.envc[1]);
@@ -1347,7 +1345,7 @@ impl VaBeer {
         } else if c.mm == 2 {
             bo *= 1.0 - m;
         }
-        if vi == self.newest && c.capture {
+        if capture && vi == self.newest {
             self.wave[0][self.wi] = a;
             self.wave[1][self.wi] = b;
         }
@@ -1405,7 +1403,6 @@ struct Sub2 {
     morph1: f32,
     morph2: f32,
     dc: f32,
-    capture: bool,
 }
 
 impl VaBeer {
@@ -1682,11 +1679,6 @@ impl Device for VaBeer {
             let drv = 1.0 + self.e(p::DRIVE) * 6.0;
             let (v1, v2) = (self.e(p::V1), self.e(p::V2));
             const MORPH: [f32; 3] = [0.0, 0.5, 1.0];
-            self.wn += 1;
-            let capture = self.wn >= 64; // the glass surface: one sample every 64 (a slow wave)
-            if capture {
-                self.wn = 0;
-            }
             let c = Sub2 {
                 mm: self.choice(p::MM),
                 k1: self.choice(p::D1K),
@@ -1705,7 +1697,6 @@ impl Device for VaBeer {
                 morph1: MORPH[self.choice(p::FT1)],
                 morph2: MORPH[self.choice(p::FT2)],
                 dc: TAU * 5.0 / (2.0 * self.fs),
-                capture,
             };
             let mut s = [[0.0f32; 4]; 2];
             for j in 0..2 {
@@ -1713,7 +1704,7 @@ impl Device for VaBeer {
                     if !self.voices[vi].on {
                         continue;
                     }
-                    let (ya, yb) = self.voice_sample(vi, &c);
+                    let (ya, yb) = self.voice_sample(vi, &c, j == 0); // the pictures: each drinker's last 64 samples
                     let v = &mut self.voices[vi];
                     let (pa, pb) = (v.k.pa, v.k.pb);
                     s[j][0] += ya * pa[0];
@@ -1730,9 +1721,7 @@ impl Device for VaBeer {
                     }
                 }
             }
-            if capture {
-                self.wi = (self.wi + 1) % WAVE;
-            }
+            self.wi = (self.wi + 1) % WAVE;
             for ch in 0..4 {
                 self.buf[ch][i] = self.dec[ch].process(s[0][ch], s[1][ch]);
             }

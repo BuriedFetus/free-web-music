@@ -34,20 +34,21 @@ const DEFAULT_URLS = () => ({
   opal: new URL('./opal.json', import.meta.url).href,
   quartz: new URL('./quartz.json', import.meta.url).href,
   geode: new URL('./geode.json', import.meta.url).href,
+  vabeer: new URL('./vabeer.json', import.meta.url).href,
 });
 
 export async function createEngine({ base, context, manifests } = {}) {
   const ctx = context || new AudioContext({ latencyHint: 'interactive' });
   const urls = base
     ? Object.fromEntries(
-        Object.entries({ wasm: 'fwm_engine.wasm', worklet: 'worklet.js', basalt: 'basalt.json', flint: 'flint.json', garnet: 'garnet.json', opal: 'opal.json', quartz: 'quartz.json', geode: 'geode.json' }).map(([k, f]) => [
+        Object.entries({ wasm: 'fwm_engine.wasm', worklet: 'worklet.js', basalt: 'basalt.json', flint: 'flint.json', garnet: 'garnet.json', opal: 'opal.json', quartz: 'quartz.json', geode: 'geode.json', vabeer: 'vabeer.json' }).map(([k, f]) => [
           k,
           new URL(f, new URL(base, location.href)).href,
         ]),
       )
     : DEFAULT_URLS();
   const loadManifest = async (m) => (typeof m === 'object' ? m : (await fetch(m)).json());
-  const [wasm, basalt, flint, garnet, opal, quartz, geode] = await Promise.all([
+  const [wasm, basalt, flint, garnet, opal, quartz, geode, vabeer] = await Promise.all([
     fetch(urls.wasm).then((r) => {
       if (!r.ok) throw new Error('engine wasm: HTTP ' + r.status);
       return r.arrayBuffer();
@@ -58,8 +59,9 @@ export async function createEngine({ base, context, manifests } = {}) {
     loadManifest(manifests?.opal ?? urls.opal),
     loadManifest(manifests?.quartz ?? urls.quartz),
     loadManifest(manifests?.geode ?? urls.geode),
+    loadManifest(manifests?.vabeer ?? urls.vabeer),
   ]);
-  const manifest = { basalt, flint, garnet, opal, quartz, geode };
+  const manifest = { basalt, flint, garnet, opal, quartz, geode, vabeer };
   await ctx.audioWorklet.addModule(urls.worklet);
   const node = new AudioWorkletNode(ctx, 'fwm-engine', {
     numberOfInputs: 0,
