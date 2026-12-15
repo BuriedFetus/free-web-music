@@ -458,7 +458,13 @@
 
 /* ---------- VA_BEER: the bar (a canvas, ./devices/vabeer/scene.ts), its tiles and its dock ---------- */
 .fwm-vabeer { display: grid; gap: 10px; }
-.fwm-vabeer__bar { position: relative; width: 100%; border-radius: calc(12px * var(--fwm-round)); overflow: hidden; background: var(--dev-vabeer-bg);
+/* the bar is drawn 16:9 (scene.ts W × H). In a studio panel it is the star: it takes the height the keys leave, at
+   least registry `shape.starMin`, and stays 16:9 inside it (the room around it is the bar's own dark) */
+.fwm-vabeer__room { width: 100%; border-radius: calc(12px * var(--fwm-round)); background: var(--dev-vabeer-bg); }
+.fwm-fit--fill .fwm-vabeer { height: 100%; grid-template-rows: minmax(0, 1fr) auto; }
+.fwm-fit--fill .fwm-vabeer__room { container-type: size; display: grid; place-items: center; }
+.fwm-fit--fill .fwm-vabeer__bar { width: min(100cqw, 100cqh * 16 / 9); }
+.fwm-vabeer__bar { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: calc(12px * var(--fwm-round)); overflow: hidden; background: var(--dev-vabeer-bg);
   box-shadow: 0 0 0 1px var(--dev-vabeer-edge); }
 .fwm-vabeer__bar > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 .fwm-vabeer :focus-visible { outline: 2px solid var(--dev-vabeer-acc); outline-offset: 2px; }

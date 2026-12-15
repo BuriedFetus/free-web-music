@@ -102,6 +102,7 @@ function draw(now) {
   const sc = cv.width / W; ctx.setTransform(sc, 0, 0, sc, 0, 0);
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   hits = []; anchors = {}; labelRects = [];
+  placeBoard();
   BASE = io.base(); S = io.view(); // everything is drawn where it is now (moved by the boxes); labels say what you set
   try {
     const G = geo();
@@ -311,6 +312,12 @@ function drawRoom(G) {
 
 /* ---------- the chalkboard: the envelopes, drawn as the pour (a neon menu board) ---------- */
 const BOARD = { x: 36, y: 36, w: 390, h: 200 };
+/** The board steps down (and gets shorter) to keep out of the studio's corner: the panel's badge (contract G2). */
+function placeBoard() {
+  const ko = io.keepOut(), top = 36, bottom = 236;
+  BOARD.y = ko && ko.x < BOARD.x + BOARD.w && ko.x + ko.w > BOARD.x && ko.y < bottom ? Math.min(bottom - 110, Math.max(top, ko.y + ko.h + 10)) : top;
+  BOARD.h = bottom - BOARD.y;
+}
 let boardTab = 0; // 0 left beer (left amp), 1 right beer (right amp), 2 foam (filter env), 3 buzz (mod env)
 const ENVS = [['a', 'left', 'The left beer (left drinker\'s volume over a note)', 'fill · first sips · what is left · finishing it'], ['c', 'right', 'The right beer (right drinker\'s volume over a note)', 'fill · first sips · what is left · finishing it'], ['f', 'foamLine', 'The foam (filter envelope)', 'at the start of each note the goggles clear (brighter), then settle back (duller); drag the peak up / down = how much'], ['b', 'buzz', 'The buzz (a slow change during each note)', 'while you hold a note, the right drinker\'s tone slowly changes and the two sound closer together; the peak = how strong, the dots = how fast it comes and goes'],
   ...[1, 2, 3].map((i) => ['e' + i, 'm' + i, 'ENV ' + i, 'attack · decay and sustain · release; the peak = its level; drop its box on anything to move it'])]; // 4-6: the ENV boxes

@@ -2032,7 +2032,7 @@ async function runManual(ok: (c: boolean, l: string) => void, out: string[]) {
  *  `&info`: report only (INFO instead of FAIL), e.g. at 800×480 until roadmap step 4. */
 async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
   const errs: string[] = [];
-  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  window.addEventListener('error', (e) => errs.push(String(e.message) + ' [after: ' + (out.at(-1) ?? '').slice(0, 90) + ']'));
   const infoOnly = new URLSearchParams(location.search).has('info');
   const report1 = (c: boolean, l: string) => { if (infoOnly) out.push(`INFO check: ${c ? 'ok' : 'would fail'}: ${l}`); else ok(c, l); };
   const report = report1;
@@ -2112,6 +2112,13 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     }
     rep(!bad.length, `BAR the top bar fits (${tag}, fit level ${(bar as HTMLElement).dataset.fit || 'none'})${bad.length ? ': ' + bad.slice(0, 5).join(', ') : ''}`);
   };
+  /** FIT: the face fits its panel above Fit's floor (0.2). At the floor it did not fit at any scale and something got
+   *  crushed (VA_BEER's 16:9 bar at 1920×1080 squeezed the keys to a strip, and G1 / N1 still passed). */
+  const fitFloor = (tag: string, rep: (c: boolean, l: string) => void) => {
+    const i = $('.fwm-devwrap .fwm-fit__in') as HTMLElement | null;
+    const k = Number(i?.style.getPropertyValue('--fit-k') || 1);
+    rep(k > 0.2 + 1e-3, `FIT it fits without being crushed (${tag}): scale ${k.toFixed(2)}`);
+  };
   const inspect = (inst: string, where: string) => {
     const report = report2 ?? report1;
     const wrap = $('.fwm-devwrap');
@@ -2125,6 +2132,7 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     const u = parts.reduce((a, r) => ({ l: Math.min(a.l, r.left), t: Math.min(a.t, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity });
     const fw = (u.r - u.l) / P.width, fh = (u.b - u.t) / P.height;
     report(Math.max(fw, fh) >= 0.9, `G1 fills its panel (${tag}): ${Math.round(fw * 100)} % of the width, ${Math.round(fh * 100)} % of the height`);
+    if (inst !== 'planted') fitFloor(tag, report);
     // N1: visible parts outside the panel or the instrument's box (2 px of rounding allowed)
     const out1: string[] = [];
     for (const el of root.querySelectorAll('*')) {
@@ -2210,7 +2218,14 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     await sleep(100);
     barFits('planted', (c) => { if (!c) caught.push('BAR'); });
     wide.remove();
-    ok(['G1', 'N1', 'N4', 'G2', 'BAR'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
+    const part = root.firstElementChild as HTMLElement; // and a face taller than any scale allows
+    const keep = part.style.minHeight;
+    part.style.minHeight = '20000px';
+    await sleep(400);
+    fitFloor('planted', (c) => { if (!c) caught.push('FIT'); });
+    part.style.minHeight = keep;
+    await sleep(400);
+    ok(['G1', 'N1', 'N4', 'G2', 'BAR', 'FIT'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
   } catch (e) {
     out.push(`FAIL check: ${String(e)}`);
   }

@@ -109,6 +109,14 @@ export function VaBeer({ store, host, slot, user = { name: 'You', color: 'var(--
         const k = r.width / W;
         showRegionTip({ title: t.title, more: t.more, rect: { left: r.left + t.box.x * k, top: r.top + t.box.y * k, width: t.box.w * k, height: t.box.h * k } });
       },
+      keepOut: () => {
+        const ph = el.closest('.fwm-pane')?.querySelector(':scope > .fwm-ph');
+        if (!ph) return null;
+        const r = el.getBoundingClientRect(), b = ph.getBoundingClientRect();
+        if (!r.width) return null;
+        const k = W / r.width, box = { x: (b.left - r.left) * k, y: (b.top - r.top) * k, w: b.width * k, h: b.height * k };
+        return box.x < W && box.y < H && box.x + box.w > 0 && box.y + box.h > 0 ? box : null;
+      },
       openTiles: (at, items) => setTiles({ at, items }),
       closeTiles: () => setTiles(null),
     };
@@ -180,7 +188,8 @@ export function VaBeer({ store, host, slot, user = { name: 'You', color: 'var(--
       plate={{ name: <>VA_BEE<i>R</i></>, kind: 'Two drinkers', alone: 'Two drinkers, two oscillators' }}
       preset={{ factory: VABEER_PRESETS, ix: presetIx, edited, load: loadPreset, noun: 'round' }} presetInFace noSendKnobs
       keys={<PanelKeys host={host} slot={slot} />}>
-      <div ref={wrap} className="fwm-vabeer__bar" style={{ aspectRatio: `${W} / ${H}` }}>
+      <div className="fwm-vabeer__room" data-star>
+      <div ref={wrap} className="fwm-vabeer__bar">
         <canvas ref={cv} aria-label="The bar: drag or click anything" />
         {tiles && (
           <div ref={tilesEl} className="fwm-vabeer__tiles" role="dialog" style={tilePos}>
@@ -213,6 +222,7 @@ export function VaBeer({ store, host, slot, user = { name: 'You', color: 'var(--
           </button>
         </div>
         {back && <BackPage store={store} set={setNorm} />}
+      </div>
       </div>
     </Shell>
   );

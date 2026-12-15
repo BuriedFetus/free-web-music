@@ -49,6 +49,8 @@ export interface BarIO {
   /** A picture (the manual): a couple of frames a second is plenty. */
   still(): boolean;
   tip(t: { title: string; more: string; box: Box } | null): void;
+  /** A part of the bar the studio covers (the panel's badge), in bar pixels: no control goes there. */
+  keepOut(): Box | null;
   openTiles(at: Pt, items: Tile[]): void;
   closeTiles(): void;
 }

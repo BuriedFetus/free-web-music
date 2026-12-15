@@ -39,7 +39,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **G7** | **Pointer in the face's own pixels.** A drag or click is handed to the instrument already in the pixels it draws in, whatever the scale. The instrument never reads `clientX` itself. | ✅ `primitives/space.ts` `pointerSpace(el)`: own pixels (`x`, `y`) or fractions (`fx`, `fy`), tested at ×0.5 / ×1 / ×2 with borders. Used by Geode's room, the Fader, the Keys, Garnet's neck and whammy |
 | **G8** | **Playing together.** Parameter changes, presence (who touches which control), other people's held keys and automation recording go through the store and the host. The instrument only calls `store.setParam` and `host.touch` / `host.paramChanged`. | ✅ `useDeviceSync`, `DeviceHost` |
 | **G9** | **Looks.** Themes, skins and each person's look (`docs/THEMING.md`, `docs/LOOKS.md`) restyle the instrument through its tokens, without the instrument doing anything. | ✅ |
-| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 and G2 for every instrument of the registry (the list comes from `LIBRARY`, so a new instrument is checked without touching the checker, 2026-12-15) in a small panel and at full size, any screen size; G2 (the badge's corner) also for every view (Song arrangement, Piano roll, Mixer, Effects, Scope, Library), small and full size with the back chip; proves itself on planted mistakes. All pass at 1024×768 and 1920×1080. Not yet: G1 / N1 / N4 for the views, contrast |
+| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 and G2 for every instrument of the registry (the list comes from `LIBRARY`, so a new instrument is checked without touching the checker, 2026-12-15) in a small panel and at full size, any screen size; FIT (Fit did not hit its 0.2 floor: at the floor the face fit at no scale and something was crushed, 2026-12-15); G2 (the badge's corner) also for every view (Song arrangement, Piano roll, Mixer, Effects, Scope, Library), small and full size with the back chip; proves itself on planted mistakes. All pass at 1024×768 and 1920×1080. Not yet: G1 / N1 / N4 for the views, contrast |
 
 ## The instrument may not
 
@@ -75,6 +75,12 @@ Found while porting VA_BEER (2026-12-15, the first case of #33):
   same look, same timing.
 - ~~The checker's instrument list was written out by hand~~ (`G10`): VA_BEER was not checked until it was added.
   It comes from the registry now.
+- ~~A face whose height follows its width can't be fitted~~ (`P6`, `G1`): VA_BEER's 16:9 bar at 1920×1080 kept Fit
+  at its floor and crushed the keys into a strip, and every check passed. The bar is now its star (`data-star`, at
+  least `shape.starMin`) and stays 16:9 inside it. The checker's new **FIT** clause fails at the floor.
+- ~~A canvas face can't see the badge~~ (`G2`): G2 looks at elements, and VA_BEER's board was drawn under the badge.
+  Its bar now asks where the badge is (`keepOut`, in its own pixels) and the board steps down. The checker still
+  can't see a drawn control under the badge.
 - **The checker's planted-mistake self-test depends on which instrument it runs on last**: with Geode last, the
   shrunken root does not shrink the face (its room keeps `starMin`), so the planted G1 is not caught. Today the list
   ends on Flint and it passes. The self-test should plant on an instrument of its own.
@@ -91,7 +97,9 @@ Found while porting VA_BEER (2026-12-15, the first case of #33):
 
 A face drawn on a canvas (Geode's room, VA_BEER's bar) draws in its own pixels at its preferred shape, reads the
 pointer with `pointerSpace` (`G7`), takes every colour from its tokens (`N6`), keeps its pop-ups inside its box
-(`N1`) and names the part under the pointer with `showRegionTip`. VA_BEER is the example (`devices/vabeer/`).
+(`N1`) and names the part under the pointer with `showRegionTip`. It draws no control where the badge is (VA_BEER asks for
+that corner in its own pixels: `keepOut` in `devices/vabeer/VaBeer.tsx`). If its drawing has a fixed shape, it
+marks the box that holds it `data-star` and keeps the shape inside it (`.fwm-vabeer__room`). VA_BEER is the example (`devices/vabeer/`).
 
 **What adding an instrument touches today** (VA_BEER, 2026-12-15). This is the list #33 has to shrink or generate:
 - engine: `src/devices/<id>.rs` and `devices/mod.rs`; `lib.rs` (`DeviceKind`, `from_index`, `Slot`, `device` /
