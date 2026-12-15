@@ -10,8 +10,8 @@
 // The worklet and WASM files are found next to this module (`new URL(..., import.meta.url)`,
 // which Vite, webpack 5 and Rollup all understand), or under `base` if given.
 
-export const KINDS = { basalt: 1, flint: 2, garnet: 3, opal: 4, quartz: 5, geode: 6 };
-export const MOD_SOURCES = { lfo: 0, amp: 1, filt: 2 };
+export const KINDS = { basalt: 1, flint: 2, garnet: 3, opal: 4, quartz: 5, geode: 6, vabeer: 7 };
+export const MOD_SOURCES = { lfo: 0, amp: 1, filt: 2, e1: 3, e2: 4, e3: 5, l1: 6, l2: 7, l3: 8 };
 /** Mixer strip settings. level: 0..1 (0.8 = 0 dB), pan: -1..1, mute: 0/1, sendA / sendB: 0..1. */
 export const MIX = { level: 0, pan: 1, mute: 2, sendA: 3, sendB: 4 };
 /** Master effects: ids for the chain, and settings (values 0..1 unless noted). */

@@ -32,7 +32,12 @@ pub struct Delay {
 
 impl Delay {
     pub fn new(fs: f32) -> Delay {
-        let max = (MAX_SECONDS * fs) as usize + 4;
+        Delay::with_max(fs, MAX_SECONDS)
+    }
+
+    /// A delay that holds at most `seconds` (less memory, for an instrument's own echo).
+    pub fn with_max(fs: f32, seconds: f32) -> Delay {
+        let max = (seconds.clamp(0.05, MAX_SECONDS) * fs) as usize + 4;
         let mut d = Delay {
             fs,
             l: Line::new(max),

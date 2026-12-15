@@ -15,7 +15,7 @@ import { Scope } from '../Scope';
 import { LFO_ICONS, OSC_ICONS, WaveIcon } from './icons';
 import { BASALT_PRESETS } from './presets';
 
-const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'LFO 1', amp: 'Amp env', filt: 'Filter env' };
+const SRC_LABEL: Partial<Record<ModSourceId, string>> = { lfo: 'LFO 1', amp: 'Amp env', filt: 'Filter env' };
 const LFO_HINT = [
   'Free: runs on its own, ignores notes',
   'Retrig: restarts at every new note',

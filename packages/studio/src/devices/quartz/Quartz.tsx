@@ -13,7 +13,7 @@ import { Scope } from '../Scope';
 import { PanelKeys } from '../PanelKeys';
 import { QUARTZ_FORMAT, QUARTZ_PRESETS } from './presets';
 
-const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'LFO', amp: 'Amp env', filt: 'Bark env' };
+const SRC_LABEL: Partial<Record<ModSourceId, string>> = { lfo: 'LFO', amp: 'Amp env', filt: 'Bark env' };
 
 export function Quartz({ store, host, slot, user = { name: 'You', color: 'var(--fwm-me)' } }: DeviceProps) {
   const { engine, status } = useEngine();

@@ -246,6 +246,7 @@ fn route_allowed(src: ModSource, target: usize) -> bool {
         ModSource::Lfo => !matches!(target, p::MDEPTH),
         ModSource::AmpEnv => !matches!(target, p::ATK | p::DEC | p::SUS | p::REL | p::BREATH),
         ModSource::FiltEnv => false,
+        _ => false, // the other family of sources (VA_BEER's boxes) is not this device's
     }
 }
 
@@ -690,6 +691,7 @@ impl Geode {
                 ModSource::Lfo => self.mot,
                 ModSource::AmpEnv => amp_l,
                 ModSource::FiltEnv => 0.0,
+                _ => 0.0, // the other family of sources (VA_BEER's boxes) is not this device's
             };
             rm[r.target] += r.depth * src;
         }
@@ -1149,6 +1151,7 @@ impl Device for Geode {
             ModSource::Lfo => self.mot,
             ModSource::AmpEnv => if v.live { v.amp.level } else { 0.0 },
             ModSource::FiltEnv => 0.0,
+            _ => 0.0, // the other family of sources (VA_BEER's boxes) is not this device's
         }
     }
     fn note_on(&mut self, note: u8, velocity: f32) {

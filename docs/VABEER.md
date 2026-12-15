@@ -194,6 +194,32 @@ checker are updated as the port shows gaps. The eight improvements above are in.
    1920×1080, a `?e2e=vabeer` role (two tabs: a drag on one is heard and seen on the other); A/B listening page
    (mock-up vs engine, same notes); review round with the maintainer.
 
+### Progress
+- Step 0 done (727f19f).
+- Steps 1–3 done (2026-12-15). `cargo test --release --test vabeer -- --nocapture` prints the numbers.
+  - Aliasing below 12 kHz, mock-up → engine:
+
+    | Sound | Mock-up | Engine |
+    |---|---|---|
+    | Lager saw, C6 | −51 dB | −85 dB |
+    | Same round, C6 | −18 dB | −87 dB |
+    | Cheers | −29 dB | −60 dB |
+    | Arm in arm | −21 dB | −46 dB |
+    | Full drive | −26 dB | −50 dB |
+    | Thin pulse, C7 | | −89 dB |
+    | Stout folded, C7 | | −81 dB |
+    | IPA sync ×3.4 | | −87 dB |
+
+  - Found on the way: IPA at a non-whole ratio and Cheers leave a DC offset. Each drinker now has a 5 Hz DC blocker.
+  - A loaded preset no longer glides in from the defaults: values set before the first sound jump straight there.
+  - Headroom: one note at the harshest settings peaks at 0.53 before the limiter. Eight loud notes through effects
+    are held at 0.97.
+  - Stealing a voice: the largest step stays as small as in a steady note (3 ms fade).
+  - CPU on a Raspberry Pi 5, native, 8 voices: 24% of a core for a usual patch, 29% for the worst
+    (Wheat, Share up close, six effects).
+    - Fast sine and tanh in the voice loop; rate ratios cached; one tanh antiderivative per sample.
+    - wasm is about 1.5–2.5× slower. That is the heaviest instrument, and it gets watched in the studio.
+
 ## Old next steps (superseded by the plan above)
 0. Move each instrument's P6 width from `DeviceView` into its registry entry.
 1. Engine: `packages/engine/src/devices/vabeer.rs` (new kind), `devices/vabeer.json`, tests incl. the mock-up

@@ -19,7 +19,7 @@ import { readPalette, RoomPainter, tapePeaks, type Palette, type RoomInput } fro
 import type { GeodeHost } from './types';
 import { pointerSpace } from '../../primitives/space';
 
-const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'Motion', amp: 'Breath env', filt: '—' };
+const SRC_LABEL: Partial<Record<ModSourceId, string>> = { lfo: 'Motion', amp: 'Breath env', filt: '—' };
 const DIVS = [1 / 16, 1 / 8, 3 / 16, 1 / 4, 1 / 2];
 const MT = [['Window', 1], ['Pitch', 2], ['Pan', 4], ['Grain position', 8], ['Echo', 16], ['Room', 32], ['Crunch', 64]] as const;
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
