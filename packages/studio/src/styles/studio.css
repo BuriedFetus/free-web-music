@@ -10,6 +10,7 @@
 @import '../skins/opal.css';
 @import '../skins/garnet.css';
 @import '../skins/geode.css';
+@import '../skins/vabeer.css';
 @import '../skins/mixer.css';
 @import './shell.css';
 
@@ -454,6 +455,42 @@
 .fwm-geode__rear { display: grid; gap: 8px; padding: 12px; border-radius: calc(12px * var(--fwm-round)); background: var(--dev-sec); }
 .fwm-geode__knobs { display: flex; flex-wrap: wrap; gap: 4px; }
 .fwm-geode__foot { margin: 0; font-size: 12px; color: var(--dev-silk); opacity: .7; }
+
+/* ---------- VA_BEER: the bar (a canvas, ./devices/vabeer/scene.ts), its tiles and its dock ---------- */
+.fwm-vabeer { display: grid; gap: 10px; }
+/* the bar is drawn 16:9 (scene.ts W × H). In a studio panel it is the star: it takes the whole panel (no on-screen keys), at
+   least registry `shape.starMin`, and stays 16:9 inside it (the room around it is the bar's own dark) */
+.fwm-vabeer__room { width: 100%; border-radius: calc(12px * var(--fwm-round)); background: var(--dev-vabeer-bg); }
+.fwm-fit--fill .fwm-vabeer { height: 100%; grid-template-rows: minmax(0, 1fr); }
+.fwm-fit--fill .fwm-vabeer__room { container-type: size; display: grid; place-items: center; flex: 1 1 auto; }
+.fwm-fit--fill .fwm-vabeer__bar { width: min(100cqw, 100cqh * 16 / 9); box-shadow: none; } /* no frame inside the room (rule 1) */
+.fwm-vabeer__bar { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: calc(12px * var(--fwm-round)); overflow: hidden; background: var(--dev-vabeer-bg);
+  box-shadow: 0 0 0 1px var(--dev-vabeer-edge); }
+.fwm-vabeer__bar > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.fwm-vabeer :focus-visible { outline: 2px solid var(--dev-vabeer-acc); outline-offset: 2px; }
+.fwm-vabeer__tiles { position: absolute; z-index: 5; display: grid; grid-template-columns: repeat(4, auto); gap: 6px; padding: 10px; max-width: calc(100% - 12px);
+  border-radius: calc(14px * var(--fwm-round)); background: var(--dev-vabeer-panel); box-shadow: 0 0 0 1px var(--dev-vabeer-edge); }
+.fwm-vabeer__tiles button { width: 84px; min-height: 74px; border: 1px solid var(--dev-vabeer-edge); border-radius: calc(10px * var(--fwm-round)); background: var(--dev-vabeer-bg);
+  color: var(--dev-vabeer-ink); cursor: pointer; display: grid; place-items: center; gap: 2px; padding: 6px 4px; font: 500 12px var(--fwm-font-ui); }
+.fwm-vabeer__tiles button canvas { width: 40px; height: 40px; }
+.fwm-vabeer__tiles button span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fwm-vabeer__tiles button[aria-pressed=true] { border-color: var(--dev-vabeer-line); background: var(--dev-vabeer-ui-hi); }
+.fwm-vabeer__sep { grid-column: 1 / -1; height: 1px; background: var(--dev-vabeer-edge); margin: 2px 0; }
+.fwm-vabeer__dock { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px 6px; max-width: calc(100% - 16px);
+  border-radius: calc(14px * var(--fwm-round)); background: var(--dev-vabeer-panel); box-shadow: 0 0 0 1px var(--dev-vabeer-edge); }
+.fwm-vabeer__dock > button, .fwm-vabeer__dock .fwm-presetbtn { position: relative; width: 50px; height: 46px; border: 0; border-radius: calc(10px * var(--fwm-round)); background: none; box-shadow: none;
+  color: var(--dev-vabeer-line); cursor: pointer; display: grid; place-items: center; padding: 0; overflow: hidden; touch-action: none; font: 500 10px var(--fwm-font-ui); }
+.fwm-vabeer__dock > button:hover, .fwm-vabeer__dock .fwm-presetbtn:hover, .fwm-vabeer__dock .fwm-presetbtn[aria-expanded=true] { background: color-mix(in srgb, var(--dev-vabeer-line) 14%, transparent); color: var(--dev-vabeer-ink); outline: 0; }
+.fwm-vabeer__dock svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fwm-vabeer__dock .fwm-presetmenu { top: auto; bottom: calc(100% + 10px); background: var(--dev-vabeer-panel); border-color: var(--dev-vabeer-edge); }
+.fwm-vabeer__dock .fwm-presetmenu .fwm-psave__pop { top: auto; bottom: calc(100% + 10px); }
+.fwm-vabeer__fill { position: absolute; left: 0; right: 0; bottom: 0; background: color-mix(in srgb, var(--dev-vabeer-line) 22%, transparent); pointer-events: none; }
+.fwm-vabeer__backbtn { position: absolute; right: 8px; top: 8px; z-index: 6; width: 32px; height: 32px; border: 1px solid var(--dev-vabeer-edge); border-radius: 50%; background: var(--dev-vabeer-panel);
+  color: var(--dev-vabeer-ink); cursor: pointer; }
+.fwm-vabeer__back { position: absolute; inset: 48px 8px 8px; z-index: 6; overflow: auto; padding: 10px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 2px 16px;
+  border-radius: calc(12px * var(--fwm-round)); background: var(--dev-vabeer-panel); color: var(--dev-vabeer-ink); font: 12px var(--fwm-font-ui); }
+.fwm-vabeer__back label { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; align-items: center; }
+.fwm-vabeer__back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-width: 700px) {
   .fwm-geode__dock button { width: 40px; height: 44px; font-size: 0; }
   .fwm-geode__dock .fwm-geode__roombtns button { width: 20px; height: 20px; font-size: 13px; }

@@ -69,6 +69,7 @@ fn route_allowed(src: ModSource, target: usize) -> bool {
         ModSource::Lfo => !matches!(target, p::LRATE | p::LAMT),
         ModSource::AmpEnv => !(p::AMP_A..=p::AMP_R).contains(&target),
         ModSource::FiltEnv => !(p::FILT_A..=p::FILT_R).contains(&target),
+        _ => false, // the other family of sources (VA_BEER's boxes) is not this device's
     }
 }
 
@@ -221,6 +222,7 @@ impl Basalt {
             ModSource::Lfo => lfo_src,
             ModSource::AmpEnv => self.amp.level,
             ModSource::FiltEnv => self.filt.level,
+            _ => 0.0, // the other family of sources (VA_BEER's boxes) is not this device's
         };
         let mut eff = base;
         for r in self.routes.iter().flatten() {
@@ -340,6 +342,7 @@ impl Device for Basalt {
             ModSource::Lfo => self.lfo_out,
             ModSource::AmpEnv => self.amp.level,
             ModSource::FiltEnv => self.filt.level,
+            _ => 0.0, // the other family of sources (VA_BEER's boxes) is not this device's
         }
     }
 

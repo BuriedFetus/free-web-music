@@ -1,6 +1,27 @@
 # Handoff: Phases 1–3 (engine, collaboration, sequencer)
 
-## START HERE (2026-12-01): roadmap steps 1 and 2 merged
+## START HERE (2026-12-15): VA_BEER, the first instrument of step 3 (#33), on branch `vabeer`
+Everything is in `docs/VABEER.md` (the plan, the sound check, progress). In short:
+- Step 0: contract P6 in the registry (`shape: { width, starMin }`).
+- Engine kind 7: `packages/engine/src/devices/vabeer.rs`, manifest `devices/vabeer.json`, 12 tests in
+  `tests/vabeer.rs`. It covers the 8 sound improvements, 3 ENV + 3 LFO boxes on the route system (24 slots) and
+  the organs' effects in per-slot memory.
+- Studio face: `packages/studio/src/devices/vabeer/`. `scene.ts` is the mock-up's drawing; `VaBeer.tsx` the
+  store, tiles and dock.
+- Core gains:
+  - `showRegionTip` (tooltips for canvas faces)
+  - `toNormal` (the inverse of `toPhysical`)
+  - the checker takes its instrument list from the registry
+- Checks:
+  - `?e2e=check` passes at 1024×768, 1920×1080 and 800×480 (&info)
+  - `?e2e=vabeer` and `?e2e=manual` pass
+  - the mock-up's `?selftest` passes, now with an A/B check against the engine
+- The mock-up's **Sound: mock-up / engine** button is the listening A/B.
+
+**Next:** the review round with the maintainer (taste: the sound and look). Then a draft PR for `vabeer`. Nothing is
+pushed yet. Open: the checker's planted self-test depends on the last instrument (contract, "Known breaks").
+
+## Earlier (2026-12-01): roadmap steps 1 and 2 merged
 `main` has the core guarantees (step 1, PR #37) and the UI revamp rounds 9–11 (step 2, PR #39). Highlights of step 2:
 - Top bar: one row at any width; `fitBar` in `studio/TopBar.tsx` drops captions and shrinks buttons in 4 levels
   instead of wrapping; the checker's **BAR** clause fails if it still overflows. Key is one readout + pop-up.

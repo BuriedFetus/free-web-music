@@ -19,6 +19,25 @@ export function toPhysical(spec: ParamSpec, v: number): number {
   }
 }
 
+/** The inverse of `toPhysical`: a physical value (seconds, Hz, the option index) → the stored 0..1 value. */
+export function toNormal(spec: ParamSpec, x: number): number {
+  if (spec.type === 'enum') return Math.max(0, Math.min((spec.options?.length ?? 1) - 1, Math.round(x)));
+  const lo = spec.min ?? 0;
+  const hi = spec.max ?? 1;
+  const c = (v: number) => (Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0);
+  switch (spec.map) {
+    case 'exp':
+      return c(Math.log(x / lo) / Math.log(hi / lo));
+    case 'exp0':
+      return x <= 0 ? 0 : c(Math.log(x / lo) / Math.log(hi / lo));
+    case 'sq':
+    case 'sq0':
+      return x <= lo && spec.map === 'sq0' ? 0 : c(Math.sqrt(Math.max(0, (x - lo) / (hi - lo))));
+    default:
+      return c((x - lo) / (hi - lo));
+  }
+}
+
 export function formatParam(spec: ParamSpec, v: number): string {
   if (spec.type === 'enum') return spec.options?.[Math.round(v)] ?? String(v);
   const x = toPhysical(spec, v);

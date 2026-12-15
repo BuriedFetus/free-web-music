@@ -22,7 +22,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **P3** | **Its sound** (Rust DSP in `packages/engine/src/`, with tests in `packages/engine/tests/`; rebuild with `packages/engine/build.sh`) and **factory presets** (a list of parameter values with a name). | ✅ |
 | **P4** | **Its face**: the main playing area (the room, the neck, the oscillator rows, the pads). Drawn only with the building blocks (`G6`) and `--dev-*` tokens, inside one root element. | ✅ the face is the children of `<Shell>` (`devices/Shell.tsx`); the header, keys and standalone extras are the shell's |
 | **P5** | **Its options zone** (optional): one place on the face for the instrument's own small settings, like Geode's dock. The preset icon goes there. Without one, the shell puts the preset icon in its standard place. | ✅ `presetInFace` + `<ShellPresetIcon/>` (Geode's dock); `sendsInFace` + `<ShellSends/>` (Basalt's Output) |
-| **P6** | **Its preferred shape**: the width it is designed at (today 980 px for every instrument) and, optionally, a minimum height of a part that must not get squashed (like Geode's screen, 380 px). Never a size in screen pixels: the core scales it (`G1`). | 🟡 one width for all in `DeviceView`, Geode's minimum in `shell.css`; not yet in the registry entry (#12 is closed without it; to do before or with #33) |
+| **P6** | **Its preferred shape**: the width it is designed at and, optionally, the least height of its star part (the element marked `data-star`, like Geode's room, 380 px). Never a size in screen pixels: the core scales it (`G1`). | ✅ registry `shape: { width, starMin }` (default width `FACE_WIDTH` = 980); `DeviceView` hands them to `Fit` and the `--fwm-star-min` rule (2026-12-15, for #33) |
 | **P7** | **What it shows when small** (optional): which parts of the face are hidden in a small panel (Garnet's neck is its keys). By default nothing is hidden: the whole face is scaled down. | ✅ the shell's `keys` slot is left out in a small panel (`host.small`); the face itself is scaled, never cut |
 | **P8** | **A skin** (`packages/studio/src/skins/<id>.css`): only the `--dev-*` tokens that differ from `device-base.css`, inside `:where(...)`. | ✅ |
 
@@ -39,7 +39,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **G7** | **Pointer in the face's own pixels.** A drag or click is handed to the instrument already in the pixels it draws in, whatever the scale. The instrument never reads `clientX` itself. | ✅ `primitives/space.ts` `pointerSpace(el)`: own pixels (`x`, `y`) or fractions (`fx`, `fy`), tested at ×0.5 / ×1 / ×2 with borders. Used by Geode's room, the Fader, the Keys, Garnet's neck and whammy |
 | **G8** | **Playing together.** Parameter changes, presence (who touches which control), other people's held keys and automation recording go through the store and the host. The instrument only calls `store.setParam` and `host.touch` / `host.paramChanged`. | ✅ `useDeviceSync`, `DeviceHost` |
 | **G9** | **Looks.** Themes, skins and each person's look (`docs/THEMING.md`, `docs/LOOKS.md`) restyle the instrument through its tokens, without the instrument doing anything. | ✅ |
-| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 and G2 for every instrument in a small panel and at full size, any screen size; G2 (the badge's corner) also for every view (Song arrangement, Piano roll, Mixer, Effects, Scope, Library), small and full size with the back chip; proves itself on planted mistakes. All pass at 1024×768 and 1920×1080. Not yet: G1 / N1 / N4 for the views, contrast |
+| **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 and G2 for every instrument of the registry (the list comes from `LIBRARY`, so a new instrument is checked without touching the checker, 2026-12-15) in a small panel and at full size, any screen size; FIT (Fit did not hit its 0.2 floor: at the floor the face fit at no scale and something was crushed, 2026-12-15); G2 (the badge's corner) also for every view (Song arrangement, Piano roll, Mixer, Effects, Scope, Library), small and full size with the back chip; proves itself on planted mistakes. All pass at 1024×768 and 1920×1080. Not yet: G1 / N1 / N4 for the views, contrast |
 
 ## The instrument may not
 
@@ -68,6 +68,23 @@ Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not p
 - ~~Garnet's neck and whammy read `clientX`~~ (`N3`): on `pointerSpace` since #31.
 - ~~The Scope can draw outside its window after a loud onset~~ (`G6`, `N8`): `primitives/trace.ts` since #31.
 
+Found while porting VA_BEER (2026-12-15, the first case of #33):
+
+- ~~A face drawn on a canvas has no tooltips~~: the studio's one tooltip (`studio/Tips.tsx`) needed an element per
+  control. `showRegionTip` lets a canvas face name the part under the pointer (its box on screen and its words);
+  same look, same timing.
+- ~~The checker's instrument list was written out by hand~~ (`G10`): VA_BEER was not checked until it was added.
+  It comes from the registry now.
+- ~~A face whose height follows its width can't be fitted~~ (`P6`, `G1`): VA_BEER's 16:9 bar at 1920×1080 kept Fit
+  at its floor and crushed the keys into a strip, and every check passed. The bar is now its star (`data-star`, at
+  least `shape.starMin`) and stays 16:9 inside it. The checker's new **FIT** clause fails at the floor.
+- ~~A canvas face can't see the badge~~ (`G2`): G2 looks at elements, and VA_BEER's board was drawn under the badge.
+  Its bar now asks where the badge is (`keepOut`, in its own pixels) and the board steps down. The checker still
+  can't see a drawn control under the badge.
+- **The checker's planted-mistake self-test depends on which instrument it runs on last**: with Geode last, the
+  shrunken root does not shrink the face (its room keeps `starMin`), so the planted G1 is not caught. Today the list
+  ends on Flint and it passes. The self-test should plant on an instrument of its own.
+
 ## Adding an instrument (once step 1 is done)
 
 1. Manifest + DSP + presets (`P1`, `P3`), skin (`P8`).
@@ -77,6 +94,23 @@ Found while writing this (2026-11-29). Each gets fixed by the step-1 work, not p
 4. Run the checker (`?e2e=check`, at 1024×768 and 1920×1080) and the tests (#25). They report by clause code. When they pass, the instrument keeps
    every promise above, with no review round needed for them; the review is for taste (does it sound and look
    good), not for "does it fit".
+
+A face drawn on a canvas (Geode's room, VA_BEER's bar) draws in its own pixels at its preferred shape, reads the
+pointer with `pointerSpace` (`G7`), takes every colour from its tokens (`N6`), keeps its pop-ups inside its box
+(`N1`) and names the part under the pointer with `showRegionTip`. It draws no control where the badge is (VA_BEER asks for
+that corner in its own pixels: `keepOut` in `devices/vabeer/VaBeer.tsx`). If its drawing has a fixed shape, it
+marks the box that holds it `data-star` and keeps the shape inside it (`.fwm-vabeer__room`). VA_BEER is the example (`devices/vabeer/`).
+
+**What adding an instrument touches today** (VA_BEER, 2026-12-15). This is the list #33 has to shrink or generate:
+- engine: `src/devices/<id>.rs` and `devices/mod.rs`; `lib.rs` (`DeviceKind`, `from_index`, `Slot`, `device` /
+  `device_ref`, its memory in `add_device` if it has effects); `device.rs` `ModSource` if it brings new sources
+  (then every other instrument's `match` gets a `_` arm); `devices/<id>.json`; `web/<id>.json` (a link);
+  `web/engine.js` (`KINDS`, `MOD_SOURCES`, the manifest lists); `web/engine.d.ts` (`DeviceId`, `ModSourceId`);
+  `build.sh`.
+- studio: `devices/<id>/`; `registry.ts`; `skins/<id>.css`, its tokens in `skins/device-base.css`, the import in
+  `styles/studio.css`, their names in `model/look.ts` (a test makes sure); `index.ts` exports; `studio/manual.ts`
+  (a chapter; the manual test shows every instrument).
+- harness: `main.tsx` (`?<id>` alone), `e2e.ts` (its role).
 
 Today (#12 and #31 done): the face goes inside `<Shell>` (`devices/Shell.tsx`; Opal is the simplest example), drawn
 with the primitives, `pointerSpace` and `trace`. Until the checker (#24) exists, the "does it fit, no dead space, no

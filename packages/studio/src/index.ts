@@ -11,6 +11,8 @@ export { Quartz } from './devices/quartz/Quartz';
 export { QUARTZ_PRESETS } from './devices/quartz/presets';
 export { Geode } from './devices/geode/Geode';
 export { GEODE_PRESETS } from './devices/geode/presets';
+export { VaBeer } from './devices/vabeer/VaBeer';
+export { VABEER_PRESETS } from './devices/vabeer/presets';
 export { Shell, ShellPresetIcon, ShellSends, type ShellProps, type ShellPreset } from './devices/Shell'; // the instrument shell (docs/INSTRUMENT-CONTRACT.md)
 export { TapeStore, browserTapeStorage, demoTape, makeTape, type Tape, type TapeStorage } from './model/sampleStore';
 export { chordsOfKey, CHORD_TYPES, TUNING as GARNET_TUNING, type Chord, type ChordType } from './devices/garnet/music';
@@ -21,7 +23,7 @@ export { EngineProvider, useEngine, type EngineStatus } from './engine/EnginePro
 export { useDeviceState, useDeviceSync, useEffectiveValue, useModSources } from './engine/useDeviceSync';
 export { useComputerKeys, KEY_MAP } from './hooks/useComputerKeys';
 export { canRoute, createDeviceStore, defaults, modRange, MAX_ROUTES, type DeviceState, type DeviceStore, type Route } from './model/deviceStore';
-export { formatParam, toPhysical } from './model/params';
+export { formatParam, toNormal, toPhysical } from './model/params';
 export * from './primitives';
 export { ThemeRoot, useDeviceTokens, usePrimitives, type StudioTheme } from './theme/Theme';
 export { Studio, type StudioProps } from './studio/Studio';

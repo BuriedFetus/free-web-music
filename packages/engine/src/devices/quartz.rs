@@ -98,6 +98,7 @@ fn route_allowed(src: ModSource, target: usize) -> bool {
         ModSource::Lfo => target != p::LRATE,
         ModSource::AmpEnv => !(p::ATK..=p::REL).contains(&target),
         ModSource::FiltEnv => target != p::ENV1,
+        _ => false, // the other family of sources (VA_BEER's boxes) is not this device's
     }
 }
 
@@ -236,6 +237,7 @@ impl Quartz {
                 ModSource::Lfo => self.lfo_out,
                 ModSource::AmpEnv => amp_l,
                 ModSource::FiltEnv => bark_l,
+                _ => 0.0, // the other family of sources (VA_BEER's boxes) is not this device's
             };
             self.eff[r.target] += r.depth * src;
         }
@@ -323,6 +325,7 @@ impl Device for Quartz {
             ModSource::Lfo => self.lfo_out,
             ModSource::AmpEnv => a,
             ModSource::FiltEnv => b,
+            _ => 0.0, // the other family of sources (VA_BEER's boxes) is not this device's
         }
     }
     fn note_on(&mut self, note: u8, velocity: f32) {

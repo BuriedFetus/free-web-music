@@ -27,7 +27,7 @@ export function useAssign() {
   return [assign, setAssign] as const;
 }
 
-export function ModRow({ ctx, labels, hint, children }: { ctx: ParamCtx; labels: Record<ModSourceId, string>; hint: string; children?: ReactNode }) {
+export function ModRow({ ctx, labels, hint, children }: { ctx: ParamCtx; labels: Partial<Record<ModSourceId, string>>; hint: string; children?: ReactNode }) {
   const P = usePrimitives();
   const { engine, status } = useEngine();
   const { store, host, slot, assign, setAssign } = ctx;

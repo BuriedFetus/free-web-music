@@ -29,7 +29,7 @@ export interface DeviceStore {
   removeRoute(index: number): void;
 }
 
-export const MAX_ROUTES = 16;
+export const MAX_ROUTES = 24; // the engine's link slots per device (device.rs)
 
 export function defaults(manifest: DeviceManifest): Record<string, number> {
   return Object.fromEntries(manifest.params.map((p) => [p.id, p.default]));
