@@ -597,7 +597,7 @@ function draw(now) {
   hits = []; anchors = {};
   modTick(dt);
   if (routes.length && live) { live.set(VIEW); live.node.port.postMessage({ t: 'p', p: compute(VIEW) }); }
-  const base = S; if (routes.length) S = VIEW; // everything is drawn where it is now, moved by the boxes
+  const base = S; BASE = S; if (routes.length) S = VIEW; // everything is drawn where it is now, moved by the boxes
   try {
     const G = geo();
     ctx.save();
@@ -644,6 +644,7 @@ function modulated(base) {
   return M;
 }
 let VIEW = S; // the modulated view of S, refreshed every frame
+let BASE = S; // what you set (S while not drawing)
 const view = () => (routes.length ? VIEW : S);
 /** Notes start / stop the boxes set to Retrig. */
 function modNote(on) {
@@ -694,7 +695,8 @@ let anchors = {};
 function anch(keys, x, y, dx = 1, dy = 0) { for (const k of keys) (anchors[k] ||= []).push({ x, y, dx, dy }); }
 /** A label on the outer side of a drinker; the icons of links to its keys go beyond the end of the text. */
 function labelA(text, ox, y, i, keys, col = C.xray) {
-  const w = label(text, ox, y, col, i ? 'left' : 'right');
+  label(text, ox, y, col, i ? 'left' : 'right');
+  const w = label(text.replace(/\d+%/, '100%'), -9999, -9999, col, 'left'); // icon spot as if the number were 100%: it never shifts
   anch(keys, i ? ox + w + 16 : ox - w - 16, y - 5, i ? 1 : -1, 0);
 }
 
@@ -953,7 +955,7 @@ function organHit(i, j, x, y, r) {
     start: () => ({ a: S[key] }), drag: (d, st) => { S[key] = clamp(st.a - (d.y - st.y0) / 140); },
     click: (pt) => openTiles(pt, FX.map((n, k) => ({ label: n, tip: FX_TIP[k], on: fx === k, pick: () => { S[key + 'fx'] = k; if (k && S[key] < 0.05) S[key] = 0.4; }, icon: 'fx' + k }))) });
 }
-const fxLabel = (i, j) => { const key = 'ab'[i] + j, fx = S[key + 'fx']; return fx ? `${FX[fx]} ${Math.round(S[key] * 100)}%` : 'empty'; };
+const fxLabel = (i, j) => { const key = 'ab'[i] + j, fx = BASE[key + 'fx']; return fx ? `${FX[fx]} ${Math.round(BASE[key] * 100)}%` : 'empty'; }; // the value you set: a moving number is distracting
 const TINT_GLINT = [['None', 0], ['A little', 0.3], ['Lots', 0.6], ['Mirror', 0.85]];
 
 function drawDrinker(G, i) {
