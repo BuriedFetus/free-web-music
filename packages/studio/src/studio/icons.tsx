@@ -19,6 +19,8 @@ const PATHS = {
   info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v6" /><circle cx="12" cy="7.5" r="0.6" fill="currentColor" /></>,
   eye: <><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  select: <><rect x="4" y="4" width="16" height="16" rx="1" strokeDasharray="3 2.5" /><path d="M13 13l7 3-3 1-1 3z" /></>,
+  swap: <path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4" />,
   help: <><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7v.5" /><circle cx="12" cy="17" r="0.6" fill="currentColor" /></>,
   vSeq: <><rect x="3" y="5" width="7" height="5" rx="1" /><rect x="12" y="5" width="9" height="5" rx="1" /><rect x="3" y="14" width="11" height="5" rx="1" /><rect x="16" y="14" width="5" height="5" rx="1" /></>,
   vRoll: <><rect x="3" y="4" width="18" height="16" rx="1.5" /><path d="M7 4v16M3 9h4M3 14h4" /><path d="M10 8h4M13 12h5M10 16h3" /></>,

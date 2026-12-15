@@ -17,8 +17,7 @@ import { AutoHead, autoName, type AutoInfo } from './AutoLanes';
 
 type Tool = 'draw' | 'accent' | 'roll';
 
-/** Draw: switch one pad's step on (and hear it) or off. One function for the drum grid and Flint's own steps
- *  (host.steps, full size): the same pattern, edited from either. */
+/** Draw: switch one pad's step on (and hear it) or off (the drum grid's pencil). */
 export function drawStep(st: Pick<ReturnType<typeof useStudio>, 'project' | 'audition'>, track: string, pat: string, pad: number, step: number) {
   const { project } = st;
   const m = PAD_NOTE + pad;

@@ -38,6 +38,9 @@ export function formatParam(spec: ParamSpec, v: number): string {
       return x < 1000 ? Math.round(x) + 'Hz' : (x / 1000).toFixed(1) + 'k';
     case 's':
       return x.toFixed(1) + ' s';
+    case 'lphp': // one knob, two filters: left low-pass, middle off (as the engine's dead zone), right high-pass
+      if (Math.abs(v - 0.5) < 0.02) return 'Off';
+      return (x < 0 ? 'LP ' : 'HP ') + Math.round(Math.abs(x));
     case 'dB':
       return (x > 0 ? '+' : '') + x.toFixed(0) + ' dB';
     case 'ms':

@@ -36,6 +36,8 @@ export interface DeviceEntry {
   manifest?: DeviceManifest;
   Component?: ComponentType<DeviceProps>;
   presets?: Preset[];
+  /** Params a preset never saves or changes (Geode: Mica's place, the tape trim): they don't make a sound "edited". */
+  presetKeep?: string[];
   /** SEND knobs on its panel in the studio (the designer's pick, UI rule 3). */
   sendKnobs?: boolean;
   /** How notes are edited and played: a piano roll and piano keys, or drum pads (grid + A–K keys). */
@@ -62,7 +64,7 @@ export const LIBRARY: DeviceEntry[] = [
   },
   {
     id: 'geode', name: 'Geode', kind: "Sampler: record anything into Mica's room", category: 'Samplers', roll: { low: 36, high: 84 }, rootNote: 60,
-    available: true, manifest: geodeManifest as unknown as DeviceManifest, Component: Geode, presets: GEODE_PRESETS,
+    available: true, manifest: geodeManifest as unknown as DeviceManifest, Component: Geode, presets: GEODE_PRESETS, presetKeep: ['px', 'pz', 'start', 'end'],
   },
   {
     id: 'flint', name: 'Flint', kind: 'Drum machine', category: 'Drums', roll: { low: 36, high: 43 }, rootNote: 36, layout: 'pads',

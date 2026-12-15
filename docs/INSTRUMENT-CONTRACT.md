@@ -18,7 +18,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | Code | What | Today |
 |---|---|---|
 | **P1** | **A manifest** (`packages/engine/devices/<id>.json`): id, name, kind, its parameters (id, label, section, type, range, default, unit, `mod`). Every knob, switch and dial on the face is one parameter of it. | ✅ |
-| **P2** | **A registry entry** (`packages/studio/src/devices/registry.ts`): name, one-line kind, category, piano-roll range, root note, `layout` (`piano` or `pads`), presets. | ✅ |
+| **P2** | **A registry entry** (`packages/studio/src/devices/registry.ts`): name, one-line kind, category, piano-roll range, root note, `layout` (`piano` or `pads`), presets; optionally `presetKeep` (params a preset never changes, e.g. Geode's Mica: they don't make the sound "edited" when a swap asks to save it). | ✅ |
 | **P3** | **Its sound** (Rust DSP in `packages/engine/src/`, with tests in `packages/engine/tests/`; rebuild with `packages/engine/build.sh`) and **factory presets** (a list of parameter values with a name). | ✅ |
 | **P4** | **Its face**: the main playing area (the room, the neck, the oscillator rows, the pads). Drawn only with the building blocks (`G6`) and `--dev-*` tokens, inside one root element. | ✅ the face is the children of `<Shell>` (`devices/Shell.tsx`); the header, keys and standalone extras are the shell's |
 | **P5** | **Its options zone** (optional): one place on the face for the instrument's own small settings, like Geode's dock. The preset icon goes there. Without one, the shell puts the preset icon in its standard place. | ✅ `presetInFace` + `<ShellPresetIcon/>` (Geode's dock); `sendsInFace` + `<ShellSends/>` (Basalt's Output) |

@@ -6,7 +6,7 @@ export const DRUM_TYPES = ['Kick', 'Snare', 'Clap', 'Closed hat', 'Open hat', 'T
 export const CHARACTERS = ['Analog', 'Digital', 'Noise', 'Vintage'] as const;
 export const CHARACTER_HINT = [
   'Round and warm: clean sine bodies, smooth decays.',
-  'Crisp and bright: harder edges, a little bit-crushed.',
+  'Crisp and bright: harder edges, a little grit. More with the Bit knob.',
   'Airy: built mostly from filtered noise.',
   'Thick and saturated: rounder waves pushed into soft overdrive, a bit darker.',
 ];
@@ -22,7 +22,9 @@ function kit(name: string, pads: Pad[]): Preset {
   const params: Record<string, number> = {};
   pads.forEach(([type, ch, tune = 0.5, decay = 0.5, tone = 0.5, level = 0.8], i) => {
     const p = `p${i + 1}.`;
-    Object.assign(params, { [p + 'type']: type, [p + 'model']: ch, [p + 'tune']: tune, [p + 'decay']: decay, [p + 'tone']: tone, [p + 'level']: level });
+    Object.assign(params, { [p + 'type']: type, [p + 'model']: ch, [p + 'tune']: tune, [p + 'decay']: decay, [p + 'tone']: tone, [p + 'level']: level,
+      // the pad's chain starts clean (EQ and Filter in the middle = off), so a kit resets it
+      [p + 'tilt']: 0.5, [p + 'filter']: 0.5, [p + 'crunch']: 0, [p + 'bit']: 0 });
   });
   return { name, params, routes: [] };
 }

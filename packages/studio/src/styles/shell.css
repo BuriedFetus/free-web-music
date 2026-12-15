@@ -327,6 +327,8 @@
 .fwm-nt { position: absolute; border-radius: 3px; background: var(--fwm-note); box-shadow: 0 0 calc(8px * var(--fwm-glow)) color-mix(in srgb, var(--fwm-note) 45%, transparent); cursor: grab; z-index: 2; }
 .fwm-nt::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; background: rgba(0,0,0,.25); border-radius: 0 3px 3px 0; }
 .fwm-nt.is-sel { outline: 2px solid var(--fwm-roll-ink); outline-offset: 1px; }
+.fwm-nt.is-picked { box-shadow: 0 0 0 2px var(--fwm-me), 0 0 calc(8px * var(--fwm-glow)) var(--fwm-me); }
+.fwm-selbox { position: absolute; z-index: 3; border: 1px dashed var(--fwm-me); background: color-mix(in srgb, var(--fwm-me) 14%, transparent); pointer-events: none; }
 .fwm-nt.is-hit { filter: brightness(1.5); }
 .fwm-nt.is-peer { outline: 2px solid var(--fwm-who, var(--fwm-peer)); outline-offset: 1px; }
 .fwm-phd { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--fwm-roll-ink); pointer-events: none; z-index: 3; }
@@ -576,6 +578,11 @@
 .fwm-insts__confirm span { display: flex; gap: 6px; }
 .fwm-insts__confirm button { min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); font: 600 13px var(--fwm-font-ui); cursor: pointer; }
 .fwm-insts__confirm button.is-danger { background: var(--fwm-rec); border-color: var(--fwm-rec); color: var(--fwm-on-rec); }
+.fwm-swapsave { display: grid; gap: 8px; min-width: 240px; }
+.fwm-swapsave input { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); font: 15px var(--fwm-font-ui); }
+.fwm-swapsave > span { display: flex; gap: 6px; }
+.fwm-swapsave > span button { flex: 1; min-height: 36px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); cursor: pointer; }
+.fwm-swapsave > span button.is-go { background: var(--fwm-me); border-color: var(--fwm-me); color: var(--fwm-on-me); }
 .fwm-insts .fwm-addmenu { position: static; width: auto; max-height: min(60vh, 480px); box-shadow: none; border: 0; padding: 0; background: none; }
 .fwm-addmenu { position: fixed; z-index: 50; width: min(360px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow: auto; padding: 8px;
   border-radius: calc(12px * var(--fwm-round)); background: var(--fwm-bg); color: var(--fwm-ink); border: 1px solid var(--fwm-line);

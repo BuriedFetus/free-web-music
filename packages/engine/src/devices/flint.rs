@@ -3,10 +3,15 @@
 //! Each pad is one voice that can be any of 8 drum types (Kick, Snare, Clap, Closed hat, Open hat, Tom, Rim,
 //! Perc) in one of 4 characters:
 //!   Analog  – clean sine bodies, smooth decays
-//!   Digital – square bodies, bit-crushed (harder, gritty)
+//!   Digital – square bodies, half sample rate (harder, a little grit; more with the pad's Bit knob)
 //!   Noise   – mostly filtered noise, thin bodies
 //!   Vintage – triangle bodies pushed into soft saturation, slightly longer, darker
-//! Per pad: Tune (±12 st), Decay, Tone (brightness / noise balance), Level. Global: Accent amount, Level.
+//! Per pad: Tune (±12 st), Decay, Tone (brightness / noise balance), Level, then its own little chain:
+//!   Crunch – soft saturation (0 = clean), loudness kept about even
+//!   Bit    – fewer bits and a lower sample rate (0 = off, 1 = 3 bits at 1/5 the rate)
+//!   Filter – one knob: left = low-pass (down to 150 Hz), middle = off, right = high-pass (up to 4 kHz)
+//!   EQ     – tilt around 800 Hz: left = darker and heavier, right = brighter and thinner (±12 dB)
+//! Global: Accent amount, Level.
 //!
 //! Notes: pad i (0..8) = note 36 + i. Accented hits use note 48 + i (the sequencer adds 12), and play louder
 //! and a little brighter by the Accent amount. Drums are one-shots: note-off is ignored. A Closed hat chokes
@@ -18,8 +23,9 @@ use crate::dsp::svf::Svf;
 use crate::dsp::{clamp01, exp2, expf, flush, sat, sinf, TAU};
 
 pub const PADS: usize = 8;
-pub const PER_PAD: usize = 6;
-/// Parameter indices: pad i uses `i * PER_PAD + {TYPE, MODEL, TUNE, DECAY, TONE, LEVEL}`, then the globals.
+pub const PER_PAD: usize = 10;
+/// Parameter indices: pad i uses `i * PER_PAD + {TYPE, MODEL, TUNE, DECAY, TONE, LEVEL, TILT, FILTER, CRUNCH, BIT}`,
+/// then the globals.
 pub mod p {
     pub const TYPE: usize = 0;
     pub const MODEL: usize = 1;
@@ -27,9 +33,13 @@ pub mod p {
     pub const DECAY: usize = 3;
     pub const TONE: usize = 4;
     pub const LEVEL: usize = 5;
-    pub const ACCENT: usize = 48;
-    pub const LVL: usize = 49;
-    pub const COUNT: usize = 50;
+    pub const TILT: usize = 6;
+    pub const FILTER: usize = 7;
+    pub const CRUNCH: usize = 8;
+    pub const BIT: usize = 9;
+    pub const ACCENT: usize = 80;
+    pub const LVL: usize = 81;
+    pub const COUNT: usize = 82;
 }
 pub const FIRST_NOTE: u8 = 36;
 pub const ACCENT_OFFSET: u8 = 12;
@@ -82,7 +92,7 @@ impl Model {
 pub fn param_id(i: usize) -> ([u8; 12], usize) {
     let mut b = [0u8; 12];
     let s: &[u8] = if i < PADS * PER_PAD {
-        let names: [&[u8]; PER_PAD] = [b"type", b"model", b"tune", b"decay", b"tone", b"level"];
+        let names: [&[u8]; PER_PAD] = [b"type", b"model", b"tune", b"decay", b"tone", b"level", b"tilt", b"filter", b"crunch", b"bit"];
         b[0] = b'p';
         b[1] = b'1' + (i / PER_PAD) as u8;
         b[2] = b'.';
@@ -109,6 +119,10 @@ pub fn defaults() -> [f32; p::COUNT] {
         d[b + p::DECAY] = if i == 3 { 0.3 } else { 0.5 };
         d[b + p::TONE] = 0.5;
         d[b + p::LEVEL] = 0.8;
+        d[b + p::TILT] = 0.5;
+        d[b + p::FILTER] = 0.5;
+        d[b + p::CRUNCH] = 0.0;
+        d[b + p::BIT] = 0.0;
     }
     d[p::ACCENT] = 0.6;
     d[p::LVL] = 0.8;
@@ -127,6 +141,51 @@ fn decay_coef(tau: f32, fs: f32) -> f32 {
 
 /// Metallic ratios for hats and cymbal-like sounds (inharmonic square bank).
 const METAL: [f32; 6] = [2.0, 3.0, 4.16, 5.43, 6.79, 8.21];
+
+/// A pad's chain (Crunch, Bit, Filter, EQ), worked out once per block from its knobs, so turning them is heard
+/// at once, even on a ringing hit.
+#[derive(Clone, Copy)]
+struct Chain {
+    /// Crunch: drive into `sat` and the make-up gain after it (drive 1 = off).
+    drive: f32,
+    makeup: f32,
+    /// Bit: quantiser steps per unit (0 = off) and how many samples each held value lasts.
+    q: f32,
+    hold_n: u32,
+    /// Filter: 0 = off, 1 = low-pass, 2 = high-pass; its SVF coefficient.
+    fmode: u8,
+    fg: f32,
+    /// EQ tilt: one-pole split at 800 Hz, gains below and above.
+    tc: f32,
+    lo: f32,
+    hi: f32,
+}
+
+impl Chain {
+    fn of(tilt: f32, filter: f32, crunch: f32, bit: f32, fs: f32) -> Chain {
+        let drive = 1.0 + 9.0 * crunch * crunch;
+        // sat(x·d) grows like d for quiet input and flattens for loud: 1/√d keeps the level roughly even
+        let makeup = 1.0 / libm::sqrtf(drive);
+        let (q, hold_n) = if bit < 0.01 {
+            (0.0, 1)
+        } else {
+            let bits = 12.0 - 9.0 * bit; // 12 bits (barely there) … 3 bits
+            (exp2(bits - 1.0), 1 + libm::floorf(bit * bit * 4.0) as u32)
+        };
+        let off = (filter - 0.5).abs() < 0.02;
+        let (fmode, fc) = if off {
+            (0, 1000.0)
+        } else if filter < 0.5 {
+            (1, 150.0 * libm::powf(120.0, filter / 0.48)) // 150 Hz … 18 kHz
+        } else {
+            (2, 20.0 * libm::powf(200.0, (filter - 0.52) / 0.48)) // 20 Hz … 4 kHz
+        };
+        let fg = Svf::g(fc.min(fs * 0.45), fs);
+        let db = (tilt - 0.5) * 24.0; // ±12 dB
+        let hi = libm::powf(10.0, db / 40.0);
+        Chain { drive, makeup, q, hold_n, fmode, fg, tc: 1.0 - expf(-TAU * 800.0 / fs), lo: 1.0 / hi, hi }
+    }
+}
 
 #[derive(Clone, Copy)]
 struct Voice {
@@ -173,8 +232,10 @@ struct Voice {
     chk: f32,
     chc: f32,
     hold: f32,
-    hold_n: u32,
     hold_i: u32,
+    // the pad's chain: filter and tilt state
+    fsvf: Svf,
+    tlp: f32,
 }
 
 impl Voice {
@@ -215,8 +276,9 @@ impl Voice {
             chk: 1.0,
             chc: 1.0,
             hold: 0.0,
-            hold_n: 1,
             hold_i: 0,
+            fsvf: Svf::new(),
+            tlp: 0.0,
         }
     }
 }
@@ -277,7 +339,6 @@ impl Flint {
         let vel = clamp01(vel);
         v.gain = level * (0.25 + 0.75 * vel) * (1.0 + 0.8 * acc);
         v.lpc = if model == Model::Vintage { 1.0 - expf(-TAU * (3500.0 + 7000.0 * tone) / fs) } else { 1.0 };
-        v.hold_n = if model == Model::Digital { 2 } else { 1 };
         // Re-triggering continues from the old phase so the restart has no step.
         v.ph = self.voices[pad].ph;
         let body_mul = if noisy { 0.4 } else { 1.0 };
@@ -473,28 +534,39 @@ impl Flint {
         out * v.chk
     }
 
-    fn render_voice(v: &mut Voice, rng: &mut Rng, fs: f32, lvl: f32, l: &mut [f32]) {
+    fn render_voice(v: &mut Voice, c: &Chain, rng: &mut Rng, fs: f32, lvl: f32, l: &mut [f32]) {
         let fade_inc = 1.0 / (0.001 * fs);
         for o in l.iter_mut() {
             let mut x = Self::tick(v, rng, fs);
             // character
-            match v.model {
-                Model::Digital => {
-                    x = libm::roundf(x * 12.0) / 12.0; // ~5-bit crush
-                    // sample-and-hold at half rate: grit
-                    if v.hold_i == 0 {
-                        v.hold = x;
-                    }
-                    v.hold_i = (v.hold_i + 1) % v.hold_n;
-                    x = v.hold;
+            if v.model == Model::Vintage {
+                x = sat(x * 1.8) * 0.75;
+                v.lp += (x - v.lp) * v.lpc;
+                v.lp = flush(v.lp);
+                x = v.lp;
+            }
+            // the pad's chain: Crunch → Bit → Filter → EQ
+            if c.drive > 1.0 {
+                x = sat(x * c.drive) * c.makeup;
+            }
+            // Bit: quantise, and hold each value a few samples. Digital always holds at least 2 (half rate: its
+            // light grit); its old fixed 5-bit crush is now this knob.
+            let hold_n = if v.model == Model::Digital { c.hold_n.max(2) } else { c.hold_n };
+            if hold_n > 1 || c.q > 0.0 {
+                if v.hold_i == 0 {
+                    v.hold = if c.q > 0.0 { libm::roundf(x * c.q) / c.q } else { x };
                 }
-                Model::Vintage => {
-                    x = sat(x * 1.8) * 0.75;
-                    v.lp += (x - v.lp) * v.lpc;
-                    v.lp = flush(v.lp);
-                    x = v.lp;
-                }
+                v.hold_i = (v.hold_i + 1) % hold_n;
+                x = v.hold;
+            }
+            match c.fmode {
+                1 => x = v.fsvf.tick(x, c.fg, 1.3).lp,
+                2 => x = v.fsvf.tick(x, c.fg, 1.3).hp,
                 _ => {}
+            }
+            if c.lo != 1.0 {
+                v.tlp = flush(v.tlp + (x - v.tlp) * c.tc);
+                x = v.tlp * c.lo + (x - v.tlp) * c.hi;
             }
             if v.fade < 1.0 {
                 v.fade = (v.fade + fade_inc).min(1.0);
@@ -508,7 +580,9 @@ impl Flint {
             v.on = false;
             v.svf.reset();
             v.svf2.reset();
+            v.fsvf.reset();
             v.lp = 0.0;
+            v.tlp = 0.0;
         }
     }
 }
@@ -571,9 +645,11 @@ impl Device for Flint {
     fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
         left.fill(0.0);
         let (fs, lvl) = (self.fs, self.lvl * 0.9);
-        for v in self.voices.iter_mut() {
+        for (i, v) in self.voices.iter_mut().enumerate() {
             if v.on {
-                Self::render_voice(v, &mut self.rng, fs, lvl, left);
+                let k = |n: usize| self.params[i * PER_PAD + n];
+                let c = Chain::of(k(p::TILT), k(p::FILTER), k(p::CRUNCH), k(p::BIT), fs);
+                Self::render_voice(v, &c, &mut self.rng, fs, lvl, left);
             }
         }
         for (r, l) in right.iter_mut().zip(left.iter_mut()) {

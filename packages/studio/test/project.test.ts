@@ -434,3 +434,39 @@ describe('Project (master effects)', () => {
     expect(you.fx('delay.feedback')).toBe(0.9);
   });
 });
+
+describe('Swap an instrument', () => {
+  const opal = { ...m, id: 'opal', name: 'Opal', params: [{ id: 'bright', type: 'float', default: 0.3 }] } as unknown as DeviceManifest;
+  it('keeps notes (with velocity), places in the song, mixer and mute; clears automation; renames a default name; one undo', () => {
+    const [you, mira] = pair();
+    const id = you.addTrack(m);
+    const p = you.patternList(id)[0].id;
+    you.addNote(id, p, { s: 0, l: 1, m: 60, v: 0.4 });
+    you.setAutomation(id, p, 'cut', 0, 0.7);
+    you.setMix(id, { level: 0.5, rev: 0.3 });
+    you.setSeq(id, { mute: true });
+    you.deviceStore(id, m)!.setParam('cut', 0.9);
+    const row = you.rows()[0].id;
+    expect(you.swapDevice(id, opal, { params: { bright: 0.8 } }, 0, 'Basalt')).toBe(true);
+    for (const who of [you, mira]) {
+      const t = who.track(id)!;
+      expect([t.device, t.name, t.seq.mute]).toEqual(['opal', 'Opal', true]);
+      expect(who.notes(id, p).map(([, n]) => n.v)).toEqual([0.4]);
+      expect(who.automationCount(id)).toBe(0);
+      expect(who.mix(id)).toMatchObject({ level: 0.5, rev: 0.3 });
+      expect(who.cell(row, id)).toBe(p);
+      expect(who.deviceStore(id, opal)!.getState().params.bright).toBe(0.8);
+    }
+    you.undo();
+    expect(mira.track(id)!.device).toBe('basalt');
+    expect(mira.automationCount(id)).toBe(1);
+    expect(mira.deviceStore(id, m)!.getState().params.cut).toBe(0.9);
+  });
+  it('a name someone chose stays', () => {
+    const [you] = pair();
+    const id = you.addTrack(m);
+    you.renameTrack(id, 'Bass');
+    you.swapDevice(id, opal, undefined, 0, 'Basalt');
+    expect(you.track(id)!.name).toBe('Bass');
+  });
+});
