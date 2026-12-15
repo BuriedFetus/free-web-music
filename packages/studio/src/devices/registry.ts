@@ -78,7 +78,7 @@ export const LIBRARY: DeviceEntry[] = [
   {
     id: 'vabeer', name: 'VA_BEER', kind: 'Two drinkers at a bar: a playful analog synth', category: 'Synths', roll: { low: 36, high: 84 }, rootNote: 60,
     available: true, manifest: vabeerManifest as unknown as DeviceManifest, Component: VaBeer, presets: VABEER_PRESETS,
-    shape: { width: FACE_WIDTH, starMin: 550 }, // the bar: at least its 16:9 height at the face width (980 × 9 / 16), so the keys never grow at its cost
+    shape: { width: FACE_WIDTH, starMin: 550 }, // the bar: at least its 16:9 height at the face width (980 × 9 / 16). No on-screen keys (maintainer, round 13): the bar is the whole face
   },
   {
     id: 'flint', name: 'Flint', kind: 'Drum machine', category: 'Drums', roll: { low: 36, high: 43 }, rootNote: 36, layout: 'pads',

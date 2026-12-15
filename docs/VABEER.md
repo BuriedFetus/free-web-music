@@ -233,6 +233,9 @@ checker are updated as the port shows gaps. The eight improvements above are in.
   - A/B: the mock-up's **Sound: mock-up / engine** button sends the same notes, settings and links to the engine.
     Its self-test checks that the engine plays and the bar sees it.
 
+- Review round 13 (2026-12-15), the maintainer: no on-screen keys ("remove the keys altogether"). The bar is the
+  whole face and fills the panel's dark room, still 16:9. Play it from the computer keyboard or the Piano roll.
+
 ## Old next steps (superseded by the plan above)
 0. Move each instrument's P6 width from `DeviceView` into its registry entry.
 1. Engine: `packages/engine/src/devices/vabeer.rs` (new kind), `devices/vabeer.json`, tests incl. the mock-up

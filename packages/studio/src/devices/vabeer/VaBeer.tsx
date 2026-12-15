@@ -11,7 +11,6 @@ import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
 import { useDeviceTokens } from '../../theme/Theme';
 import type { DeviceProps } from '../basalt/Basalt';
 import { defaultsOf } from '../garnet/Garnet';
-import { PanelKeys } from '../PanelKeys';
 import { canRoute } from '../../model/deviceStore';
 import { toNormal, toPhysical } from '../../model/params';
 import { pointerSpace } from '../../primitives/space';
@@ -186,8 +185,7 @@ export function VaBeer({ store, host, slot, user = { name: 'You', color: 'var(--
   return (
     <Shell device="vabeer" className="fwm-vabeer" tokens={tokens as CSSProperties} store={store} host={host} user={user}
       plate={{ name: <>VA_BEE<i>R</i></>, kind: 'Two drinkers', alone: 'Two drinkers, two oscillators' }}
-      preset={{ factory: VABEER_PRESETS, ix: presetIx, edited, load: loadPreset, noun: 'round' }} presetInFace noSendKnobs
-      keys={<PanelKeys host={host} slot={slot} />}>
+      preset={{ factory: VABEER_PRESETS, ix: presetIx, edited, load: loadPreset, noun: 'round' }} presetInFace noSendKnobs>
       <div className="fwm-vabeer__room" data-star>
       <div ref={wrap} className="fwm-vabeer__bar">
         <canvas ref={cv} aria-label="The bar: drag or click anything" />
