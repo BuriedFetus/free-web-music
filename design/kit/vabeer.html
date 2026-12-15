@@ -205,7 +205,7 @@ function svfRun(s, x, g, k, morph) { // TPT state-variable filter; morph 0 = low
 }
 class Voice {
   constructor() { this.st = 0; this.note = 60; this.f = 220; this.ft = 220; this.vel = 1; this.det = 0; this.upan = 0; this.age = 0;
-    this.amp = env(); this.amp2 = env(); this.foam = env(); this.blush = env(); this.a = new Drinker(); this.b = new Drinker();
+    this.amp = env(); this.amp2 = env(); this.foam = env(); this.blush = env(); this.a = new Drinker(); this.b = new Drinker(); this.bs = new Drinker(); this.ds = -1; // bs = the right drinker's synced twin (Same round fades it in); ds = closeness, smoothed
     this.l = [Math.random(), Math.random()]; this.sh = [0, 0]; this.fa = svf(); this.fb = svf(); this.sw = [0, 0]; }
 }
 const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -223,7 +223,7 @@ class VaBeer extends AudioWorkletProcessor {
   pick() { let best = null; for (const v of this.v) if (v.st === 0) return v; for (const v of this.v) if (!keyed(v) && (!best || v.age < best.age)) best = v; if (best) return best; for (const v of this.v) if (!best || v.age < best.age) best = v; return best; }
   start(v, n, vel, det, upan, glideFrom) {
     v.note = n; v.ft = hz(n); v.f = glideFrom || v.ft; v.vel = vel; v.det = det; v.upan = upan; v.age = ++this.age; v.st = 1;
-    if (!glideFrom || (v.amp.st === 0 && v.amp2.st === 0)) { v.a.start(); v.b.start(); v.l[0] = this.P.syncSway ? 0 : v.l[0]; }
+    if (!glideFrom || (v.amp.st === 0 && v.amp2.st === 0)) { v.a.start(); v.b.start(); v.bs.start(); v.ds = -1; v.l[0] = this.P.syncSway ? 0 : v.l[0]; }
     v.amp.st = 1; v.amp2.st = 1; v.foam.st = 1; v.blush.st = 1; if (!glideFrom) { v.amp.v = 0; v.amp2.v = 0; v.foam.v = 0; v.blush.v = 0; }
   }
   on(n, vel) {
@@ -277,14 +277,17 @@ class VaBeer extends AudioWorkletProcessor {
           v.sw[d] = w * (d ? P.tipsy2 : P.tipsy1);
         }
         const bl = v.blush.v * P.bAmt;
-        const dist = clamp(P.dist + lampV * P.lampDist + bl * P.blushDist, 0, 1);
-        const sep = clamp(1 - 2 * dist, 0, 1), m = clamp(2 * dist - 1, 0, 1), mm = P.mm | 0;
+        const dist0 = clamp(P.dist + lampV * P.lampDist + bl * P.blushDist, 0, 1);
+        v.ds = v.ds < 0 ? dist0 : v.ds + (dist0 - v.ds) * 0.08; const dist = v.ds; // about 10 ms: a fast drag glides, never steps
+        // far / middle / close fade into each other: eased at both ends, so nothing switches on at the edge of the neutral zone
+        const ease = (x) => x * x * (3 - 2 * x);
+        const sep = ease(clamp(1 - 2 * dist, 0, 1)), m = ease(clamp(2 * dist - 1, 0, 1)), mm = P.mm | 0;
         const h1 = clamp(P.h1 + v.sw[0] * P.swayHead, 0, 1), h2 = clamp(P.h2 + v.sw[1] * P.swayHead + bl * P.blushHead, 0, 1);
         if (glideC) v.f = v.ft + (v.f - v.ft) * glideC; else v.f = v.ft;
         const base = v.f * Math.pow(2, v.det / 1200);
         const f1 = base * Math.pow(2, (P.o1 + v.sw[0] * P.swayPitch / 100) / 12);
         let f2 = base * Math.pow(2, (P.o2 + v.sw[1] * P.swayPitch / 100) / 12);
-        if (mm === 3) f2 *= Math.pow(2, m * 19 / 12); // Same round: as they merge, the synced one sweeps up
+        const f2s = mm === 3 ? f2 * Math.pow(2, m * 19 / 12) : f2; // Same round: as they merge, the synced twin sweeps up
         const pan = (x) => { const a = (clamp(x, -1, 1) + 1) * Math.PI / 4; return [Math.cos(a), Math.sin(a)]; };
         const pa = pan(-0.85 * sep + v.sw[0] * P.swayPan + v.upan), pb = pan(0.85 * sep + v.sw[1] * P.swayPan + v.upan);
         // each drinker wears their own sunglasses: their own filter (cutoff, glint, lens) and how much of it (the tint)
@@ -300,7 +303,11 @@ class VaBeer extends AudioWorkletProcessor {
           const e1 = envStep(v.amp, ca), e2 = envStep(v.amp2, cc); envStep(v.foam, cf); envStep(v.blush, cb);
           let a, b;
           if (mm === 2 && m > 0) { b = v.b.gen(P.k2, f2, h2, P.z2, 0, inv); a = v.a.gen(P.k1, f1, h1, P.z1, b * m * 0.32 * e2, inv); }
-          else { a = v.a.gen(P.k1, f1, h1, P.z1, 0, inv); if (mm === 3 && m > 0.01 && v.a.wrapped) v.b.sync(); b = v.b.gen(P.k2, f2, h2, P.z2, 0, inv); }
+          else {
+            a = v.a.gen(P.k1, f1, h1, P.z1, 0, inv); b = v.b.gen(P.k2, f2, h2, P.z2, 0, inv);
+            // Same round: the right drinker's synced twin (left starts every round) fades in as they get closer
+            if (mm === 3 && m > 0) { if (v.a.wrapped) v.bs.sync(); b += (v.bs.gen(P.k2, f2s, h2, P.z2, 0, inv) - b) * m; }
+          }
           let ao = a, bo = b, mid = 0;
           if (mm === 1) { mid = a * b * 1.5 * m; ao *= 1 - m; bo *= 1 - m; }
           else if (mm === 2) bo *= 1 - m;
@@ -1431,6 +1438,11 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
   { const [l, r] = await render(sr, { ...dry, dist: 0, d1k: 0, d2k: 5, ...both('cut', 0.95) }); const d = diff(l, r, 2000) / rms(l, 2000); ok(d > 0.3, `apart: left and right differ (stereo ${d.toFixed(2)})`); }
   { const [l, r] = await render(sr, { ...dry, dist: 0.5, d1k: 0, d2k: 5, ...both('cut', 0.95) }); const d = diff(l, r, 2000) / rms(l, 2000); ok(d < 0.05, `side by side at the middle: mono (${d.toFixed(3)})`); }
   { const lo = await render(sr, { ...dry, ...both('cut', 0.2) }), hi = await render(sr, { ...dry, ...both('cut', 0.95) }); ok(rms(lo[0], 2000) < rms(hi[0], 2000) * 0.8, 'sunglasses darker (cutoff) makes it duller'); }
+  // MERGE FADES: just past the middle each mode is barely there, so moving from the neutral zone never jumps
+  { const st = { ...dry, d1k: 0, d2k: 0, d1z: 0, d2z: 0, d2h: 0.3, d2g: 2, cut1: 1, cut2: 1, wet1: 0, wet2: 0 };
+    for (const mm of [1, 2, 3]) { const [l0, r0] = await render(sr, { ...st, mm, dist: 0.5 }), [l1, r1] = await render(sr, { ...st, mm, dist: 0.53 }), [l9, r9] = await render(sr, { ...st, mm, dist: 1 });
+      const near = Math.hypot(diff(l0, l1, 4000), diff(r0, r1, 4000)), full = Math.hypot(diff(l0, l9, 4000), diff(r0, r9, 4000));
+      ok(near < full * 0.12, `${MERGES[mm][0]} fades in from the middle (a step past it changes ${(near / full * 100).toFixed(1)}% of the full merge)`); } }
   { const e = (x) => Math.hypot(rms(x[0], 2000), rms(x[1], 2000)), steady = { d1k: 0, d2k: 0, d1z: 0, d2z: 0 }; // no random phases
     const own = e(await render(sr, { ...dry, ...steady, v2: 0, cut1: 0.2 })) / e(await render(sr, { ...dry, ...steady, v2: 0, cut1: 0.95 }));
     const other = e(await render(sr, { ...dry, ...steady, v1: 0, cut1: 0.2 })) / e(await render(sr, { ...dry, ...steady, v1: 0, cut1: 0.95 }));
