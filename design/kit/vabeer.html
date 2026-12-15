@@ -205,7 +205,7 @@ function svfRun(s, x, g, k, morph) { // TPT state-variable filter; morph 0 = low
 }
 class Voice {
   constructor() { this.st = 0; this.note = 60; this.f = 220; this.ft = 220; this.vel = 1; this.det = 0; this.upan = 0; this.age = 0;
-    this.amp = env(); this.amp2 = env(); this.foam = env(); this.blush = env(); this.a = new Drinker(); this.b = new Drinker(); this.bs = new Drinker(); this.ds = -1; // bs = the right drinker's synced twin (Same round fades it in); ds = closeness, smoothed
+    this.amp = env(); this.amp2 = env(); this.foam = env(); this.blush = env(); this.a = new Drinker(); this.b = new Drinker(); this.bs = new Drinker(); this.am = new Drinker(); this.ds = -1; // bs / am = each drinker playing the other's drink (Share) or the synced twin (Same round); ds = closeness, smoothed
     this.l = [Math.random(), Math.random()]; this.sh = [0, 0]; this.fa = svf(); this.fb = svf(); this.sw = [0, 0]; }
 }
 const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
@@ -223,7 +223,7 @@ class VaBeer extends AudioWorkletProcessor {
   pick() { let best = null; for (const v of this.v) if (v.st === 0) return v; for (const v of this.v) if (!keyed(v) && (!best || v.age < best.age)) best = v; if (best) return best; for (const v of this.v) if (!best || v.age < best.age) best = v; return best; }
   start(v, n, vel, det, upan, glideFrom) {
     v.note = n; v.ft = hz(n); v.f = glideFrom || v.ft; v.vel = vel; v.det = det; v.upan = upan; v.age = ++this.age; v.st = 1;
-    if (!glideFrom || (v.amp.st === 0 && v.amp2.st === 0)) { v.a.start(); v.b.start(); v.bs.start(); v.ds = -1; v.l[0] = this.P.syncSway ? 0 : v.l[0]; }
+    if (!glideFrom || (v.amp.st === 0 && v.amp2.st === 0)) { v.a.start(); v.b.start(); v.bs.start(); v.am.start(); v.ds = -1; v.l[0] = this.P.syncSway ? 0 : v.l[0]; }
     v.amp.st = 1; v.amp2.st = 1; v.foam.st = 1; v.blush.st = 1; if (!glideFrom) { v.amp.v = 0; v.amp2.v = 0; v.foam.v = 0; v.blush.v = 0; }
   }
   on(n, vel) {
@@ -305,6 +305,10 @@ class VaBeer extends AudioWorkletProcessor {
           if (mm === 2 && m > 0) { b = v.b.gen(P.k2, f2, h2, P.z2, 0, inv); a = v.a.gen(P.k1, f1, h1, P.z1, b * m * 0.32 * e2, inv); }
           else {
             a = v.a.gen(P.k1, f1, h1, P.z1, 0, inv); b = v.b.gen(P.k2, f2, h2, P.z2, 0, inv);
+            // Share: they share their drinks. Each also plays the other's drink (at its own pitch, in step with itself)
+            // and blends toward it; shoulder to shoulder both are a 50/50 mix: one combined tone
+            if (mm === 0 && m > 0) { if (v.a.wrapped) v.am.sync(); if (v.b.wrapped) v.bs.sync();
+              a += (v.am.gen(P.k2, f1, h2, P.z2, 0, inv) - a) * 0.5 * m; b += (v.bs.gen(P.k1, f2, h1, P.z1, 0, inv) - b) * 0.5 * m; }
             // Same round: the right drinker's synced twin (left starts every round) fades in as they get closer
             if (mm === 3 && m > 0) { if (v.a.wrapped) v.bs.sync(); b += (v.bs.gen(P.k2, f2s, h2, P.z2, 0, inv) - b) * m; }
           }
@@ -377,7 +381,7 @@ const HEAD_TIP = ['shape (saw → square → pulse)', 'fold', 'sync ratio', 'clo
 const FIZZ_TIP = ['detuned twins', 'sub octave', 'sub sine', 'spread', 'FM ratio', 'harder ring', 'crackle'];
 const GLASSES = [['Taster', 12], ['Pint', 0], ['Stein', -12], ['Pitcher', -24]];
 const HABITS = ['Sway', 'Nod', 'Foot tap', 'Hiccups'];
-const MERGES = [['Share', 'Side by side: a plain blend'], ['Cheers', 'Clinking glasses: ring modulation'], ['Arm in arm', 'Right leans on left: FM'], ['Same round', 'Left starts every round: sync, sweeping up as they get closer']];
+const MERGES = [['Share', 'Sharing drinks: each tastes of the other, one mixed tone up close'], ['Cheers', 'Clinking glasses: ring modulation'], ['Arm in arm', 'Right leans on left: FM'], ['Same round', 'Left starts every round: sync, sweeping up as they get closer']];
 const LAMP_RATES = [['4 bars', 1 / 16], ['2 bars', 1 / 8], ['1 bar', 1 / 4], ['½ bar', 1 / 2], ['¼ bar', 1]];
 const FILTERS = ['Round lenses (low-pass)', 'Heart lenses (band-pass)', 'Star lenses (high-pass)'];
 const FX = ['Empty', 'Reverb', 'Delay', 'Drift', 'Chorus', 'Lo-fi', 'Rowdy'];
@@ -580,6 +584,10 @@ const geo = () => {
 const VP = { x: 800, y: 330 }; // the vanishing point of the room
 const GLASS_H = [110, 168, 198, 228], GLASS_W = [54, 78, 94, 110];
 const drinkCol = (k) => C[['lager', 'stout', 'ipa', 'wheat', 'cider', 'sour', 'seltzer'][k]];
+/** Two token colours (#rrggbb) mixed: t = 0 → a, 1 → b. */
+const mixCol = (a, b, t) => { const h = (c, i) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16); return '#' + [0, 1, 2].map((i) => Math.round(h(a, i) + (h(b, i) - h(a, i)) * t).toString(16).padStart(2, '0')).join(''); };
+/** How far they have merged (0 in the neutral zone … 1 shoulder to shoulder), eased as in the engine. */
+const merged = () => { const x = clamp(2 * S.dist - 1); return x * x * (3 - 2 * x); };
 const sideCol = (i) => C[i ? 'right' : 'left'];
 
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
@@ -1102,6 +1110,7 @@ function drawGlass(G, i) {
   const key = i ? 'd2' : 'd1', k = S[key + 'k'], gs = S[key + 'g'], head = S[key + 'h'], fizz = S[key + 'z'];
   const gx = i ? G.g2 : G.g1, gh = GLASS_H[gs], gw = GLASS_W[gs], top = G.counterY - gh, bot = G.counterY;
   const contrib = S.mm === 2 && i === 1 ? 1 - viz.m : 1;
+  const other = S[(i ? 'd1' : 'd2') + 'k'], liq = S.mm === 0 ? mixCol(drinkCol(k), drinkCol(other), 0.5 * merged()) : drinkCol(k); // Share: the drinks mix
   const level = clamp(0.1 + (i ? anim.amp2 : anim.amp) * 0.85 * contrib, 0.1, 0.95);
   const lt = bot - (gh - 8) * level, lit = 0.35 + 0.65 * heard(i);
   const wl = (y) => gw * (0.86 + 0.14 * (bot - y) / gh);
@@ -1110,15 +1119,15 @@ function drawGlass(G, i) {
   ctx.save(); ctx.beginPath(); ctx.moveTo(gx - wl(bot) / 2 + 4, bot - 4);
   const surf = [];
   for (let j = 0; j <= 32; j++) { const x = gx - wl(lt) / 2 + 4 + j / 32 * (wl(lt) - 8), y = lt + (wav[(j * 2) % 64] || 0) * amp; surf.push([x, y]); ctx.lineTo(x, y); }
-  ctx.lineTo(gx + wl(bot) / 2 - 4, bot - 4); ctx.closePath(); ctx.fillStyle = drinkCol(k); ctx.globalAlpha = 0.28 * lit; ctx.fill();
+  ctx.lineTo(gx + wl(bot) / 2 - 4, bot - 4); ctx.closePath(); ctx.fillStyle = liq; ctx.globalAlpha = 0.28 * lit; ctx.fill();
   ctx.clip();
   const B = bubbles[i];
   if (Math.random() < fizz * 0.9 + anim.amp * 0.2) B.push({ x: gx + (Math.random() - 0.5) * (gw - 16), y: bot - 6, r: 1.5 + Math.random() * 2.5 });
   for (const b of B) b.y -= (0.6 + fizz * 3.2);
   bubbles[i] = B.filter((b) => b.y > lt - 4).slice(-80);
-  neon(drinkCol(k), 1.2, 4, 0.8 * lit); for (const b of bubbles[i]) { circle(b.x, b.y, b.r); ctx.stroke(); }
+  neon(liq, 1.2, 4, 0.8 * lit); for (const b of bubbles[i]) { circle(b.x, b.y, b.r); ctx.stroke(); }
   ctx.restore(); plain();
-  neon(drinkCol(k), 2.2, 12, lit); line(surf); plain();
+  neon(liq, 2.2, 12, lit); line(surf); plain();
   // foam = Head (+ the foam envelope)
   const fh = 4 + head * 36 + anim.foam * S.foam * 26;
   const fp = []; for (let j = 0; j <= 8; j++) { const x = gx - wl(lt) / 2 + 3 + j / 8 * (wl(lt) - 6); fp.push([x, lt - fh - Math.sin(j * 1.7 + anim.t * 2) * 3 - (j % 2) * 4]); }
@@ -1438,9 +1447,12 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
   { const [l, r] = await render(sr, { ...dry, dist: 0, d1k: 0, d2k: 5, ...both('cut', 0.95) }); const d = diff(l, r, 2000) / rms(l, 2000); ok(d > 0.3, `apart: left and right differ (stereo ${d.toFixed(2)})`); }
   { const [l, r] = await render(sr, { ...dry, dist: 0.5, d1k: 0, d2k: 5, ...both('cut', 0.95) }); const d = diff(l, r, 2000) / rms(l, 2000); ok(d < 0.05, `side by side at the middle: mono (${d.toFixed(3)})`); }
   { const lo = await render(sr, { ...dry, ...both('cut', 0.2) }), hi = await render(sr, { ...dry, ...both('cut', 0.95) }); ok(rms(lo[0], 2000) < rms(hi[0], 2000) * 0.8, 'sunglasses darker (cutoff) makes it duller'); }
+  { const st = { ...dry, d1k: 0, d2k: 5, d1z: 0, d2z: 0, cut1: 1, cut2: 1, wet1: 0, wet2: 0, mm: 0 };
+    const [l0] = await render(sr, { ...st, dist: 0.5 }), [l9] = await render(sr, { ...st, dist: 1 });
+    ok(diff(l0, l9, 4000) > rms(l0, 4000) * 0.3, `Share up close: the drinks mix (changes ${(diff(l0, l9, 4000) / rms(l0, 4000) * 100).toFixed(0)}% from the middle)`); }
   // MERGE FADES: just past the middle each mode is barely there, so moving from the neutral zone never jumps
   { const st = { ...dry, d1k: 0, d2k: 0, d1z: 0, d2z: 0, d2h: 0.3, d2g: 2, cut1: 1, cut2: 1, wet1: 0, wet2: 0 };
-    for (const mm of [1, 2, 3]) { const [l0, r0] = await render(sr, { ...st, mm, dist: 0.5 }), [l1, r1] = await render(sr, { ...st, mm, dist: 0.53 }), [l9, r9] = await render(sr, { ...st, mm, dist: 1 });
+    for (const mm of [0, 1, 2, 3]) { const [l0, r0] = await render(sr, { ...st, mm, dist: 0.5 }), [l1, r1] = await render(sr, { ...st, mm, dist: 0.53 }), [l9, r9] = await render(sr, { ...st, mm, dist: 1 });
       const near = Math.hypot(diff(l0, l1, 4000), diff(r0, r1, 4000)), full = Math.hypot(diff(l0, l9, 4000), diff(r0, r9, 4000));
       ok(near < full * 0.12, `${MERGES[mm][0]} fades in from the middle (a step past it changes ${(near / full * 100).toFixed(1)}% of the full merge)`); } }
   { const e = (x) => Math.hypot(rms(x[0], 2000), rms(x[1], 2000)), steady = { d1k: 0, d2k: 0, d1z: 0, d2z: 0 }; // no random phases
