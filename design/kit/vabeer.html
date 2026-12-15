@@ -617,7 +617,7 @@ function draw(now) {
   if (!viz.cnt && now - viz.at > 200) { viz.amp *= 0.9; viz.amp2 *= 0.9; viz.foam *= 0.9; viz.blush *= 0.9; }
   const sc = cv.width / W; ctx.setTransform(sc, 0, 0, sc, 0, 0);
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
-  hits = []; anchors = {};
+  hits = []; anchors = {}; labelRects = [];
   modTick(dt);
   if (routes.length && live) { live.set(VIEW); live.node.port.postMessage({ t: 'p', p: compute(VIEW) }); }
   const base = S; BASE = S; if (routes.length) S = VIEW; // everything is drawn where it is now, moved by the boxes
@@ -731,9 +731,12 @@ function shortName(k) {
 let anchors = {};
 function anch(keys, x, y, dx = 1, dy = 0) { for (const k of keys) (anchors[k] ||= []).push({ x, y, dx, dy }); }
 /** A label on the outer side of a drinker; the icons of links to its keys go beyond the end of the text. */
+let labelRects = []; // where the drinkers' labels went this frame (the self-test checks none sits on the board)
 function labelA(text, ox, y, i, keys, col = C.xray) {
-  label(text, ox, y, col, i ? 'left' : 'right');
-  const w = label(text.replace(/\d+%/, '100%'), -9999, -9999, col, 'left'); // icon spot as if the number were 100%: it never shifts
+  const w = label(text.replace(/\d+%/, '100%'), -9999, -9999, col, 'left');
+  const x0 = i ? ox : ox - w, B = BOARD;
+  if (x0 < B.x + B.w + 8 && x0 + w > B.x - 8 && y - 12 < B.y + B.h + 8) y = B.y + B.h + 20; // never on the board: it steps below it
+  label(text, ox, y, col, i ? 'left' : 'right'); labelRects.push({ x: x0, y: y - 12, w, h: 16, text }); // icon spot as if the number were 100%: it never shifts
   anch(keys, i ? ox + w + 16 : ox - w - 16, y - 5, i ? 1 : -1, 0);
 }
 
@@ -869,7 +872,7 @@ function drawRoom(G) {
 }
 
 /* ---------- the chalkboard: the envelopes, drawn as the pour (a neon menu board) ---------- */
-const BOARD = { x: 36, y: 36, w: 390, h: 220 };
+const BOARD = { x: 36, y: 36, w: 390, h: 200 };
 let boardTab = 0; // 0 left beer (left amp), 1 right beer (right amp), 2 foam (filter env), 3 buzz (mod env)
 const ENVS = [['a', 'left', 'The left beer (left drinker\'s volume over a note)', 'fill · first sips · what is left · finishing it'], ['c', 'right', 'The right beer (right drinker\'s volume over a note)', 'fill · first sips · what is left · finishing it'], ['f', 'foamLine', 'The foam (filter envelope)', 'at the start of each note the goggles clear (brighter), then settle back (duller); drag the peak up / down = how much'], ['b', 'buzz', 'The buzz (a slow change during each note)', 'while you hold a note, the right drinker\'s tone slowly changes and the two sound closer together; the peak = how strong, the dots = how fast it comes and goes'],
   ...[1, 2, 3].map((i) => ['e' + i, 'm' + i, 'ENV ' + i, 'attack · decay and sustain · release; the peak = its level; drop its box on anything to move it'])]; // 4-6: the ENV boxes
@@ -1410,6 +1413,11 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
       ok(!$('tiles').hidden && $('tiles').querySelectorAll('button').length === FX.length, 'clicking the right stomach lists the effects'); closeTiles(); }
     await check('left head (its edge) sideways = tipsier', 'd1t', geo().x1 - HEAD_R * 0.75, G.headY + HEAD_R * 0.35, geo().x1 + 5, G.headY + HEAD_R * 0.35, 1);
     Object.assign(S, keep); changed(); }
+  // LAYOUT: no drinker label sits on the board, however close or tipsy they are
+  { const keep = { ...S }, B = BOARD, bad = [];
+    for (const dist of [0, 0.3, 0.5, 0.8, 1]) for (const t of [0, 1]) { Object.assign(S, { dist, d1t: t, d2t: t }); await new Promise((r) => setTimeout(r, 120));
+      for (const r of labelRects) if (r.x < B.x + B.w && r.x + r.w > B.x && r.y < B.y + B.h && r.y + r.h > B.y) bad.push(`${r.text} at closeness ${dist}`); }
+    Object.assign(S, keep); ok(!bad.length, 'no label on the board' + (bad.length ? ': ' + [...new Set(bad)].join(', ') : '')); }
   // MODULATORS: the engine, then drops, icons and the board, with real pointer events
   { const keepS = { ...S }, keepTab = boardTab, settle = (sec) => { for (let t = 0; t < sec; t += 1 / 60) modTick(1 / 60); };
     routes.length = 0;
