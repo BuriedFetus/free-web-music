@@ -40,7 +40,14 @@ export interface DeviceEntry {
   sendKnobs?: boolean;
   /** How notes are edited and played: a piano roll and piano keys, or drum pads (grid + A–K keys). */
   layout?: 'piano' | 'pads';
+  /** Its preferred shape (contract P6): the width its face is designed at, in layout px (the core scales it to any
+   * panel), and optionally the least height of its star part (the element marked `data-star`, like Geode's room), so a
+   * big screen grows the face only as far as that part keeps its height. */
+  shape?: { width: number; starMin?: number };
 }
+
+/** The width a face is designed at when its entry does not say (every instrument so far). */
+export const FACE_WIDTH = 980;
 
 export const LIBRARY: DeviceEntry[] = [
   {
@@ -63,6 +70,7 @@ export const LIBRARY: DeviceEntry[] = [
   {
     id: 'geode', name: 'Geode', kind: "Sampler: record anything into Mica's room", category: 'Samplers', roll: { low: 36, high: 84 }, rootNote: 60,
     available: true, manifest: geodeManifest as unknown as DeviceManifest, Component: Geode, presets: GEODE_PRESETS,
+    shape: { width: FACE_WIDTH, starMin: 380 },
   },
   {
     id: 'flint', name: 'Flint', kind: 'Drum machine', category: 'Drums', roll: { low: 36, high: 43 }, rootNote: 36, layout: 'pads',

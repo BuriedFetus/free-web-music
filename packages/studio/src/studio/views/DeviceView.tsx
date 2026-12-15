@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, type CSSProperties } from 'react';
 import { Fit } from '../Fit';
 import type { Peer } from '../../collab/presence';
 import type { DeviceHost } from '../../devices/basalt/Basalt';
-import { deviceEntry } from '../../devices/registry';
+import { deviceEntry, FACE_WIDTH } from '../../devices/registry';
 import { useEngine } from '../../engine/EngineProvider';
 import { useStudio } from '../context';
 import { toPresence } from './common';
@@ -91,9 +91,10 @@ export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boole
     return <p className="fwm-empty">No instrument yet. Click the + at the top of this panel to bring one in.</p>;
   const C = entry.Component;
   return (
-    <div className={'fwm-devwrap' + (full ? '' : ' is-small')}>
-      {/* a small panel shows the whole instrument, smaller (and no keys); full size shows the keys too */}
-      <Fit width={980}>
+    <div className={'fwm-devwrap' + (full ? '' : ' is-small')} style={{ '--fwm-star-min': `${entry.shape?.starMin ?? 0}px` } as CSSProperties}>
+      {/* a small panel shows the whole instrument, smaller (and no keys); full size shows the keys too. Its shape comes from
+          its registry entry (contract P6) */}
+      <Fit width={entry.shape?.width ?? FACE_WIDTH}>
         <C key={t.id} store={store} host={host} slot={slot ?? 0} computerKeys={false} />
       </Fit>
     </div>

@@ -612,7 +612,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
           options zone); no SEND knobs: the door in the room is the sends */}
 
       {!back ? (
-        <div className={'fwm-geode__screen' + (dropping ? ' is-drop' : '')}
+        <div className={'fwm-geode__screen' + (dropping ? ' is-drop' : '')} data-star
           onDragOver={(e) => {
             if (![...e.dataTransfer.items].some((i) => i.kind === 'file')) return;
             e.preventDefault();
