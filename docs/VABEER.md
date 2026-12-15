@@ -166,7 +166,35 @@ not from the mock-up's JavaScript, because the engine is what everyone in the ro
 3. Small panel: show the whole bar scaled down, or zoom in on the two drinkers and hide the wall (chalkboard, taps)?
 4. Keep the on-screen keys and computer keys of the mock-up, or use the studio's own (Opal / Quartz on-screen keys)?
 
-## Next steps for the agent (after the yes)
+## The port: agreed plan (2026-12-15, "commit the plan and go")
+Answers: name VA_BEER kept (exception to the minerals rule); small panel like Geode (the whole bar scaled);
+24 link slots; VA_BEER is the first case of roadmap step 3 (#33, an instrument from the contract): the contract and
+checker are updated as the port shows gaps. The eight improvements above are in. Reverb in the brain: the engine's
+(Mixer) Reverb unless the A/B says otherwise. One branch (`vabeer`), one draft pull request.
+
+0. **P6 into the registry:** each instrument's preferred width (and Geode's minimum screen height) moves from
+   `DeviceView` / `shell.css` into its registry entry (contract P6 🟡 → ✅).
+1. **Engine core** `packages/engine/src/devices/vabeer.rs`, kind 7, manifest `devices/vabeer.json`: 8 voices, two
+   drinkers each on the engine oscillator at 2× (shared half-band decimators), the seven drinks, four merge modes
+   with eased fades and smoothed closeness, BLEP-corrected sync, Arm in arm as FM on the rate, ADAA drive, per-drinker
+   filter (engine SVF, tint = wet/dry), beer / foam / buzz envelopes (to 16 s), sway + lamp LFOs, per-drinker volume,
+   the look-ahead limiter, 3 ENV + 3 LFO (Retrig / Free, Hz / Sync 1/64 … 64 beats on the song tempo) and 24 link
+   slots on the engine's route system (sources extended, a box can modulate another box).
+2. **Engine effects:** each drinker's stomach → heart → brain: Reverb, Delay, Lo-fi from `fx/`; Drift, Chorus,
+   Rowdy new.
+3. **Engine tests** (`packages/engine/tests/vabeer.rs`): every guarantee of the mock-up's `?selftest` that is about
+   sound (levels per drink, merge modes differ and fade in, stereo / mono, own filters, fx stay with their drinker,
+   volumes, headroom before the limiter, the limiter holds, sync choices, free / retrig), plus the aliasing limits
+   above and no click on stealing. Rebuild the wasm.
+4. **Studio face** `packages/studio/src/devices/vabeer/`: the bar scene on a canvas inside `<Shell>` (pointer
+   through `pointerSpace`, colours from the skin's `--dev-*` tokens, own pixels at the preferred shape), links kept
+   in the store as routes, the dock as the options zone (preset icon), skin `skins/vabeer.css`, registry entry
+   (`noSendKnobs`: the organs are its sends), hidden back page `?vabeerback`.
+5. **Docs and checks:** Library chapter, `docs/FEATURES.md`, contract updates; `?e2e=check` at 1024×768 and
+   1920×1080, a `?e2e=vabeer` role (two tabs: a drag on one is heard and seen on the other); A/B listening page
+   (mock-up vs engine, same notes); review round with the maintainer.
+
+## Old next steps (superseded by the plan above)
 0. Move each instrument's P6 width from `DeviceView` into its registry entry.
 1. Engine: `packages/engine/src/devices/vabeer.rs` (new kind), `devices/vabeer.json`, tests incl. the mock-up
    comparison; rebuild the wasm.
