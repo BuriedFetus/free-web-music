@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>VA_BEER: two drinkers, two oscillators</title>
-<meta name="claude:search" content="A playable synthesizer mock-up drawn in neon line art: two crystal drinkers at a bar are the two oscillators. Drag them together to merge their sounds, change drinks and glasses for waveform and octave, pull taps for effects, swing the lamp, draw envelopes on the board, and switch on X-ray to see what moves each drinker inside. A virtual analog synth with an on-screen keyboard.">
+<meta name="claude:search" content="A playable synthesizer mock-up drawn in neon line art: two crystal drinkers at a bar are the two oscillators. Drag them together to merge their sounds, change drinks and glasses for waveform and octave, put effects in their stomach, heart and brain, swing the lamp, draw envelopes on the board, and switch on X-ray to see what moves each drinker inside. A virtual analog synth with an on-screen keyboard.">
 <link href="https://fonts.googleapis.com/css2?family=Saira:wght@300;500&display=swap" rel="stylesheet">
 <style>
 /* VOICE: playful and calm, a little tipsy; a virtual analog synth you play by moving things in a bar.
    IDEA: two drinkers at a bar = the two oscillators. Every macro is an object you grab in the scene:
    the drinkers (Separation <-> Merge), the glass (drink = algorithm, foam = Head, bubbles = Fizz, glass size =
    octave), their heads (Tipsy = their sway LFO), the lamp (global LFO), the beer goggles (filter), the board
-   (the envelopes, drawn as the pour), the three taps (the effect stack), the neon scissors (one blade per drinker =
+   (the envelopes, drawn as the pour), the sunglasses on each face (that drinker's filter), the organs in each body
+   (that drinker's effects: stomach → heart → brain), the neon scissors (one blade per drinker =
    its volume). Modulation works behind the scenes; X-ray shows it inside the drinkers.
    LOOK: Geode's: thin neon lines on black, a wireframe room in perspective, crystal characters. The camera sits
    close to the drinkers. All colours are tokens below (in the studio: --dev-* tokens of the skin). */
@@ -373,7 +374,7 @@ const MERGES = [['Share', 'Side by side: a plain blend'], ['Cheers', 'Clinking g
 const LAMP_RATES = [['4 bars', 1 / 16], ['2 bars', 1 / 8], ['1 bar', 1 / 4], ['½ bar', 1 / 2], ['¼ bar', 1]];
 const FILTERS = ['Round lenses (low-pass)', 'Heart lenses (band-pass)', 'Star lenses (high-pass)'];
 const FX = ['Empty', 'Reverb', 'Delay', 'Drift', 'Chorus', 'Lo-fi', 'Rowdy'];
-const FX_TIP = ['Nothing on this tap', 'Head space: the smaller the brain, the bigger the room', 'They tell the same story again', 'Tipsy wobble: pitch drift', 'Friends crowd in', 'An old jukebox', 'Shouting: drive'];
+const FX_TIP = ['No effect here', 'A bigger room around them', 'They tell the same story again', 'Tipsy wobble: pitch drift', 'A crowd of voices: thicker', 'An old jukebox', 'Shouting: drive'];
 const VOICES = ['Poly', 'Mono', 'Unison'];
 const BPM = 120;
 
@@ -401,8 +402,8 @@ const SCHEMA = [
   ['L_tipsyPitch', 'Tipsy → pitch (cents)', 0, 100, 1, 30, 'Links (macro → knob, scale)'], ['L_tipsyPan', 'Tipsy → pan', 0, 1, 0.01, 0.5], ['L_tipsyHead', 'Tipsy → head', 0, 1, 0.01, 0.25], ['L_tipsyRate', 'Tipsy → sway speed', 0, 3, 0.01, 1.2],
   ['L_lampCut', 'Lamp → cutoff (oct)', 0, 4, 0.05, 1.5], ['L_lampDist', 'Lamp → closeness', 0, 0.5, 0.01, 0.2],
   ['L_foamOct', 'Foam → cutoff (oct)', 0, 7, 0.1, 4], ['L_blushHead', 'Buzz → right head', 0, 1, 0.01, 0.5], ['L_blushDist', 'Buzz → closeness', 0, 0.6, 0.01, 0.3],
-  ['L_revSize', 'Reverb pull → length (s)', 0.5, 8, 0.1, 4.5], ['L_dlyFb', 'Delay pull → repeats', 0, 0.9, 0.01, 0.65], ['L_drift', 'Drift pull → wobble (ms)', 0, 8, 0.1, 3.5],
-  ['L_cho', 'Chorus pull → depth (ms)', 0, 8, 0.1, 3], ['L_lofi', 'Lo-fi pull → age (oct)', 0, 5, 0.1, 3.3], ['L_rowdy', 'Rowdy pull → drive', 0, 60, 1, 30],
+  ['L_revSize', 'Reverb amount → length (s)', 0.5, 8, 0.1, 4.5], ['L_dlyFb', 'Delay amount → repeats', 0, 0.9, 0.01, 0.65], ['L_drift', 'Drift amount → wobble (ms)', 0, 8, 0.1, 3.5],
+  ['L_cho', 'Chorus amount → depth (ms)', 0, 8, 0.1, 3], ['L_lofi', 'Lo-fi amount → age (oct)', 0, 5, 0.1, 3.3], ['L_rowdy', 'Rowdy amount → drive', 0, 60, 1, 30],
 ];
 const S = {}; const META = {};
 for (const [k, label, min, max, step, def] of SCHEMA) { S[k] = def; META[k] = { label, min, max, step }; }
@@ -443,8 +444,8 @@ const presetVals = (i) => { const p = { ...PRESETS[i][1] }; for (const x of 'ADS
   return { ...DEFAULTS, ...p }; };
 
 /* ======================================================================================================
-   SOUND 2/2: the three taps (an effect chain in WebAudio; in the studio they are part of the engine).
-   Each tap: one pull macro, mapped behind the scenes to its effect's knobs.
+   SOUND 2/2: each drinker's three effects, stomach → heart → brain (WebAudio here; in the studio, the engine).
+   Each organ: one amount macro, mapped behind the scenes to its effect's knobs.
    ====================================================================================================== */
 function irBuffer(ctx, sec) {
   const sr = ctx.sampleRate, n = Math.floor(sr * sec), b = ctx.createBuffer(2, n, sr);
@@ -537,7 +538,7 @@ function changed() {
   refreshRear(); refreshDock();
 }
 const held = new Set();
-function noteOn(n, vel = 0.85) { audio().then(() => { live.node.port.postMessage({ t: 'p', p: compute() }); live.node.port.postMessage({ t: 'on', n, vel }); }); held.add(n); spawnTalk(); }
+function noteOn(n, vel = 0.85) { audio().then(() => { live.node.port.postMessage({ t: 'p', p: compute() }); live.node.port.postMessage({ t: 'on', n, vel }); }); held.add(n); }
 function noteOff(n) { held.delete(n); live && live.node.port.postMessage({ t: 'off', n }); }
 function allOff() { held.clear(); live && live.node.port.postMessage({ t: 'all' }); document.querySelectorAll('.keys .down').forEach((k) => k.classList.remove('down')); }
 
@@ -552,8 +553,7 @@ const C = new Proxy({}, { get: (_, k) => css.getPropertyValue('--' + k).trim() |
 const viz = { amp: 0, amp2: 0, foam: 0, blush: 0, cnt: 0, lamp: 0, sw: [0, 0], m: 0, wa: new Float32Array(64), wb: new Float32Array(64), at: 0 };
 const anim = { amp: 0, amp2: 0, foam: 0, blush: 0, lamp: 0, sw: [0, 0], t: 0 };
 let hits = [];
-const bubbles = [[], []], talks = [];
-function spawnTalk() { talks.push({ t: performance.now(), side: Math.random() < 0.5 ? 0 : 1 }); if (talks.length > 12) talks.shift(); }
+const bubbles = [[], []];
 
 function fit() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
 new ResizeObserver(fit).observe(cv); fit();
@@ -580,9 +580,6 @@ function neon(col, w = 2, glow = 10, a = 1) { ctx.strokeStyle = col; ctx.fillSty
 function plain() { ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.setLineDash([]); }
 const vol = (i) => S[i ? 'v2' : 'v1']; // the blade: 0..1
 const heard = (i) => vol(i) ** 2;       // how much of drinker i you hear
-/** How much of an effect a drinker has (in any of their organs); fxOn: either drinker. */
-function fxSide(type, d) { let a = 0; for (let i = 0; i < 3; i++) if (S['ab'[d] + i + 'fx'] === type) a = Math.max(a, S['ab'[d] + i]); return a; }
-const fxOn = (type) => Math.max(fxSide(type, 0), fxSide(type, 1));
 function label(text, x, y, col = C.mute, align = 'center') { ctx.save(); plain(); ctx.fillStyle = col; ctx.font = '500 13px Saira, system-ui, sans-serif'; ctx.textAlign = align; ctx.fillText(text.toUpperCase().split('').join(String.fromCharCode(8202)), x, y); ctx.restore(); }
 
 function draw(now) {
@@ -595,16 +592,11 @@ function draw(now) {
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   hits = [];
   const G = geo();
-  const drift = fxOn(3);
   ctx.save();
-  if (drift) { ctx.translate(800, 450); ctx.rotate(Math.sin(anim.t * 1.1) * drift * 0.015); ctx.translate(-800, -450); }
   drawRoom(G); drawBoard(); drawLamp(G);
-  const crowd = fxOn(4); if (crowd) drawCrowd(crowd);
   drawDrinker(G, 0); drawDrinker(G, 1);
   drawCounter(G); drawGlass(G, 0); drawGlass(G, 1); drawMerge(G);
-  drawTalk(G);
   ctx.restore();
-  const lofi = fxOn(5); if (lofi) { ctx.globalAlpha = lofi * 0.14; ctx.fillStyle = C.line; for (let y = 0; y < H; y += 6) ctx.fillRect(0, y, W, 1.5); ctx.globalAlpha = 1; }
   if (drag && drag.hit.preview) drag.hit.preview();
   requestAnimationFrame(draw);
 }
@@ -709,13 +701,6 @@ function drawFxIcon(fx, x, y, r, g = ctx) {
   else if (fx === 6) { for (let i = -1; i <= 1; i++) { g.moveTo(x - r * 0.2, y + i * r * 0.5); g.lineTo(x + r * 0.8, y + i * r * 0.7); } g.moveTo(x - r * 0.35, y); g.arc(x - r * 0.6, y, r * 0.25, 0, 7); }
   g.stroke(); g.restore();
 }
-function drawCrowd(a) {
-  neon(C.line, 1.2, 0, a * 0.35);
-  for (let i = 0; i < 7; i++) { const x = 300 + i * 165 + Math.sin(anim.t * 0.8 + i) * 8, y = 470 + (i % 3) * 12; circle(x, y - 70, 30); ctx.stroke(); line([[x - 50, G0()], [x - 40, y - 26], [x + 40, y - 26], [x + 50, G0()]]); }
-  plain();
-}
-const G0 = () => geo().backY;
-
 /* ---------- the drinkers: the oscillators. Two crystal figures, always seen by X-ray: inside each one are their
    own sunglasses (their filter) and their own three effects, in the order the sound flows: stomach → heart → brain ---------- */
 const ORGANS = ['stomach', 'heart', 'brain'];
@@ -834,9 +819,7 @@ function drawDrinker(G, i) {
   label(fxLabel(i, 2), x + (i ? R + 22 : -R - 22), brainW[1] + 5, C.xray, oal);
   label(fxLabel(i, 1), ox, ht.y + 5, C.xray, oal);
   label(fxLabel(i, 0), ox, st.y + 5, C.xray, oal);
-  // rowdy in any organ: shout lines
-  const headX = x + Math.sin(tilt) * R * 0.7, rowdy = fxSide(6, i);
-  if (rowdy && held.size) { neon(C.acc, 2, 10); for (let q = 0; q < 4; q++) { const an = (i ? -0.3 : Math.PI + 0.3) + (q - 1.5) * 0.25, r0 = R + 12, r1 = r0 + rowdy * 60 * (0.6 + Math.random() * 0.4); line([[headX + Math.cos(an) * r0, headY + 20 + Math.sin(an) * r0], [headX + Math.cos(an) * r1, headY + 20 + Math.sin(an) * r1]]); } plain(); }
+  const headX = x + Math.sin(tilt) * R * 0.7;
   // hits: head (tipsy) and body (closeness) first, the organs and sunglasses on top of them
   const side = i ? 'Right' : 'Left', key = i ? 'd2' : 'd1';
   hits.push({ cx: headX, cy: headY, r: R, cursor: 'ew-resize',
@@ -979,23 +962,6 @@ function drawMergeIcon(mm, x, y, r, g = ctx) {
   else if (mm === 2) { g.arc(x - r * 0.35, y, r * 0.4, 0, 7); g.moveTo(x + r * 0.75, y); g.arc(x + r * 0.35, y, r * 0.4, 0, 7); }
   else { g.arc(x, y, r * 0.75, -Math.PI / 2, Math.PI * 1.2); g.moveTo(x, y - r * 0.75); g.lineTo(x + r * 0.3, y - r * 1.05); }
   g.stroke(); g.restore();
-}
-
-/* ---------- delay: the same story told again (speech bubbles that repeat and fade) ---------- */
-function drawTalk(G) {
-  if (!fxOn(2)) return;
-  const now = performance.now(), period = 60 / BPM * 0.75 * 1000;
-  for (const t of talks) {
-    const dly = fxSide(2, t.side); if (!dly) continue; const reps = 1 + Math.round(dly * S.L_dlyFb * 7);
-    for (let r = 0; r < reps; r++) {
-      const age = now - t.t - r * period; if (age < 0 || age > 700) continue;
-      const hx = t.side ? G.x2 : G.x1, x = hx + (t.side ? -1 : 1) * (HEAD_R + 40 + r * 50), y = G.headY - 90 - r * 28;
-      neon(sideCol(t.side), 1.6, 8, (1 - age / 700) * Math.pow(0.75, r));
-      rr(x - 22, y - 16, 44, 32, 12); ctx.stroke(); line([[x + (t.side ? 8 : -8), y + 16], [x + (t.side ? 18 : -18), y + 28], [x + (t.side ? -2 : 2), y + 16]]);
-      ctx.shadowBlur = 0; ctx.font = '500 20px Saira, system-ui'; ctx.textAlign = 'center'; ctx.fillText('♪', x, y + 7);
-    }
-  }
-  plain();
 }
 
 /* ======================================================================================================
@@ -1147,7 +1113,7 @@ requestAnimationFrame(draw);
 
 /* ======================================================================================================
    SELF-TEST (?selftest): offline renders at 44.1 and 48 kHz. Every drink sounds at a sane level, every
-   macro changes the sound, every merge mode differs, apart = stereo and close = mono, every tap does something.
+   macro changes the sound, every merge mode differs, apart = stereo and close = mono, every effect does something.
    ====================================================================================================== */
 async function render(sr, s, notes = [[0, 'on', 57, 0.9]], sec = 0.6, bypass = false) {
   const oc = new OfflineAudioContext(2, Math.floor(sr * sec), sr); await oc.audioWorklet.addModule(WORKLET_URL);
@@ -1218,7 +1184,7 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
     const l1 = both(await render(sr, { ...dry, v1: 1, v2: 0 })), l5 = both(await render(sr, { ...dry, v1: 0.5, v2: 0 })), lo = await render(sr, { ...dry, v1: 0, v2: 1 });
     ok(r5 < r1 * 0.4 && l5 < l1 * 0.4, `a blade halfway down turns its drinker down (right ${(r5 / r1).toFixed(2)}, left ${(l5 / l1).toFixed(2)})`); ok(rms(lo[0], 2000) > 0.02 && rms(await render(sr, { ...dry, v1: 0, v2: 0 }).then((x) => x[0]), 2000) < 1e-4, 'each blade is one drinker: both down = silence'); }
   // HEADROOM: the limiter is a last resort. With it bypassed, one note at the harshest settings and every preset's
-  // chord stay under full scale (so nothing ever crackles); with it on, eight loud notes through every tap stay under 1.
+  // chord stay under full scale (so nothing ever crackles); with it on, eight loud notes through effects in every organ stay under 1.
   { let worst = 0, at = '';
     for (const k of [0, 2, 3, 4, 6]) for (const mm of [0, 1, 2]) { const st = { ...dry, d1k: k, d2k: k, d1h: 1, d2h: 1, ...both('res', 0.95), drive: 1, ...both('cut', 0.5), dist: mm ? 1 : 0.5, mm };
       const [l, r] = await render(sr, st, [[0, 'on', 45, 1]], 0.5, true); const pk = Math.max(...l.map(Math.abs), ...r.map(Math.abs)); if (pk > worst) { worst = pk; at = `${DRINKS[k]}, ${MERGES[mm][0]}`; } }

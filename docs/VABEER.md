@@ -52,7 +52,9 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
   doubles, lo-fi scanlines, rowdy shakes). Replaces the three taps on the wall.
 - The stomach no longer shows the beer envelope (the glass does).
 - Engine note for the studio: each drinker is a separate output with its own filter and effect chain.
-- Open: the maintainer's note "Each effect should …" was cut off; for now an organ's drag = how much.
+- Effects show only on the drinker that has them, in that organ: the scene-wide pictures left from the taps are
+  gone (the whole bar wobbling for Drift, the crowd for Chorus, scanlines over everything for Lo-fi, speech bubbles
+  for Delay, shout lines for Rowdy). No word "tap" is left in tips or labels.
 
 ## What I'd like the maintainer to review
 
