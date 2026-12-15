@@ -69,6 +69,10 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
   free = runs on) and Hz / Sync (LFO 4 bars … 1/16, ENV times snap to beats). LFOs swing both ways, ENVs push up.
 - Mock-up only: they run at screen rate. In the studio they belong in the engine (per voice if we want).
 - `?links` shows a few example links (review aid).
+- Sync choices (LFO speed and ENV times): 1/64, 1/32, 1/16, 1/8, 1/4, 1/2, 1/1 (a bar), 8, 16, 32, 64 beats. A synced ENV
+  handle steps through all 11 whatever the tempo. Every envelope time (beer, foam, buzz, ENV 1-3) now reaches 16 s;
+  the board's time axis is logarithmic so it fits. The value of each handle is written by it on the board.
+  Review aid: `?board=e1&sync`.
 
 ## What I'd like the maintainer to review
 
