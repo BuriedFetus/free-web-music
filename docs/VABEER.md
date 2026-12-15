@@ -57,8 +57,8 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
   for Delay, shout lines for Rowdy). No word "tap" is left in tips or labels.
 
 ### Round 4: modulators (agreed with the maintainer before building)
-- One set for the instrument: **3 ENV + 3 LFO, neon boxes on the counter** either side of the scissors
-  (left: ENV 1, LFO 1, ENV 3; right: ENV 2, LFO 2, LFO 3). Each shows its shape and a live level, like the glass.
+- One set for the instrument: **3 ENV + 3 LFO, neon boxes on the counter** either side of the level meters
+  (envelopes left, LFOs right; the volume is a neon level meter per drinker in the middle: drag its bar, the lights show what it plays). Each shows its shape and a live level, like the glass.
 - **Hold a box and drop it on anything you drag** (not on buttons or menus): that thing moves with it. Two drags in
   one (sunglasses: tint / cutoff; the decay dot: decay / sustain) ask with a small menu. A box dropped on another box
   moves that box's settings (speed, level, ADSR).

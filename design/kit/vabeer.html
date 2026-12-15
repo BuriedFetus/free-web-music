@@ -12,8 +12,8 @@
    the drinkers (Separation <-> Merge), the glass (drink = algorithm, foam = Head, bubbles = Fizz, glass size =
    octave), their heads (Tipsy = their sway LFO), the lamp (global LFO), the beer goggles (filter), the board
    (the envelopes, drawn as the pour), the sunglasses on each face (that drinker's filter), the organs in each body
-   (that drinker's effects: stomach → heart → brain), the neon scissors (one blade per drinker =
-   its volume). Modulation works behind the scenes; X-ray shows it inside the drinkers.
+   (that drinker's effects: stomach → heart → brain), a neon level meter per drinker on the front of the bar
+   (the cap = its volume, the lights = what it plays), the modulator boxes on the counter (ENVs left, LFOs right). Modulation works behind the scenes; X-ray shows it inside the drinkers.
    LOOK: Geode's: thin neon lines on black, a wireframe room in perspective, crystal characters. The camera sits
    close to the drinkers. All colours are tokens below (in the studio: --dev-* tokens of the skin). */
 :root{color-scheme:dark;
@@ -292,7 +292,7 @@ class VaBeer extends AudioWorkletProcessor {
         const gfA = Math.tan(Math.PI * Math.min(0.45, clamp(P.cutHz1 * mod, 30, 18000) * inv)), kA = 2 - 1.95 * P.res1, wA = P.wet1;
         const gfB = Math.tan(Math.PI * Math.min(0.45, clamp(P.cutHz2 * mod, 30, 18000) * inv)), kB = 2 - 1.95 * P.res2, wB = P.wet2;
         const drv = 1 + P.drive * 6;
-        // each drinker's own volume (the neon scissors), squared so the blade feels even; drive keeps full scale at full scale
+        // each drinker's own volume (the cap on its level meter), squared so the drag feels even; drive keeps full scale at full scale
         const gA = (P.v1 == null ? 1 : P.v1) ** 2, gB = (P.v2 == null ? 1 : P.v2) ** 2, nd = 1 / Math.tanh(drv);
         // headroom: a resonant filter rings louder than its input, so its input comes down as the glint goes up
         const rcA = VOICE_G / (1 + 2.2 * (P.res1 * wA) ** 2), rcB = VOICE_G / (1 + 2.2 * (P.res2 * wB) ** 2);
@@ -506,12 +506,12 @@ function buildChain(ctx, P, seq, bypass = false) {
   const comp = new AudioWorkletNode(ctx, 'vabeer-limit', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { bypass } });
   const master = ctx.createGain(); master.gain.value = 1; comp.connect(master).connect(ctx.destination);
   // each drinker: stomach → heart → brain (three effects), then both into the limiter
-  const chain = { node, comp, master, fx: [[null, null, null], [null, null, null]] };
+  const chain = { node, comp, master, fx: [[null, null, null], [null, null, null]], an: [0, 1].map(() => { const a = ctx.createAnalyser(); a.fftSize = 1024; return a; }) }; // an = the level meters
   chain.wire = (s) => {
     node.disconnect(); for (const side of chain.fx) for (const t of side) if (t) t.out.disconnect();
     for (let d = 0; d < 2; d++) {
       for (let i = 0; i < 3; i++) { const want = s['ab'[d] + i + 'fx']; if (!chain.fx[d][i] || chain.fx[d][i].type !== want) chain.fx[d][i] = makeFx(ctx, want); }
-      node.connect(chain.fx[d][0].inp, d); for (let i = 0; i < 2; i++) chain.fx[d][i].out.connect(chain.fx[d][i + 1].inp); chain.fx[d][2].out.connect(comp);
+      node.connect(chain.fx[d][0].inp, d); for (let i = 0; i < 2; i++) chain.fx[d][i].out.connect(chain.fx[d][i + 1].inp); chain.fx[d][2].out.connect(comp); chain.fx[d][2].out.connect(chain.an[d]);
     }
     chain.set(s);
   };
@@ -582,7 +582,15 @@ function line(pts) { poly(pts, false); ctx.stroke(); }
 /** neon: thin glowing line in a colour (Geode's look: line art on black). */
 function neon(col, w = 2, glow = 10, a = 1) { ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.shadowColor = col; ctx.shadowBlur = glow; ctx.globalAlpha = a; }
 function plain() { ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.setLineDash([]); }
-const vol = (i) => S[i ? 'v2' : 'v1']; // the blade: 0..1
+const vol = (i) => S[i ? 'v2' : 'v1']; // the meter's cap: 0..1
+const meterLv = [0, 0], meterBuf = new Float32Array(1024);
+/** What drinker i plays right now, 0..1 on a 48 dB scale (after its effects); falls back gently. */
+function meterLevel(i) {
+  let pk = 0;
+  if (live && live.an) { live.an[i].getFloatTimeDomainData(meterBuf); for (let k = 0; k < meterBuf.length; k++) pk = Math.max(pk, Math.abs(meterBuf[k])); }
+  const db = pk > 1e-5 ? 20 * Math.log10(pk) : -96, t = clamp(1 + db / 48);
+  return (meterLv[i] = t > meterLv[i] ? t : meterLv[i] * 0.92);
+}
 const heard = (i) => vol(i) ** 2;       // how much of drinker i you hear
 function label(text, x, y, col = C.mute, align = 'center') { ctx.save(); plain(); ctx.fillStyle = col; ctx.font = '500 13px Saira, system-ui, sans-serif'; ctx.textAlign = align; const t = text.toUpperCase().split('').join(String.fromCharCode(8202)); ctx.fillText(t, x, y); const w = ctx.measureText(t).width; ctx.restore(); return w; }
 
@@ -611,8 +619,8 @@ function draw(now) {
 }
 
 /* ======================================================================================================
-   MODULATORS: 3 envelopes and 3 LFOs, one set for the instrument, neon boxes on the counter either side of the
-   scissors. Hold a box and drop it on anything you drag in the bar: that thing moves with it. Each link is a
+   MODULATORS: 3 envelopes and 3 LFOs, one set for the instrument, neon boxes on the counter: envelopes left of
+   the level meters, LFOs right. Hold a box and drop it on anything you drag in the bar: that thing moves with it. Each link is a
    small icon in the box's colour: next to the text of what it moves (on that drinker's side), or beside the box
    with a short name when the thing has no text. Drag the icon up / down = how much; double-click it = remove.
    Click a box = its settings on the board (Retrig / Free, Hz / Sync). A box can move another box's settings.
@@ -623,7 +631,7 @@ const MODS = [
   { id: 'l1', kind: 'lfo', name: 'LFO 1', col: 'm4' }, { id: 'l2', kind: 'lfo', name: 'LFO 2', col: 'm5' }, { id: 'l3', kind: 'lfo', name: 'LFO 3', col: 'm6' },
 ];
 const MOD = Object.fromEntries(MODS.map((m) => [m.id, m]));
-const MOD_SIDES = [['e3', 'l1', 'e1'], ['e2', 'l2', 'l3']]; // nearest the scissors first: reads ENV 1, LFO 1, ENV 3 | ENV 2, LFO 2, LFO 3
+const MOD_SIDES = [['e3', 'e2', 'e1'], ['l1', 'l2', 'l3']]; // nearest the meters first: reads ENV 1, ENV 2, ENV 3 | LFO 1, LFO 2, LFO 3
 const LFO_SHAPES = ['Sine', 'Triangle', 'Square', 'Saw', 'Random'];
 const SYNC_DIV = [['4 bars', 16], ['2 bars', 8], ['1 bar', 4], ['1/2', 2], ['1/4', 1], ['1/8', 0.5], ['1/16', 0.25]];
 const BEATS = [0.25, 0.5, 1, 2, 4, 8, 16];
@@ -700,10 +708,10 @@ function labelA(text, ox, y, i, keys, col = C.xray) {
   anch(keys, i ? ox + w + 16 : ox - w - 16, y - 5, i ? 1 : -1, 0);
 }
 
-/* ---------- the boxes, on the counter either side of the scissors ---------- */
+/* ---------- the boxes, on the counter either side of the level meters: envelopes left, LFOs right ---------- */
 const BOX = { w: 150, h: 64, y: 674, gap: 18, inner: 120 }; // inner = distance from the middle to the nearest box
 function boxRect(id) {
-  const side = MOD_SIDES[0].includes(id) ? 0 : 1, j = MOD_SIDES[side].indexOf(id); // j = 0 nearest the scissors
+  const side = MOD_SIDES[0].includes(id) ? 0 : 1, j = MOD_SIDES[side].indexOf(id); // j = 0 nearest the middle
   const off = BOX.inner + j * (BOX.w + BOX.gap);
   return { x: side ? 800 + off : 800 - off - BOX.w, y: BOX.y, w: BOX.w, h: BOX.h, side };
 }
@@ -967,7 +975,7 @@ function drawDrinker(G, i) {
   if (hab === 2) bob = Math.abs(live ? sw : idle) * -8;
   if (hab === 3) bob = (live ? sw : idle) * -14;
   const bodyY = G.bodyY + (hab === 2 ? bob : 0), neckY = bodyY - 6, headY = G.headY + bob;
-  const lit = 0.45 + 0.55 * heard(i); // a quieter drinker glows less (the LED blade)
+  const lit = 0.45 + 0.55 * heard(i); // a quieter drinker glows less
   const amp = i ? anim.amp2 : anim.amp;
   const pivot = [x, headY + R * 0.7], toWorld = (px, py) => [pivot[0] + Math.cos(tilt) * px - Math.sin(tilt) * (py - R * 0.7), pivot[1] + Math.sin(tilt) * px + Math.cos(tilt) * (py - R * 0.7)];
   // torso: a see-through crystal, its bottom hidden behind the counter
@@ -1127,7 +1135,7 @@ function drawGlass(G, i) {
     start: () => ({ h: S[key + 'h'] }), drag: (d, st) => { S[key + 'h'] = clamp(st.h - (d.y - st.y0) / 160); } });
 }
 
-/* ---------- separation <-> merge, and the neon scissors: one blade per drinker = its volume ---------- */
+/* ---------- separation <-> merge, and a level meter per drinker (its bar = its volume) ---------- */
 function drawMerge(G) {
   const m = clamp(2 * S.dist - 1), sep = clamp(1 - 2 * S.dist);
   if (sep > 0.02) { // apart: their sound goes out to each side
@@ -1144,19 +1152,24 @@ function drawMerge(G) {
     else { for (let q = 0; q < 8; q++) { const a = q / 8 * Math.PI * 2; line([[800 + Math.cos(a) * 8, gy + Math.sin(a) * 8], [800 + Math.cos(a) * (14 + m * 20), gy + Math.sin(a) * (14 + m * 20)]]); } }
     plain();
   }
-  // the neon scissors on the front of the bar: an RGB LED strip per blade. A blade dragged down = less light = that drinker quieter.
-  const x = 800, sy = G.frontY + 78;
+  // a level meter per drinker on the front of the bar, either side of the merge picker: a ladder of neon
+  // segments that light with what that drinker plays right now; the cap (a bar across) = its volume, drag it up / down.
+  const x = 800, sy = G.frontY + 78, MH = 128, top = sy - MH / 2, SEG = 14;
   for (const i of [0, 1]) {
-    const s = i ? 1 : -1, v = vol(i), g = heard(i), col = sideCol(i);
-    const ang = s * (1 - v) * 0.55; // full = the blade stands up; down = it tips over to its side
-    ctx.save(); ctx.translate(x, sy); ctx.rotate(ang); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    neon(col, 5, 4 + 20 * g, 0.18 + 0.82 * g); ctx.setLineDash([0.1, 9]);
-    ctx.beginPath(); ctx.ellipse(s * 46, 48, 18, 12, s * 0.45, 0, Math.PI * 2); ctx.stroke(); // the finger loop, on its drinker's side
-    line([[s * 32, 38], [-s * 56, -74], [-s * 14, -10]]); // the blade, crossing over the pivot
-    ctx.restore(); plain();
-    hits.push({ x: x + (i ? 6 : -96), y: sy - 92, w: 90, h: 170, cursor: 'ns-resize', side: i, targets: [i ? 'v2' : 'v1'],
-      tip: `${i ? 'Right' : 'Left'} drinker's volume (a scissor blade)|Drag down: dimmer and quieter · up: back to full · ${Math.round(v * 100)}%`,
-      start: () => ({ v: vol(i) }), drag: (d, st) => { S[i ? 'v2' : 'v1'] = clamp(st.v - (d.y - st.y0) / 140); } });
+    const s = i ? 1 : -1, v = vol(i), col = sideCol(i), mx = x + s * 58, mw = 26, capY = top + (1 - v) * MH;
+    const lv = meterLevel(i); // 0..1 of full scale (log, about 48 dB)
+    for (let q = 0; q < SEG; q++) {
+      const y0 = top + MH - (q + 1) * MH / SEG + 2, h = MH / SEG - 4, at = (q + 0.5) / SEG, on = at <= lv, hot = q >= SEG - 2;
+      rr(mx - mw / 2, y0, mw, h, 2);
+      if (on) { ctx.fillStyle = hot ? C.buzz : col; ctx.globalAlpha = 0.75; ctx.fill(); ctx.globalAlpha = 1; }
+      neon(hot ? C.buzz : col, 1, on ? 8 : 0, on ? 1 : at > v ? 0.12 : 0.35); ctx.stroke(); plain();
+    }
+    neon(col, 3, 14, 1); line([[mx - mw / 2 - 8, capY], [mx + mw / 2 + 8, capY]]); plain(); // the cap
+    circle(mx + s * (mw / 2 + 8), capY, 4); ctx.fillStyle = col; ctx.fill();
+    spots['meter' + i] = { x: mx, y: capY };
+    hits.push({ x: mx - mw / 2 - 14, y: top - 14, w: mw + 28, h: MH + 28, cursor: 'ns-resize', side: i, targets: [i ? 'v2' : 'v1'],
+      tip: `${i ? 'Right' : 'Left'} drinker's volume|Drag the bar down: quieter · up: louder · the lights show what it plays · ${Math.round(v * 100)}%`,
+      start: () => ({ v: vol(i) }), drag: (d, st) => { S[i ? 'v2' : 'v1'] = clamp(st.v - (d.y - st.y0) / MH); } });
   }
   circle(x, sy, 26); ctx.fillStyle = C.bg; ctx.fill(); neon(m > 0.02 ? C.acc : C.line, 2, 12, 1); ctx.stroke(); plain();
   drawMergeIcon(S.mm, x, sy, 16);
@@ -1347,8 +1360,8 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
     const keep = { ...S }, G = geo(), sy = G.frontY + 78;
     const frame = () => new Promise((res) => setTimeout(res, 80)); // hit areas are rebuilt on the next frame
     const check = async (name, key, x0, y0, x1, y1, dir) => { await frame(); const v0 = S[key]; dragOn(x0, y0, x1, y1); ok(Math.sign(S[key] - v0) === dir, `drag: ${name} (${key} ${v0.toFixed(2)} → ${S[key].toFixed(2)})` + (Math.sign(S[key] - v0) === dir ? "" : ` (grabbed: ${grabbed})`)); };
-    await check('left scissor blade down = quieter', 'v1', 760, sy - 40, 760, sy + 40, -1);
-    await check('right scissor blade down = quieter', 'v2', 840, sy - 40, 840, sy + 40, -1);
+    await check('left level meter, its bar down = quieter', 'v1', 742, sy - 40, 742, sy + 40, -1);
+    await check('right level meter, its bar down = quieter', 'v2', 858, sy - 40, 858, sy + 40, -1);
     await check('left drinker (the side of the body) towards the middle = closer', 'dist', G.x1 - 98, G.bodyY + 150, G.x1 + 2, G.bodyY + 150, 1);
     { await frame(); const ft = G.counterY - (GLASS_H[S.d2g] - 8) * 0.1 - (4 + S.d2h * 36) / 2; await check('right foam up = more head', 'd2h', geo().g2, ft, geo().g2, ft - 60, 1); }
     { await frame(); const g = spots.glasses0; await check('left sunglasses pushed up the forehead = drier', 'wet1', g.x, g.y, g.x, g.y - 60, -1); }
@@ -1434,7 +1447,7 @@ if (new URLSearchParams(location.search).has('selftest')) (async () => {
   { const a = await render(sr, { ...dry, v2: 0, aA: 0.001 }, undefined, 0.3), b = await render(sr, { ...dry, v2: 0, aA: 1.5 }, undefined, 0.3); ok(rms(b[0]) < rms(a[0]) * 0.6, 'the left drinker has its own beer envelope'); }
   { const both = (x) => Math.hypot(rms(x[0], 2000), rms(x[1], 2000)), r1 = both(await render(sr, { ...dry, v1: 0, v2: 1 })), r5 = both(await render(sr, { ...dry, v1: 0, v2: 0.5 }));
     const l1 = both(await render(sr, { ...dry, v1: 1, v2: 0 })), l5 = both(await render(sr, { ...dry, v1: 0.5, v2: 0 })), lo = await render(sr, { ...dry, v1: 0, v2: 1 });
-    ok(r5 < r1 * 0.4 && l5 < l1 * 0.4, `a blade halfway down turns its drinker down (right ${(r5 / r1).toFixed(2)}, left ${(l5 / l1).toFixed(2)})`); ok(rms(lo[0], 2000) > 0.02 && rms(await render(sr, { ...dry, v1: 0, v2: 0 }).then((x) => x[0]), 2000) < 1e-4, 'each blade is one drinker: both down = silence'); }
+    ok(r5 < r1 * 0.4 && l5 < l1 * 0.4, `a meter's bar halfway down turns its drinker down (right ${(r5 / r1).toFixed(2)}, left ${(l5 / l1).toFixed(2)})`); ok(rms(lo[0], 2000) > 0.02 && rms(await render(sr, { ...dry, v1: 0, v2: 0 }).then((x) => x[0]), 2000) < 1e-4, 'each meter is one drinker: both down = silence'); }
   // HEADROOM: the limiter is a last resort. With it bypassed, one note at the harshest settings and every preset's
   // chord stay under full scale (so nothing ever crackles); with it on, eight loud notes through effects in every organ stay under 1.
   { let worst = 0, at = '';
