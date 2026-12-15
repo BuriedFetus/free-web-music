@@ -56,6 +56,20 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
   gone (the whole bar wobbling for Drift, the crowd for Chorus, scanlines over everything for Lo-fi, speech bubbles
   for Delay, shout lines for Rowdy). No word "tap" is left in tips or labels.
 
+### Round 4: modulators (agreed with the maintainer before building)
+- One set for the instrument: **3 ENV + 3 LFO, neon boxes on the counter** either side of the scissors
+  (left: ENV 1, LFO 1, ENV 3; right: ENV 2, LFO 2, LFO 3). Each shows its shape and a live level, like the glass.
+- **Hold a box and drop it on anything you drag** (not on buttons or menus): that thing moves with it. Two drags in
+  one (sunglasses: tint / cutoff; the decay dot: decay / sustain) ask with a small menu. A box dropped on another box
+  moves that box's settings (speed, level, ADSR).
+- **The link icon** (the box's colour, filled as far as the amount): next to the text of what it moves, on that
+  drinker's side (both sides for shared things like the buzz); things without text show it beside the box with a
+  short name ("L CUTOFF"). Drag up / down = 0-100 %; **double-click = remove**.
+- **Click a box = its settings on the board**, with two switches: Retrig / Free (ENV free = loops on its own; LFO
+  free = runs on) and Hz / Sync (LFO 4 bars … 1/16, ENV times snap to beats). LFOs swing both ways, ENVs push up.
+- Mock-up only: they run at screen rate. In the studio they belong in the engine (per voice if we want).
+- `?links` shows a few example links (review aid).
+
 ## What I'd like the maintainer to review
 
 ### Now, in the mock-up (before the yes)
