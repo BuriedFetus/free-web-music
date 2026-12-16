@@ -12,8 +12,9 @@
 
 export const KINDS = { basalt: 1, flint: 2, garnet: 3, opal: 4, quartz: 5, geode: 6, vabeer: 7 };
 export const MOD_SOURCES = { lfo: 0, amp: 1, filt: 2, e1: 3, e2: 4, e3: 5, l1: 6, l2: 7, l3: 8 };
-/** Mixer strip settings. level: 0..1 (0.8 = 0 dB), pan: -1..1, mute: 0/1, sendA / sendB: 0..1. */
-export const MIX = { level: 0, pan: 1, mute: 2, sendA: 3, sendB: 4 };
+/** Mixer strip settings. level: 0..1 (0.8 = 0 dB), pan: -1..1, mute: 0/1, sendA / sendB: 0..1,
+ *  duckSrc: the slot this strip ducks under (-1 none), duckAmt: 0..1 (0..24 dB). */
+export const MIX = { level: 0, pan: 1, mute: 2, sendA: 3, sendB: 4, duckSrc: 5, duckAmt: 6 };
 /** Master effects: ids for the chain, and settings (values 0..1 unless noted). */
 export const FX_IDS = { reverb: 0, delay: 1, lofi: 2, lowpass: 3 };
 export const FX_PARAMS = {
@@ -194,9 +195,12 @@ export async function createEngine({ base, context, manifests } = {}) {
     setMix(slot, settings) {
       for (const k in settings) if (k in MIX) send({ t: 'mix', slot, p: MIX[k], v: Number(settings[k]) });
     },
-    /** Master: setMaster({ level }). */
+    /** Master: setMaster({ level, glue, lowend }). glue: the clipper + true-peak limiter; lowend: the band's low end
+     *  (kick ducks the rest, one bass owns the lows, mono under 120 Hz). Both on unless set false. */
     setMaster(settings) {
       if (settings.level != null) send({ t: 'master', p: 0, v: settings.level });
+      if (settings.glue != null) send({ t: 'master', p: 1, v: settings.glue ? 1 : 0 });
+      if (settings.lowend != null) send({ t: 'master', p: 2, v: settings.lowend ? 1 : 0 });
     },
     /** Master effects settings, e.g. setFx({ 'reverb.size': 0.5, 'lofi.on': true }). Unknown keys are ignored. */
     setFx(settings) {

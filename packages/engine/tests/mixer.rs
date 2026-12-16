@@ -43,6 +43,7 @@ fn defaults_leave_the_sound_alone_and_level_scales_it() {
 #[test]
 fn pan_and_mute() {
     let mut r = rack_with_note();
+    r.glue.mono_low = false; // the strip's pan itself (the master centres everything under 120 Hz)
     r.mixer.set(0, MIX_PAN, -1.0);
     peaks(&mut r, 20);
     let (l, rr) = peaks(&mut r, 40);
