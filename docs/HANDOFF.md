@@ -1,6 +1,58 @@
 # Handoff: Phases 1–3 (engine, collaboration, sequencer)
 
-## START HERE (2026-12-15): VA_BEER, the first instrument of step 3 (#33), on branch `vabeer`
+## START HERE (2026-12-16): the sound review, and SNAP (a mock-up for VA_BEER's sibling)
+Two branches, both committed and **not pushed**:
+- **`sound-review`** (commit 553c886) makes the mix sound like a band. It is under the maintainer's review:
+  they said "sounds great" to round 1, but haven't listened to the A/B page for round 2 yet.
+  - **Master stage** (`engine/src/master.rs`):
+    - A 2× oversampled soft clipper.
+    - A look-ahead true-peak limiter at −1 dBTP.
+    - Mono under 120 Hz.
+    - The test song went from +2.4 dBTP with 639 clipped samples to −1.2 dBTP with none.
+  - **Low end** (`lowend.rs`):
+    - The kick ducks the others' lows.
+    - One clear bass owns the band under 150 Hz; the others give way with low shelves. Owner changes are held 0.4 s.
+  - **Sidechain** (`duck.rs`): a Duck knob and a "duck under" picker on each Mixer strip. The key is taken
+    before the source's fader, so a muted "ghost kick" still works.
+  - **VA_BEER:**
+    - Stout / IPA subs fold up an octave below ~40 Hz.
+    - Lo-fi is old tape now (wow, flutter, light crackle), and its hiss and crackle follow the notes.
+      The maintainer's rule: silence stays silent.
+  - **`npm run sound`** (`tools/sound/`) renders a test song with all 7 instruments offline. It measures
+    BS.1770 loudness, true peak, spectra and overlap, and makes A/B clips for the Sound review page
+    (`design/sound-review/page.html`).
+  - Open questions for the maintainer:
+    - Where do the master switches (glue, low end) go: the Mixer's master strip or the ☰ menu?
+    - A compressor effect (asked about; there is none yet).
+    - Preset levels: Geode's tape is about 15 LU quieter than the rest.
+- **`snap`** (from `sound-review`, commit 1db781d) holds `design/kit/snap.html`.
+  - SNAP is a working name. Why it exists: next to VA_BEER / Basalt, Quartz and Garnet sound too
+    "acoustic", so this is a chords / keys / plucks synth in VA_BEER's drifty style.
+  - The scene is a dark greenhouse at midnight. The objects:
+    - flytraps = notes
+    - beer saucer = drift
+    - mushrooms = filter
+    - puffball = string ensemble
+    - vines = note length
+    - moon = tone
+    - fog = tape age
+    - moth = strum
+    - seed jars = chord memory
+    - heat lamp = drive
+    - firefly lantern = arpeggiator (Up / Down / Random / Order, 1/8 to 1/32, 1 to 3 octaves, Hold)
+  - **Band** plays Flint and a VA_BEER bass from the engine, to play along.
+  - `?selftest` passes 13 of 13; `?pose` is for screenshots.
+  - The observatory idea was dropped as a new instrument: it would be a reskin of Opal (maybe later).
+
+**Next:**
+1. The maintainer listens to SNAP and gives notes. Mock-up rounds come before any engine work (VA_BEER's way).
+2. Their answers on the sound review.
+3. Push both branches as draft PRs when they ask.
+
+The agent's worktree is on `snap`. A branch the maintainer wants to check out must not be held by the
+agent's worktree.
+
+## Earlier (2026-12-15): VA_BEER, the first instrument of step 3 (#33), merged (#42)
 Everything is in `docs/VABEER.md` (the plan, the sound check, progress). In short:
 - Step 0: contract P6 in the registry (`shape: { width, starMin }`).
 - Engine kind 7: `packages/engine/src/devices/vabeer.rs`, manifest `devices/vabeer.json`, 12 tests in
