@@ -1,4 +1,4 @@
-import { deviceEntry } from '@fwm/studio';
+import { LIBRARY, deviceEntry } from '@fwm/studio';
 // In-page end-to-end test for two tabs (no browser automation needed). Results are POSTed to ./log.
 //   tab A: ?e2e=a&room=R   plays, turns Cutoff, adds a note, plays a key
 //   tab B: ?e2e=b&room=R   checks it sees and hears all of that, and that its undo is its own
@@ -91,6 +91,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'ga' || role === 'gb') return runGeode(role, p, s.doc, engineRef, ok, out);
   if (role === 'gp') return runGeodeKeep(p, engineRef, ok, out);
   if (role === 'gobj') return runGeodeObjects(p, ok, out);
+  if (role === 'vabeer') return runVaBeer(p, engineRef, ok, out);
   if (role === 'manual') return runManual(ok, out);
   if (role === 'check') return runCheck(ok, out);
   if (role === 'look') return runLook(s.doc, ok, out);
@@ -1861,6 +1862,134 @@ async function runGeodeKeep(p: Project, engineRef: { current: Engine | null }, o
 }
 
 /** Geode's rug, door and mirror: drag them in the room (real pointer events on the canvas). */
+/** VA_BEER (`?e2e=vabeer`): every kind of object in the bar answers the pointer, in its panel and at full size (the
+ *  bar's pixels are not the screen's: Fit scales it); the tiles, the links (drop a box, the icon's depth, remove),
+ *  the sound (the engine plays, the bar sees it), and no label on the board. */
+async function runVaBeer(p: Project, engineRef: { current: Engine | null }, ok: (c: boolean, l: string) => void, out: string[]) {
+  const errs: string[] = [];
+  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  const key = (k: string, down: boolean) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key: k, bubbles: true }));
+  try {
+    await sleep(400);
+    await addInst('VA_BEER');
+    await sleep(600);
+    const vid = p.tracks().find((t) => t.device === 'vabeer')!.id;
+    const man = deviceEntry('vabeer')!.manifest!;
+    const dev = () => p.deviceStore(vid, man)!;
+    const val = (id: string) => dev().getState().params[id] ?? man.params.find((q) => q.id === id)!.default;
+    type BarT = { spots: Record<string, { x: number; y: number }>; labels(): { x: number; y: number; w: number; h: number; text: string }[]; board: { x: number; y: number; w: number; h: number }; geo(): { frontY: number } };
+    const cv = () => $('.fwm-devwrap canvas[aria-label="The bar: drag or click anything"]') as HTMLCanvasElement & { fwmBar?: BarT };
+    await until('the bar', () => !!cv()?.fwmBar && cv().clientWidth > 0, 3000);
+    const scr = (x: number, y: number) => { const r = cv().getBoundingClientRect(); return [r.left + (x / 1600) * r.width, r.top + (y / 900) * r.height]; };
+    const ev = (type: string, x: number, y: number) => { const [cx, cy] = scr(x, y); cv().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: cx, clientY: cy, pointerId: 9, button: 0, buttons: type === 'pointerup' ? 0 : 1 })); };
+    const frame = () => sleep(120); // hit regions are rebuilt every frame
+    const drag = async (from: { x: number; y: number }, dx: number, dy: number) => { // in bar pixels
+      ev('pointerdown', from.x, from.y);
+      for (let i = 1; i <= 6; i++) { ev('pointermove', from.x + (dx * i) / 6, from.y + (dy * i) / 6); await sleep(16); }
+      ev('pointerup', from.x + dx, from.y + dy);
+      await frame();
+    };
+    const spot = (k: string) => cv().fwmBar!.spots[k];
+    const tileNames = () => [...document.querySelectorAll('.fwm-devwrap .fwm-vabeer__tiles button span')].map((x) => x.textContent);
+    for (const where of ['in its panel', 'full size'] as const) {
+      if (where === 'full size') {
+        dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+        await sleep(1500);
+      }
+      dev().load({ params: {}, routes: [] });
+      await frame();
+      out.push(`INFO vabeer: ${where}, bar drawn at ×${(cv().getBoundingClientRect().width / 1600).toFixed(2)} of its pixels`);
+      const chk = async (what: string, id: string, k: string, dx: number, dy: number, dir: number) => {
+        await frame();
+        const v0 = val(id);
+        await drag(spot(k), dx, dy);
+        const v1 = val(id);
+        ok(Math.sign(v1 - v0) === dir, `${where}: ${what} (${id} ${v0.toFixed(2)} → ${v1.toFixed(2)})`);
+      };
+      await chk('the left meter\'s bar down = quieter', 'v1', 'meter0', 0, 60, -1);
+      await chk('the right sunglasses sideways = brighter', 'cut2', 'glasses1', 90, 0, 1);
+      await chk('the left sunglasses up the forehead = drier', 'wet1', 'glasses0', 0, -60, -1);
+      await chk('the left heart up = more of its effect', 'a1', 'organ01', 0, -50, 1);
+      await chk('the right brain down = less of its effect', 'b2', 'organ12', 0, 40, -1);
+      // a click on an organ: the effects as tiles; picking one sets it
+      await frame();
+      await drag(spot('organ10'), 0, 0);
+      ok(tileNames().length === 7 && tileNames()[6] === 'Rowdy', `${where}: a click on the right stomach shows the effects (${tileNames().join(', ')})`);
+      ([...document.querySelectorAll('.fwm-devwrap .fwm-vabeer__tiles button')][6] as HTMLButtonElement)?.click();
+      await frame();
+      ok(Math.round(val('b0fx')) === 6 && !tileNames().length, `${where}: picking Rowdy puts it in the right stomach, the tiles close`);
+      // links: drop LFO 1 on the left heart, its icon's depth, double-click removes it
+      await frame();
+      { const b = spot('boxl1'), o = spot('organ01'); await drag(b, o.x - b.x, o.y - b.y); }
+      const rs = () => dev().getState().routes;
+      ok(rs().some((r) => r.src === 'l1' && r.target === 'a1'), `${where}: dropping LFO 1 on the left heart links them`);
+      await frame();
+      const ic = spot('iconl1a10');
+      ok(!!ic && ic.x < 800, `${where}: the link's icon sits by the left heart's label, on the left`);
+      if (ic) {
+        const d0 = rs().find((r) => r.target === 'a1')!.depth;
+        await drag(ic, 0, -40);
+        const d1 = rs().find((r) => r.target === 'a1')?.depth ?? 0;
+        ok(d1 > d0, `${where}: the icon dragged up = more (${d0.toFixed(2)} → ${d1.toFixed(2)})`);
+        await frame();
+        const ic2 = spot('iconl1a10'), [cx, cy] = scr(ic2.x, ic2.y);
+        cv().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: cx, clientY: cy }));
+        await frame();
+        ok(!rs().some((r) => r.target === 'a1'), `${where}: a double-click on the icon removes the link`);
+      }
+      // a thing with two drag-able values: a menu; one without text: its icon by the box
+      await frame();
+      { const b = spot('boxe2'), g = spot('glasses0'); await drag(b, g.x - b.x, g.y - b.y); }
+      ok(tileNames().join() === 'L tint,L cutoff', `${where}: ENV 2 dropped on the left sunglasses asks which (${tileNames().join(' / ')})`);
+      ([...document.querySelectorAll('.fwm-devwrap .fwm-vabeer__tiles button')][1] as HTMLButtonElement)?.click();
+      await frame(); await frame();
+      ok(rs().some((r) => r.src === 'e2' && r.target === 'cut1') && !!spot('icone2cut1box'), `${where}: … cutoff: linked, its icon by the ENV 2 box`);
+      // a button cannot be linked
+      await frame();
+      { const b = spot('boxl2'), G = cv().fwmBar!.geo(); await drag(b, 800 - b.x, G.frontY + 78 - b.y); }
+      ok(!rs().some((r) => r.src === 'l2'), `${where}: a button (the merge picker) cannot be linked`);
+      if (where === 'full size') {
+        dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await sleep(900);
+      }
+    }
+    // no label on the board, however close or tipsy they are
+    { const bad: string[] = [], B = cv().fwmBar!.board;
+      for (const dist of [0, 0.3, 0.5, 0.8, 1]) for (const t of [0, 1]) {
+        dev().setParam('dist', dist); dev().setParam('d1t', t); dev().setParam('d2t', t);
+        await sleep(150);
+        for (const r of cv().fwmBar!.labels()) if (r.x < B.x + B.w && r.x + r.w > B.x && r.y < B.y + B.h && r.y + r.h > B.y) bad.push(`${r.text} at closeness ${dist}`);
+      }
+      ok(!bad.length, 'no label on the board' + (bad.length ? ': ' + [...new Set(bad)].join(', ') : '')); }
+    // the sound: the engine plays VA_BEER and the bar sees it
+    dev().load({ params: {}, routes: [] });
+    ok(!!engineRef.current, 'the first touch in the bar started the sound');
+    if (!engineRef.current) btn('Sound')?.click();
+    await until('engine', () => !!engineRef.current?.last, 4000);
+    await sleep(300);
+    await until('VA_BEER in the engine', () => Object.values(engineRef.current!.last!.devices).some((d) => d?.eff.length === man.params.length), 4000);
+    const slot = Number(Object.entries(engineRef.current!.last!.devices).find(([, d]) => d?.eff.length === man.params.length)![0]);
+    out.push(`INFO vabeer: slot ${slot}`);
+    key('a', true);
+    let pk = 0, cnt = 0, wave = 0;
+    const t0 = performance.now();
+    while (performance.now() - t0 < 800) {
+      const L = engineRef.current!.last!;
+      pk = Math.max(pk, ...Array.from(L.scope).map(Math.abs));
+      const v = L.devices[slot]?.viz;
+      if (v) { cnt = Math.max(cnt, v[4]); for (let i = 18; i < 146; i++) wave = Math.max(wave, Math.abs(v[i])); }
+      await sleep(30);
+    }
+    key('a', false);
+    ok(pk > 0.02 && pk <= 1, `the keys play VA_BEER (peak ${pk.toFixed(3)})`);
+    ok(cnt >= 1 && wave > 0.05, `the bar sees the voice and its waves (voices ${cnt}, wave ${wave.toFixed(2)})`);
+  } catch (e) {
+    out.push(`FAIL vabeer: ${String(e)}`);
+  }
+  ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
+  await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+}
+
 async function runGeodeObjects(p: Project, ok: (c: boolean, l: string) => void, out: string[]) {
   const errs: string[] = [];
   window.addEventListener('error', (e) => errs.push(String(e.message)));
@@ -1965,7 +2094,7 @@ async function runManual(ok: (c: boolean, l: string) => void, out: string[]) {
  *  `&info`: report only (INFO instead of FAIL), e.g. at 800×480 until roadmap step 4. */
 async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
   const errs: string[] = [];
-  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  window.addEventListener('error', (e) => errs.push(String(e.message) + ' [after: ' + (out.at(-1) ?? '').slice(0, 90) + ']'));
   const infoOnly = new URLSearchParams(location.search).has('info');
   const report1 = (c: boolean, l: string) => { if (infoOnly) out.push(`INFO check: ${c ? 'ok' : 'would fail'}: ${l}`); else ok(c, l); };
   const report = report1;
@@ -2045,6 +2174,13 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     }
     rep(!bad.length, `BAR the top bar fits (${tag}, fit level ${(bar as HTMLElement).dataset.fit || 'none'})${bad.length ? ': ' + bad.slice(0, 5).join(', ') : ''}`);
   };
+  /** FIT: the face fits its panel above Fit's floor (0.2). At the floor it did not fit at any scale and something got
+   *  crushed (VA_BEER's 16:9 bar at 1920×1080 squeezed the keys to a strip, and G1 / N1 still passed). */
+  const fitFloor = (tag: string, rep: (c: boolean, l: string) => void) => {
+    const i = $('.fwm-devwrap .fwm-fit__in') as HTMLElement | null;
+    const k = Number(i?.style.getPropertyValue('--fit-k') || 1);
+    rep(k > 0.2 + 1e-3, `FIT it fits without being crushed (${tag}): scale ${k.toFixed(2)}`);
+  };
   const inspect = (inst: string, where: string) => {
     const report = report2 ?? report1;
     const wrap = $('.fwm-devwrap');
@@ -2058,6 +2194,7 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     const u = parts.reduce((a, r) => ({ l: Math.min(a.l, r.left), t: Math.min(a.t, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity });
     const fw = (u.r - u.l) / P.width, fh = (u.b - u.t) / P.height;
     report(Math.max(fw, fh) >= 0.9, `G1 fills its panel (${tag}): ${Math.round(fw * 100)} % of the width, ${Math.round(fh * 100)} % of the height`);
+    if (inst !== 'planted') fitFloor(tag, report);
     // N1: visible parts outside the panel or the instrument's box (2 px of rounding allowed)
     const out1: string[] = [];
     for (const el of root.querySelectorAll('*')) {
@@ -2086,7 +2223,8 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     dispatchEvent(new Event('fwm:reset-layout'));
     await sleep(600);
     out.push(`INFO check: screen ${innerWidth}×${innerHeight}`);
-    for (const inst of ['Basalt', 'Garnet', 'Opal', 'Quartz', 'Flint', 'Geode']) {
+    // every instrument in the library, so a new one is checked without anyone adding it here
+    for (const inst of LIBRARY.filter((e) => e.available).map((e) => e.name)) {
       await addInst(inst);
       await sleep(1500); // Fit settles (one refit per frame, the Geode room draws)
       inspect(inst, 'small panel');
@@ -2121,7 +2259,7 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     planted.style.cssText = 'position:absolute;left:0;top:0';
     await sleep(100);
     const caught: string[] = [];
-    report2 = (c, l) => { if (!c) caught.push(l.slice(0, 2)); };
+    report2 = (c, l) => { if (!c) caught.push(l.slice(0, 2));};
     inspect('planted', 'self-test');
     report2 = null;
     planted.remove();
@@ -2142,7 +2280,14 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     await sleep(100);
     barFits('planted', (c) => { if (!c) caught.push('BAR'); });
     wide.remove();
-    ok(['G1', 'N1', 'N4', 'G2', 'BAR'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
+    const part = root.firstElementChild as HTMLElement; // and a face taller than any scale allows
+    const keep = part.style.minHeight;
+    part.style.minHeight = '20000px';
+    await sleep(400);
+    fitFloor('planted', (c) => { if (!c) caught.push('FIT'); });
+    part.style.minHeight = keep;
+    await sleep(400);
+    ok(['G1', 'N1', 'N4', 'G2', 'BAR', 'FIT'].every((c) => caught.includes(c)), `the checker catches planted mistakes (caught ${caught.join(', ') || 'nothing'})`);
   } catch (e) {
     out.push(`FAIL check: ${String(e)}`);
   }

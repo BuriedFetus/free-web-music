@@ -139,6 +139,11 @@ const DEV_TOKENS: [string, string][] = [
   ['--dev-geode-line, --dev-geode-ink, --dev-geode-mute, --dev-geode-accent, --dev-geode-rec', 'Geode: icons and sliders, text, quiet text, values, recording'],
   ['--dev-geode-night, --dev-geode-frost, --dev-geode-lamp, --dev-geode-mica, --dev-geode-mica-fill', 'Geode: outside the window, blinds and wind, lamp light, Mica outline and body'],
   ['--dev-geode-panel, --dev-geode-edge, --dev-geode-pitch-sat, --dev-geode-pitch-light', 'Geode: dock and pop-ups and their edges; waves coloured by pitch (saturation, lightness)'],
+  ['--dev-vabeer-bg, --dev-vabeer-line, --dev-vabeer-ink, --dev-vabeer-mute, --dev-vabeer-acc, --dev-vabeer-lamp-glow', "VA_BEER: the bar's darkness, its neon lines, text, quiet text, the lamp and merge accent, the lamp's light"],
+  ['--dev-vabeer-left, --dev-vabeer-right, --dev-vabeer-xray, --dev-vabeer-buzz, --dev-vabeer-glass, --dev-vabeer-foam-line, --dev-vabeer-foam, --dev-vabeer-foam-stout', 'VA_BEER: the left and right drinker, their crystal bodies, the buzz, the glasses, the foam (outline, in icons, on a stout)'],
+  ['--dev-vabeer-tint-lo, --dev-vabeer-tint-hi, --dev-vabeer-m1, --dev-vabeer-m2, --dev-vabeer-m3, --dev-vabeer-m4, --dev-vabeer-m5, --dev-vabeer-m6', 'VA_BEER: sunglasses tint (duller, brighter); the boxes ENV 1–3 and LFO 1–3'],
+  ['--dev-vabeer-lager, --dev-vabeer-stout, --dev-vabeer-ipa, --dev-vabeer-wheat, --dev-vabeer-cider, --dev-vabeer-sour, --dev-vabeer-seltzer', 'VA_BEER: the seven drinks'],
+  ['--dev-vabeer-ui-hi, --dev-vabeer-panel, --dev-vabeer-edge', 'VA_BEER: a switch that is on; the dock and tiles and their edges'],
 ];
 const AREAS: [string, string][] = [
   ['&', 'the studio root: set tokens here'],

@@ -1,13 +1,22 @@
 //! The contract every device implements. The rack, scheduler and host only talk to devices through this.
 //! Future kinds (sequencers, effects, recorders) extend it with ports; instruments use notes in, audio out.
 
-pub const MAX_ROUTES: usize = 16;
+/// Link slots per device (VA_BEER uses all 24: six boxes, about four targets each).
+pub const MAX_ROUTES: usize = 24;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum ModSource {
     Lfo = 0,
     AmpEnv = 1,
     FiltEnv = 2,
+    /// A second family: three envelopes and three LFOs that are not tied to the amp or the filter (VA_BEER's
+    /// boxes on the counter). A device that has none of them refuses routes from them.
+    Env1 = 3,
+    Env2 = 4,
+    Env3 = 5,
+    Lfo1 = 6,
+    Lfo2 = 7,
+    Lfo3 = 8,
 }
 
 impl ModSource {
@@ -16,6 +25,12 @@ impl ModSource {
             0 => Some(ModSource::Lfo),
             1 => Some(ModSource::AmpEnv),
             2 => Some(ModSource::FiltEnv),
+            3 => Some(ModSource::Env1),
+            4 => Some(ModSource::Env2),
+            5 => Some(ModSource::Env3),
+            6 => Some(ModSource::Lfo1),
+            7 => Some(ModSource::Lfo2),
+            8 => Some(ModSource::Lfo3),
             _ => None,
         }
     }

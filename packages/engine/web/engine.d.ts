@@ -1,5 +1,6 @@
-export type DeviceId = 'basalt' | 'flint' | 'garnet' | 'opal' | 'quartz' | 'geode';
-export type ModSourceId = 'lfo' | 'amp' | 'filt';
+export type DeviceId = 'basalt' | 'flint' | 'garnet' | 'opal' | 'quartz' | 'geode' | 'vabeer';
+/** lfo / amp / filt: the classic three; e1–e3 / l1–l3: VA_BEER's boxes (three envelopes, three LFOs). */
+export type ModSourceId = 'lfo' | 'amp' | 'filt' | 'e1' | 'e2' | 'e3' | 'l1' | 'l2' | 'l3';
 
 export interface ParamSpec {
   id: string;

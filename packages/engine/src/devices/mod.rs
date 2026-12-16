@@ -6,3 +6,4 @@ pub mod garnet;
 pub mod geode;
 pub mod opal;
 pub mod quartz;
+pub mod vabeer;

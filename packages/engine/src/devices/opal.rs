@@ -98,6 +98,7 @@ fn route_allowed(src: ModSource, target: usize) -> bool {
         ModSource::Lfo => target != p::RATE,
         ModSource::AmpEnv => !(p::ATK..=p::REL).contains(&target),
         ModSource::FiltEnv => target != p::SWELL,
+        _ => false, // the other family of sources (VA_BEER's boxes) is not this device's
     }
 }
 
@@ -262,6 +263,7 @@ impl Opal {
                 ModSource::Lfo => self.lfo_out,
                 ModSource::AmpEnv => amp_l,
                 ModSource::FiltEnv => filt_l,
+                _ => 0.0, // the other family of sources (VA_BEER's boxes) is not this device's
             };
             self.eff[r.target] += r.depth * src;
         }
@@ -355,6 +357,7 @@ impl Device for Opal {
             ModSource::Lfo => self.lfo_out,
             ModSource::AmpEnv => if v.live { v.amp.level } else { 0.0 },
             ModSource::FiltEnv => if v.live { v.filt.level } else { 0.0 },
+            _ => 0.0, // the other family of sources (VA_BEER's boxes) is not this device's
         }
     }
     fn note_on(&mut self, note: u8, velocity: f32) {

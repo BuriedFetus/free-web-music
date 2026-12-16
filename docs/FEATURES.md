@@ -55,7 +55,7 @@ than one place (see [Duplicates](#duplicates)).
 | Swing | Top bar "SW" readout beside the tempo, click for the slider | `project.setSwing` (SwingField in TopBar.tsx) |
 | Song key and scale | Top bar "KEY" readout after Swing ("KEY C min", "KEY –" = none), click for the scale and the 12 roots (reuses Swing's pop-up; replaced the two dropdowns that were cut off, #22) | `project.setKey` (KeyField in TopBar.tsx) |
 | Play notes from the computer keyboard | A W S E D... (pads: A S D F G H J K), **Z / X** octave; the keys are drawn in ☰ → **Keys ›** ([?] tile) | `hooks/useComputerKeys.ts`, wired in Studio.tsx; `playNote` |
-| On-screen keys | Opal, Quartz, Garnet, Geode panels | `devices/PanelKeys.tsx` → `playNote` |
+| On-screen keys | Opal, Quartz, Garnet, Geode panels (not VA_BEER: the bar is its whole face, round 13; play it from the computer keyboard or the Piano roll) | `devices/PanelKeys.tsx` → `playNote` |
 | Sound on / off | Top bar speaker icon (right end) | TopBar.tsx → `engine/EngineProvider.tsx` |
 | Undo / redo (your own changes) | Top bar ↶ ↷; **Ctrl+Z**, **Ctrl+Shift+Z** / **Ctrl+Y**; Undo in toasts | `project.undo` / `redo` |
 
@@ -70,11 +70,14 @@ than one place (see [Duplicates](#duplicates)).
 | Rename an instrument | Song arrangement pencil icon or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
 | Mute | Song arrangement instrument head (speaker icon); Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
-| Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; Opal at the end of MOTION, Quartz at the end of PLAY, Flint in its header row (round 11, #19); Geode never (its door in the room is the sends) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`); which instruments show them: registry `sendKnobs`, drawn by `devices/Shell.tsx` |
+| Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; Opal at the end of MOTION, Quartz at the end of PLAY, Flint in its header row (round 11, #19); Geode never (its door in the room is the sends); VA_BEER never (each drinker's stomach, heart and brain are its effects) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`); which instruments show them: registry `sendKnobs`, drawn by `devices/Shell.tsx` |
 | Flint pad sound | Flint, right side "Pad n sound": Drum, Character, then two knob rows: Tune / Decay / Tone / Level and **EQ** (tilt: left darker, right brighter) / **Filter** (left low-pass, middle Off, right high-pass; reads LP / Off / HP) / **Crunch** / **Bit** (0 = off). Each pad has its own; a kit resets them. Digital no longer has a fixed 5-bit crush (only half rate): Bit adds grit | `devices/flint/Flint.tsx`; engine `devices/flint.rs` `Chain` (per pad, every block) |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
-| Presets (factory + my saved ones) | One preset icon on each instrument (its menu: ‹ name ›, 💾 Save, my presets); Geode: the dock's last icon | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
+| Presets (factory + my saved ones) | One preset icon on each instrument (its menu: ‹ name ›, 💾 Save, my presets); Geode and VA_BEER: the dock's first / last icon | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
 | Modulation (LFO → knob) | Basalt, Opal, Quartz | `devices/ModRow.tsx` |
+| Modulation in VA_BEER (3 ENV + 3 LFO boxes) | VA_BEER: hold a box on the counter and drop it on anything you drag; the link's icon next to that thing's label (drag it = depth, double-click = remove); click a box = its settings on the board | the store's routes (same as ModRow: `store.addRoute` / `setRouteDepth` / `removeRoute`, 24 slots), drawn by `devices/vabeer/scene.ts`; engine sources e1–e3, l1–l3 (`devices/vabeer.rs`) |
+| VA_BEER's bar (drinkers, glasses, sunglasses, organs, lamp, board, meters, merge) | VA_BEER panel: every object is a control (hover = tip, drag = its value, click = its tiles) | `devices/vabeer/scene.ts` (the mock-up's drawing), `VaBeer.tsx` (store, tiles, dock); tooltips through `showRegionTip` (studio/Tips.tsx) |
+| Who drinks (Poly / Mono / Unison), Slide | VA_BEER dock | `VaBeer.tsx` → params `vmode`, `glide` |
 | Geode tapes (record, file, demo, clear) | Geode panel | `studio/useTapes.ts`, `model/sampleStore.ts`; host side via DeviceView `host.geode` |
 
 ## Song arrangement (rows, cells, patterns)

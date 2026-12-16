@@ -15,7 +15,7 @@ import { ModRow, useAssign } from '../ModRow';
 import { OPAL_FORMAT, OPAL_PRESETS } from './presets';
 
 const CHORUS = ['Off', 'I', 'II', 'I+II'];
-const SRC_LABEL: Record<ModSourceId, string> = { lfo: 'LFO', amp: 'Amp env', filt: 'Swell env' };
+const SRC_LABEL: Partial<Record<ModSourceId, string>> = { lfo: 'LFO', amp: 'Amp env', filt: 'Swell env' };
 
 export function Opal({ store, host, slot, user = { name: 'You', color: 'var(--fwm-me)' } }: DeviceProps) {
   const { engine, status } = useEngine();
