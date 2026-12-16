@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SNAP: the night greenhouse</title>
+<meta name="claude:search" content="A playable synthesizer mock-up drawn in neon line art: an abandoned greenhouse at night where every note is a Venus flytrap that snaps shut. Pour beer for drift, brighten glowing mushrooms for the filter, squeeze a puffball for the ensemble chorus, grow vines for note length, move the moon for the tone, let fog gather for tape age, flick a moth to strum, pick a seed jar for chords, and wake the firefly lantern for an arpeggiator. A polyphonic chord and pluck synth with a band to play over.">
+<link href="https://fonts.googleapis.com/css2?family=Saira:wght@300;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful and a little eerie; a chords / keys / plucks synth you play by tending a strange night garden.
+   IDEA: an abandoned greenhouse at midnight, VA_BEER's sibling out back. Every note is a Venus flytrap on the shelf
+   (C … B, left to right) that snaps shut; chords snap rows. Every macro is an object you grab: the beer saucer
+   (drift: the whole garden sways), the glowing mushrooms (filter), the puffball (ensemble chorus + width), the vines
+   (note length: pluck → keys → pad), the moon through the cracked roof (tone), the fog (tape age), the moth (strum),
+   the seed jars (chord memory), the heat lamp (drive), the firefly lantern (arpeggiator: Up / Down / Random / Order).
+   LOOK: Geode's and VA_BEER's: thin neon lines on black. All colours are tokens below (in the studio: --dev-*). */
+:root{color-scheme:dark;
+  --bg:#030806;--line:#7dffb0;--ink:#e9fff2;--mute:#7fa892;--glass:#3f8f6a;--crack:#9fe8c4;
+  --trap:#6fe36f;--jaw:#ff5a7a;--tooth:#e9fff2;--moon:#eef4ff;--mush:#b98cff;--spore:#d8c2ff;--vine:#4fd08a;--leaf:#8dff9a;
+  --fog:#9fc8b8;--fly:#ffe14d;--lamp:#ff8a3c;--beer:#ffcf4a;--slug:#d2a46a;--jar:#9fe8ff;--moth:#f0e2c0;
+  --ui:#07110c;--uiLine:#173326;--uiHi:#0f2219}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#06090a;color:var(--ink);font:15px/1.45 Saira,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1280px;margin:0 auto;padding:14px}
+h1{font-weight:300;font-size:30px;margin:0;letter-spacing:.06em}
+.lead{color:var(--mute);margin:0 0 10px;font-size:13px}
+.lead kbd{border:1px solid var(--uiLine);border-radius:4px;padding:0 5px;font:inherit;color:var(--ink)}
+.flip{perspective:1800px}
+.card{position:relative;transform-style:preserve-3d;transition:transform .8s cubic-bezier(.3,.1,.2,1)}
+.card.back{transform:rotateY(180deg)}
+.face,.rear{backface-visibility:hidden;border-radius:14px;overflow:hidden;background:var(--bg);box-shadow:0 0 0 1px var(--uiLine),0 20px 60px #000a}
+.rear{position:absolute;inset:0;transform:rotateY(180deg);padding:14px 16px;overflow:auto;background:var(--ui)}
+.scene{position:relative;aspect-ratio:16/9}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.tip{position:absolute;z-index:6;pointer-events:none;max-width:280px;padding:6px 10px;border-radius:8px;background:#000d;box-shadow:0 0 0 1px var(--uiLine);color:var(--ink);font-size:13px;line-height:1.35}
+.tip[hidden]{display:none}
+.tip b{display:block;font-weight:500;color:var(--line)}
+.dock{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:4px;padding:5px 7px;border-radius:14px;background:#030806d9;box-shadow:0 0 0 1px var(--uiLine)}
+.dock button{height:46px;min-width:46px;border:0;border-radius:10px;background:none;color:var(--line);cursor:pointer;display:grid;place-items:center;padding:0 10px;font:500 12px Saira,system-ui;letter-spacing:.06em}
+.dock button:hover{background:var(--uiHi)}
+.dock button[aria-pressed=true]{background:var(--uiHi);box-shadow:inset 0 0 0 1px var(--line),0 0 12px #7dffb055}
+.dock .pname{min-width:150px;font-size:13px;color:var(--ink)}
+button:focus-visible{outline:2px solid var(--line);outline-offset:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 2px 0}
+.btn{border:1px solid #24503a;background:#0b1a13;color:var(--ink);border-radius:8px;min-height:34px;padding:4px 12px;font:inherit;cursor:pointer}
+.btn[aria-pressed=true]{background:#14382a;border-color:var(--line)}
+.small{color:var(--mute);font-size:13px}
+.keys{display:flex;gap:3px;margin-top:10px;user-select:none;touch-action:none}
+.keys button{flex:1;height:70px;border:1px solid #233;border-radius:0 0 6px 6px;background:linear-gradient(#e8f6ee,#c9dfd3);color:#223;font:500 11px Saira,system-ui;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;cursor:pointer}
+.keys button.b{background:#0c1912;color:var(--mute);height:46px;align-self:flex-start}
+.keys button.down{background:var(--line);color:#030806}
+.rear h3{margin:4px 0 6px;font-size:13px;font-weight:500;letter-spacing:.14em;color:var(--line)}
+.rear .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:2px 18px}
+.rear .row{display:grid;grid-template-columns:110px minmax(0,1fr) 64px;gap:8px;align-items:center;font-size:13px}
+.rear .row output{text-align:right;color:var(--line);font-variant-numeric:tabular-nums}
+.rear input[type=range]{width:100%;accent-color:var(--line)}
+.rear .macro{color:var(--mute);font-size:12px;margin:8px 0 2px}
+#selftest{white-space:pre-wrap;font:12px/1.4 ui-monospace,monospace;color:var(--mute)}
+</style>
+</head>
+<body>
+<main>
+  <h1>SNAP <span class="small">(working name)</span></h1>
+  <p class="lead">Mock-up with sound. Play with <kbd>A</kbd> <kbd>W</kbd> <kbd>S</kbd> … <kbd>K</kbd> (<kbd>Z</kbd> / <kbd>X</kbd> octave, <kbd>Esc</kbd> all off) or the keys below. Every note is a flytrap that snaps shut. Everything in the greenhouse is a control: hover it, drag it up / down, or click it. <b>Band</b> plays a Flint beat and a VA_BEER Stout bass from the studio's engine under you (A, F♯m, D, E).</p>
+  <div class="flip"><div class="card" id="card">
+    <div class="face">
+      <div class="scene" id="scene">
+        <canvas id="cv" aria-label="The greenhouse: drag or click anything"></canvas>
+        <div class="dock" id="dock" role="toolbar" aria-label="Options">
+          <button id="dPrev" aria-label="Previous preset">‹</button>
+          <button id="dPreset" class="pname" aria-label="Preset">Midnight snap</button>
+          <button id="dNext" aria-label="Next preset">›</button>
+          <button id="dHold" aria-pressed="false" aria-label="Hold" data-tip="Hold|The firefly keeps playing the last chord after you let go (arpeggiator latch)">HOLD</button>
+        </div>
+        <div class="tip" id="tip" hidden></div>
+      </div>
+    </div>
+    <div class="rear" id="rear" aria-label="The back of SNAP (debug)">
+      <h3>THE BACK · every knob behind the objects (a macro move rewrites the knobs it drives)</h3>
+      <div id="rearBody" class="grid"></div>
+      <p><button class="btn" id="toFront">Back to the greenhouse</button></p>
+    </div>
+  </div></div>
+  <div class="bar">
+    <button class="btn" id="sound">🔊 Sound</button>
+    <button class="btn" id="demo">▶ Demo</button>
+    <button class="btn" id="band" aria-pressed="false" title="A Flint beat and a VA_BEER Stout bass from the studio's engine (Rust), at 100 BPM, A · F♯m · D · E: does SNAP fit next to BEER?">🥁 Band</button>
+    <button class="btn" id="flip">Back (debug)</button>
+    <span class="small" id="stat">Sound starts on your first click.</span>
+  </div>
+  <div class="keys" id="keys"></div>
+  <div id="selftest"></div>
+</main>
+<script>
+{
+/* ======================================================================================================
+   SOUND: the SNAP worklet. 8 voices, each: a pulse ↔ saw oscillator (the moon), a detuned second saw and a sub,
+   its own slow analog drift (the beer), drive (the heat lamp), a warm 4-pole low-pass (two state-variable stages:
+   the mushrooms) with its own envelope, an amp envelope (the vines: pluck → keys → pad). Then the string-machine
+   ensemble (three short delays wobbled at ~0.6 Hz and ~6 Hz, 120° apart: the spores), tape age whose hiss and
+   crackle follow the notes (the fog), a low cut that leaves the bass to VA_BEER, and the level. Chord memory
+   (the seed jars), strum (the moth) and the arpeggiator (the firefly) run here too, to the sample.
+   ====================================================================================================== */
+const WORKLET = `
+const TAU = 2 * Math.PI;
+const wrap = (x) => x - Math.floor(x);
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
+function blep(t, dt) { if (t < dt) { t /= dt; return t + t - t * t - 1; } if (t > 1 - dt) { t = (t - 1) / dt; return t * t + t + t + 1; } return 0; }
+const saw = (q, dt) => 2 * q - 1 - blep(q, dt);
+const pulse = (q, dt, pw) => (q < pw ? 1 : -1) + blep(q, dt) - blep(wrap(q - pw), dt);
+const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+const CHORDS = [[0], [0, 4, 7], [0, 3, 7], [0, 4, 7, 10], [0, 5, 7], [0, 4, 7, 14], [0, 3, 7, 10]];
+const RATES = [2, 4, 6, 8]; // arp steps per beat: 1/8, 1/16, 1/16 triplets, 1/32
+const VOICE_G = 0.2;
+function svf() { return { a: 0, b: 0 }; }
+function svfLp(s, x, g, k) { const a1 = 1 / (1 + g * (g + k)), a2 = g * a1, a3 = g * a2; const v3 = x - s.b, v1 = a1 * s.a + a2 * v3, v2 = s.b + a2 * s.a + a3 * v3; s.a = 2 * v1 - s.a; s.b = 2 * v2 - s.b; return v2; }
+class Voice {
+  constructor(i) { this.i = i; this.note = 0; this.key = -1; this.vel = 0; this.st = 0; this.env = 0; this.fst = 0; this.fenv = 0; this.ph = [0, 0, 0]; this.lp1 = svf(); this.lp2 = svf(); this.d = 0; this.dt = 0; this.dn = 0; this.age = 0; this.gate = -1; this.seed = (i + 1) * 7919; }
+  rnd() { this.seed = (this.seed * 1664525 + 1013904223) | 0; return ((this.seed >>> 0) / 4294967296) * 2 - 1; }
+}
+class Snap extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.v = Array.from({ length: 8 }, (_, i) => new Voice(i));
+    this.P = { tone: 0.6, drift: 0.3, cut: 0.55, res: 0.2, envAmt: 0.5, A: 0.003, D: 0.3, S: 0.2, R: 0.25, fD: 0.25, drive: 0.2, sub: 0.25, detune: 8, ens: 0.5, width: 0.6, age: 0.2, strum: 0, chord: 0, arp: 0, mode: 0, rate: 1, oct: 1, gate: 0.6, hold: 0, bpm: 100, lowcut: 110, level: 0.8, trim: 0 };
+    this.held = []; this.latched = []; this.pending = [];
+    this.ens = [new Float32Array(4096), new Float32Array(4096), new Float32Array(4096)]; this.ew = 0; this.eph = 0; this.eph2 = 0;
+    this.tape = [new Float32Array(4096), new Float32Array(4096)]; this.tw = 0; this.tph = 0;
+    this.hc = [0, 0]; this.hp = [svf(), svf()]; this.hpS = [svf(), svf()]; this.follow = 0; this.pop = 0; this.seed = 12345;
+    this.t = 0; this.sway = 0; this.arpC = 0; this.arpI = 0; this.arpLast = -1; this.lastStep = -1; this.vizC = 0;
+    this.port.onmessage = (e) => this.msg(e.data);
+  }
+  rnd() { this.seed = (this.seed * 1664525 + 1013904223) | 0; return ((this.seed >>> 0) / 4294967296) * 2 - 1; }
+  msg(m) {
+    if (m.t === 'p') { const was = this.P.arp; Object.assign(this.P, m.p); if (!this.P.arp && was) this.releaseAll(); if (!this.P.hold) this.latched = []; }
+    else if (m.t === 'on') this.keyOn(m.n, m.vel);
+    else if (m.t === 'off') this.keyOff(m.n);
+    else if (m.t === 'all') { this.held = []; this.latched = []; this.pending = []; this.releaseAll(); }
+    else if (m.t === 'sync') { this.arpC = 0; this.arpI = 0; }
+    else if (m.t === 'sched') this.sched = m.list.map(([sec, x]) => [Math.round(sec * sampleRate), x]); // ?selftest: messages at set times
+  }
+  /** The notes a key plays (chord memory). */
+  expand(n) { return CHORDS[this.P.chord | 0].map((i) => n + i); }
+  keyOn(n, vel) {
+    if (this.held.some((h) => h.n === n)) return;
+    if (this.P.arp && this.P.hold && !this.held.length) this.latched = []; // a fresh chord replaces the latched one
+    this.held.push({ n, vel });
+    if (this.P.hold) this.latched = this.held.map((h) => ({ ...h }));
+    if (this.P.arp) { if (this.held.length === 1 && !this.P.hold) { this.arpC = 0; this.arpI = 0; } return; }
+    // strum: the chord's notes roll in, low to high, a strum-time apart (the moth)
+    const notes = this.expand(n).sort((a, b) => a - b), gap = this.P.strum * 0.15 * sampleRate / Math.max(1, notes.length - 1 || 1);
+    notes.forEach((x, i) => this.pending.push({ at: Math.round(i * gap), n: x, key: n, vel: vel * (1 - i * 0.04) }));
+  }
+  keyOff(n) {
+    this.held = this.held.filter((h) => h.n !== n);
+    if (this.P.arp) return;
+    this.pending = this.pending.filter((p) => p.key !== n);
+    for (const v of this.v) if (v.key === n && v.st && v.st < 4) v.st = 4, v.fst = 4;
+  }
+  releaseAll() { for (const v of this.v) if (v.st && v.st < 4) v.st = 4, v.fst = 4; }
+  start(n, vel, key, gate = -1) {
+    let best = null, score = -1;
+    for (const v of this.v) { const s = !v.st ? 1e9 : v.st === 4 ? 1e6 + v.age : v.age; if (s > score) { score = s; best = v; } }
+    const v = best;
+    v.note = n; v.key = key; v.vel = vel; v.st = 1; v.fst = 1; v.fenv = 0; v.age = 0; v.gate = gate;
+    v.lp1.a = v.lp1.a * 0.3; v.lp1.b = v.lp1.b * 0.3; v.lp2.a *= 0.3; v.lp2.b *= 0.3;
+    v.ph[1] = Math.random(); v.ph[2] = Math.random();
+    this.arpLast = n;
+  }
+  /** The arpeggiator's pool in its play order (one cycle over the octaves). */
+  pool() {
+    const src = this.held.length ? this.held : this.P.hold ? this.latched : [];
+    const base = [];
+    for (const h of src) for (const x of this.expand(h.n)) if (!base.includes(x)) base.push(x);
+    if (!base.length) return [];
+    const mode = this.P.mode | 0, oct = Math.max(1, this.P.oct | 0);
+    const one = mode === 3 ? base : [...base].sort((a, b) => a - b);
+    let all = [];
+    for (let o = 0; o < oct; o++) all = all.concat(one.map((x) => x + 12 * o));
+    return mode === 1 ? all.reverse() : all;
+  }
+  arpStep() {
+    const pool = this.pool(); if (!pool.length) return;
+    let n;
+    if ((this.P.mode | 0) === 2) { do { n = pool[Math.floor(Math.random() * pool.length)]; } while (pool.length > 1 && n === this.arpLast); }
+    else { n = pool[this.arpI % pool.length]; this.arpI++; }
+    const step = sampleRate * 60 / this.P.bpm / RATES[this.P.rate | 0];
+    const vel = (this.held[0] || this.latched[0] || { vel: 0.8 }).vel;
+    this.start(n, vel * (this.arpI % 4 === 1 ? 1 : 0.85), -2, Math.max(64, step * this.P.gate));
+  }
+  process(_, outs) {
+    if (this.sched) { this.clock = (this.clock || 0) + 128; while (this.sched.length && this.sched[0][0] <= this.clock) this.msg(this.sched.shift()[1]); }
+    const L = outs[0][0], R = outs[0][1], P = this.P, sr = sampleRate, inv = 1 / sr;
+    const aR = 1 / Math.max(1, P.A * sr), dK = 1 - Math.exp(-1 / Math.max(1, P.D * sr * 0.4)), rK = 1 - Math.exp(-1 / Math.max(1, P.R * sr * 0.4)), fK = 1 - Math.exp(-1 / Math.max(1, P.fD * sr * 0.4));
+    const det = Math.pow(2, P.detune / 1200), drive = 1 + P.drive * 5, dnorm = 1 / Math.tanh(drive * 0.35) * 0.35;
+    const step = sr * 60 / P.bpm / RATES[P.rate | 0];
+    const tone = P.tone, pw = 0.08 + 0.42 * Math.min(1, tone * 2), sawM = clamp((tone - 0.5) * 2.5, 0, 1), shine = clamp((tone - 0.85) / 0.15, 0, 1);
+    const trim = Math.pow(10, (P.trim || 0) / 20);
+    const hpg = Math.tan(Math.PI * P.lowcut / sr);
+    const hcHz = 18000 * Math.pow(5000 / 18000, P.age), hcK = 1 - Math.exp(-TAU * hcHz / sr);
+    for (let i = 0; i < L.length; i++) {
+      this.t += inv; if (this.t > 1000) this.t -= 1000;
+      // the whole garden sways a little (the beer): one slow shared drift on top of each voice's own
+      const sway = Math.sin(TAU * 0.23 * this.t) * 0.6 + Math.sin(TAU * 0.37 * this.t + 1) * 0.4;
+      // arpeggiator clock
+      if (P.arp && (this.held.length || (P.hold && this.latched.length))) { if (this.arpC <= 0) { this.arpStep(); this.arpC += step; } this.arpC -= 1; }
+      else this.arpC = 0;
+      // strummed notes waiting their turn
+      if (this.pending.length) { for (let k = this.pending.length - 1; k >= 0; k--) { const p = this.pending[k]; if (p.at-- <= 0) { this.start(p.n, p.vel, p.key); this.pending.splice(k, 1); } } }
+      let sl = 0, sr2 = 0;
+      for (const v of this.v) {
+        if (!v.st) continue;
+        v.age++;
+        if (v.gate > 0 && --v.gate <= 0 && v.st < 4) v.st = 4, v.fst = 4;
+        // envelopes: amp (attack linear, decay / release exponential), filter (instant attack, own decay)
+        if (v.st === 1) { v.env += aR; if (v.env >= 1) { v.env = 1; v.st = 2; } } else if (v.st === 2) { v.env += (P.S - v.env) * dK; } else if (v.st === 4) { v.env -= v.env * rK; if (v.env < 1e-4) { v.st = 0; v.env = 0; continue; } }
+        if (v.fst === 1) { v.fenv = 1; v.fst = 2; } else v.fenv -= v.fenv * (v.fst === 4 ? rK : fK);
+        // each voice's own drift: a slow random walk (cents), plus the shared sway
+        if (--v.dn <= 0) { v.dt = v.rnd(); v.dn = (0.4 + Math.random() * 0.9) * sr; }
+        v.d += (v.dt - v.d) * 0.00004;
+        const cents = P.drift * (14 * v.d + 9 * sway);
+        const f = hz(v.note) * Math.pow(2, cents / 1200), dt = Math.min(0.45, f * inv), dt2 = Math.min(0.45, dt * det);
+        v.ph[0] = wrap(v.ph[0] + dt); v.ph[1] = wrap(v.ph[1] + dt2); v.ph[2] = wrap(v.ph[2] + dt * 0.5);
+        let x = pulse(v.ph[0], dt, pw) * (1 - sawM) + saw(v.ph[0], dt) * sawM;
+        x += saw(v.ph[1], dt2) * (0.35 + 0.3 * sawM);
+        x += pulse(v.ph[2], dt * 0.5, 0.5) * P.sub;
+        x += Math.sin(TAU * v.ph[0] * 3) * shine * 0.5 * v.env; // the moon past full: a glassy shine
+        x = Math.tanh(x * 0.5 * drive) * dnorm * 2;
+        const fc = clamp(80 * Math.pow(2, P.cut * 8 + P.envAmt * v.fenv * 4 + (v.note - 60) / 12 * 0.5 + P.drift * v.d * 0.15), 30, sr * 0.45);
+        const g = Math.tan(Math.PI * fc * inv);
+        x = svfLp(v.lp2, svfLp(v.lp1, x, g, 1.4), g, 2 - 1.85 * P.res);
+        x *= v.env * v.vel * VOICE_G;
+        const pan = ((v.i % 2 ? 1 : -1) * (0.35 + 0.65 * ((v.i >> 1) / 3))) * P.width; // voices spread across the stereo
+        sl += x * (1 - Math.max(0, pan)); sr2 += x * (1 + Math.min(0, pan));
+      }
+      // string-machine ensemble: three short delay lines, slow + fast wobble, 120° apart
+      this.eph = wrap(this.eph + 0.63 * inv); this.eph2 = wrap(this.eph2 + 6.1 * inv);
+      const mono = 0.5 * (sl + sr2), w = this.ew; this.ens[0][w] = mono; this.ens[1][w] = mono; this.ens[2][w] = mono;
+      let tap = [0, 0, 0];
+      for (let k = 0; k < 3; k++) {
+        const d = (0.0072 + 0.0026 * Math.sin(TAU * (this.eph + k / 3)) + 0.00035 * Math.sin(TAU * (this.eph2 + k / 3))) * sr;
+        const rp = w - d, i0 = Math.floor(rp), fr = rp - i0, b = this.ens[k];
+        tap[k] = b[(i0 + 4096) & 4095] * (1 - fr) + b[(i0 + 4097) & 4095] * fr;
+      }
+      this.ew = (w + 1) & 4095;
+      let l = sl * (1 - P.ens * 0.6) + (tap[0] + tap[1] * 0.5) * P.ens * 0.75;
+      let r = sr2 * (1 - P.ens * 0.6) + (tap[2] + tap[1] * 0.5) * P.ens * 0.75;
+      // tape age: wow + flutter, a darker top, hiss and crackle that ride on the notes (silence stays silent)
+      if (P.age > 0.001) {
+        this.tph += inv; if (this.tph > 1000) this.tph -= 1000;
+        const tw = this.tw; this.tape[0][tw] = l; this.tape[1][tw] = r; this.tw = (tw + 1) & 4095;
+        const d = (0.006 + P.age * (0.0018 * (Math.sin(TAU * 0.55 * this.tph) + 0.35 * Math.sin(TAU * 0.93 * this.tph + 1)) + 0.00012 * Math.sin(TAU * 7.1 * this.tph))) * sr;
+        const rp = tw - d, i0 = Math.floor(rp), fr = rp - i0;
+        const rd = (b) => b[(i0 + 4096) & 4095] * (1 - fr) + b[(i0 + 4097) & 4095] * fr;
+        l = rd(this.tape[0]); r = rd(this.tape[1]);
+        this.hc[0] += (l - this.hc[0]) * hcK; this.hc[1] += (r - this.hc[1]) * hcK; l = this.hc[0]; r = this.hc[1];
+        const a = Math.max(Math.abs(l), Math.abs(r));
+        this.follow += (a - this.follow) * (a > this.follow ? 0.004 : 0.0002);
+        const lvl = clamp((this.follow - 0.002) * 10, 0, 1);
+        if (Math.random() < P.age * P.age * 0.0006) this.pop = this.rnd() * (Math.random() < 0.15 ? 0.25 : 0.08);
+        const n = (this.rnd() * 0.004 * P.age + this.pop * P.age) * lvl; this.pop *= 0.55;
+        l += n; r += n * 0.8;
+      }
+      // leave the bass to VA_BEER: a gentle 2-pole low cut, side and mid
+      l = l - svfLp(this.hp[0], l, hpg, 1.41); r = r - svfLp(this.hp[1], r, hpg, 1.41);
+      L[i] = Math.tanh(l * P.level * 1.4 * trim) * 0.72; R[i] = Math.tanh(r * P.level * 1.4 * trim) * 0.72;
+    }
+    // what the scene shows: each pitch class's snap, the firefly's note, the sway, the voices
+    if (++this.vizC >= 12) {
+      this.vizC = 0;
+      const pc = new Array(12).fill(0);
+      for (const v of this.v) if (v.st) pc[v.note % 12] = Math.max(pc[v.note % 12], v.env * (v.st < 4 ? 1 : 0.6));
+      this.port.postMessage({ t: 'v', pc, fly: this.P.arp ? this.arpLast : -1, sway: Math.sin(TAU * 0.23 * this.t), cnt: this.v.filter((v) => v.st).length, oct: this.arpLast >= 0 ? Math.floor(this.arpLast / 12) : 4 });
+    }
+    return true;
+  }
+}
+registerProcessor('snap', Snap);
+`;
+const WORKLET_URL = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+
+/* ======================================================================================================
+   THE MODEL: the macros (objects in the scene) and the knobs behind them.
+   ====================================================================================================== */
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const lerp = (a, b, t) => a + (b - a) * t;
+const lerp3 = (a, b, c, t) => (t < 0.5 ? lerp(a, b, t * 2) : lerp(b, c, (t - 0.5) * 2));
+const BPM = 100;
+const NOTE = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+const JARS = [['—', 'Single notes'], ['Maj', 'Major'], ['min', 'Minor'], ['7', 'Seventh'], ['sus', 'Suspended 4th'], ['add9', 'Add nine'], ['m7', 'Minor seventh']];
+const MODES = [['↑', 'Up'], ['↓', 'Down'], ['?', 'Random'], ['1·2·3', 'Order (as you played)']];
+const RATE_N = ['1/8', '1/16', '1/16 T', '1/32'];
+/** The knobs behind the scene (the back page): id, label, min, max, unit. */
+const KNOBS = [
+  ['tone', 'Tone', 0, 1, '%'], ['detune', 'Detune', 0, 25, 'ct'], ['sub', 'Sub', 0, 0.6, '%'], ['drift', 'Drift', 0, 1, '%'],
+  ['cut', 'Cutoff', 0, 1, '%'], ['res', 'Resonance', 0, 0.9, '%'], ['envAmt', 'Filter env', 0, 1, '%'], ['fD', 'Filter decay', 0.02, 3, 's'],
+  ['A', 'Attack', 0.001, 1.5, 's'], ['D', 'Decay', 0.02, 3, 's'], ['S', 'Sustain', 0, 1, '%'], ['R', 'Release', 0.02, 3, 's'],
+  ['drive', 'Drive', 0, 1, '%'], ['ens', 'Ensemble', 0, 1, '%'], ['width', 'Width', 0, 1, '%'], ['age', 'Age', 0, 1, '%'],
+  ['strum', 'Strum', 0, 1, '%'], ['gate', 'Arp gate', 0.1, 1, '%'], ['lowcut', 'Low cut', 20, 300, 'Hz'], ['level', 'Level', 0, 1, '%'],
+];
+/** Each object in the scene and the knobs it drives. */
+const MACROS = {
+  beer: (x) => ({ drift: x }),
+  glow: (x) => ({ cut: 0.12 + 0.8 * x, res: 0.12 + 0.3 * x * x }),
+  spores: (x) => ({ ens: x, width: 0.25 + 0.75 * x }),
+  vines: (x) => ({ A: lerp3(0.002, 0.012, 0.7, x), D: lerp3(0.16, 0.7, 1.6, x), S: lerp3(0, 0.35, 0.85, x), R: lerp3(0.12, 0.45, 1.8, x), fD: lerp3(0.12, 0.5, 1.4, x), envAmt: lerp3(0.75, 0.45, 0.18, x), gate: lerp3(0.3, 0.6, 0.95, x) }),
+  moon: (x) => ({ tone: x }),
+  fog: (x) => ({ age: x }),
+  moth: (x) => ({ strum: x }),
+  heat: (x) => ({ drive: x }),
+};
+const S = { beer: 0.3, glow: 0.5, spores: 0.45, vines: 0.25, moon: 0.62, fog: 0.15, moth: 0.15, heat: 0.2, chord: 0, arp: 0, mode: 0, rate: 1, oct: 1, hold: 0 };
+const K = { tone: 0.6, detune: 8, sub: 0.25, drift: 0.3, cut: 0.55, res: 0.2, envAmt: 0.5, fD: 0.25, A: 0.003, D: 0.3, S: 0.2, R: 0.25, drive: 0.2, ens: 0.5, width: 0.6, age: 0.2, strum: 0.15, gate: 0.6, lowcut: 110, level: 0.8 };
+function applyMacro(id) { Object.assign(K, MACROS[id](S[id])); }
+Object.keys(MACROS).forEach(applyMacro);
+const PRESETS = [
+  ['Midnight snap', { beer: 0.3, glow: 0.5, spores: 0.45, vines: 0.18, moon: 0.62, fog: 0.15, moth: 0.12, heat: 0.25, chord: 0, trim: 4.4 }],
+  ['Slug trap keys', { beer: 0.7, glow: 0.42, spores: 0.35, vines: 0.45, moon: 0.4, fog: 0.35, moth: 0.05, heat: 0.15, chord: 0, trim: -0.9 }],
+  ['Spore choir', { beer: 0.35, glow: 0.38, spores: 0.95, vines: 0.85, moon: 0.8, fog: 0.2, moth: 0.3, heat: 0.1, chord: 0, trim: 2.9 }],
+  ['Moon moss', { beer: 0.5, glow: 0.25, spores: 0.6, vines: 0.95, moon: 0.3, fog: 0.5, moth: 0.4, heat: 0.05, chord: 0, trim: -1.9 }],
+  ['Rotten stabs', { beer: 0.25, glow: 0.62, spores: 0.3, vines: 0.3, moon: 0.75, fog: 0.25, moth: 0.02, heat: 0.75, chord: 1, trim: 1.6 }],
+  ['Firefly arp', { beer: 0.3, glow: 0.55, spores: 0.5, vines: 0.12, moon: 0.9, fog: 0.1, moth: 0, heat: 0.2, chord: 0, arp: 1, mode: 0, rate: 1, oct: 2, trim: 6 }],
+];
+let presetI = 0;
+function loadPreset(i) {
+  presetI = (i + PRESETS.length) % PRESETS.length;
+  Object.assign(S, { chord: 0, arp: 0, mode: 0, rate: 1, oct: 1, trim: 0 }, PRESETS[presetI][1]);
+  Object.keys(MACROS).forEach(applyMacro);
+  changed();
+}
+
+/* ======================================================================================================
+   AUDIO: the worklet, a small glass-house room (convolver), and the Band (the studio's engine).
+   ====================================================================================================== */
+let ac = null, live = null, starting = null;
+function audio() { if (!starting) starting = start(); return starting.then(() => (ac.state !== 'running' ? ac.resume() : undefined)); }
+function room(ctx, sec) { const n = Math.round(ctx.sampleRate * sec), b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2) * (i < 200 ? i / 200 : 1); } return b; }
+async function build(ctx) {
+  await ctx.audioWorklet.addModule(WORKLET_URL);
+  const node = new AudioWorkletNode(ctx, 'snap', { numberOfInputs: 0, outputChannelCount: [2] });
+  const dry = ctx.createGain(), wet = ctx.createGain(), conv = ctx.createConvolver();
+  conv.buffer = room(ctx, 1.6); wet.gain.value = 0.16;
+  node.connect(dry).connect(ctx.destination); node.connect(conv).connect(wet).connect(ctx.destination);
+  return node;
+}
+async function start() {
+  ac = new AudioContext();
+  live = await build(ac);
+  live.port.onmessage = (e) => { if (e.data.t === 'v') Object.assign(viz, e.data, { at: performance.now() }); };
+  send();
+  $('stat').textContent = 'Sound on.';
+}
+const params = () => ({ ...K, chord: S.chord, arp: S.arp, mode: S.mode, rate: S.rate, oct: S.oct, hold: S.hold, bpm: BPM, trim: S.trim || 0 });
+let sendT = 0;
+function send() { if (!live) return; const now = performance.now(); if (now - sendT > 15) { sendT = now; live.port.postMessage({ t: 'p', p: params() }); } else { clearTimeout(send.tm); send.tm = setTimeout(() => live && live.port.postMessage({ t: 'p', p: params() }), 20); } }
+function changed() { send(); refreshRear(); $('dPreset').textContent = PRESETS[presetI][0] + (dirty() ? ' *' : ''); $('dHold').setAttribute('aria-pressed', String(!!S.hold)); }
+function dirty() { const p = PRESETS[presetI][1]; return Object.keys(MACROS).some((k) => p[k] != null && Math.abs(p[k] - S[k]) > 0.005); }
+const held = new Set();
+function noteOn(n, vel = 0.85) { audio().then(() => live.port.postMessage({ t: 'on', n, vel })); held.add(n); }
+function noteOff(n) { held.delete(n); live && live.port.postMessage({ t: 'off', n }); }
+function allOff() { held.clear(); live && live.port.postMessage({ t: 'all' }); document.querySelectorAll('.keys .down').forEach((k) => k.classList.remove('down')); }
+
+/* The Band: a Flint beat and a VA_BEER Stout bass from the studio's engine (Rust, packages/engine), served from
+   design/kit as ./engine. A · F♯m · D · E, one bar each, 100 BPM; the firefly is set to its downbeat. */
+const STOUT = { d1k: 1, d1h: 0.25, d1z: 0.6, d1g: 2, d2k: 0, d2h: 0.1, d2z: 0.15, d2g: 2, dist: 0.62, mm: 0, cut1: 0.42, cut2: 0.42, res1: 0.35, res2: 0.35, foam: 0.55, aA: 0.003, aD: 0.35, aS: 0.5, aR: 0.15, cA: 0.003, cD: 0.35, cS: 0.5, cR: 0.15, fD: 0.25, fS: 0.1, vmode: 1, glide: 0.1, a0fx: 6, b0fx: 6, a0: 0.25, b0: 0.25, a1fx: 0, b1fx: 0, a1: 0, b1: 0, a2fx: 0, b2fx: 0, a2: 0, b2: 0, lamp: 0 };
+const ROOTS = [45, 42, 50, 40];
+function toNormal(spec, x) {
+  if (spec.type === 'enum') return Math.max(0, Math.min((spec.options?.length ?? 1) - 1, Math.round(x)));
+  const lo = spec.min ?? 0, hi = spec.max ?? 1, c = (v) => (Number.isFinite(v) ? clamp(v) : 0);
+  if (spec.map === 'exp') return c(Math.log(x / lo) / Math.log(hi / lo));
+  if (spec.map === 'exp0') return x <= 0 ? 0 : c(Math.log(x / lo) / Math.log(hi / lo));
+  if (spec.map === 'sq' || spec.map === 'sq0') return x <= lo && spec.map === 'sq0' ? 0 : c(Math.sqrt(Math.max(0, (x - lo) / (hi - lo))));
+  return c((x - lo) / (hi - lo));
+}
+const Band = { eng: null, on: false, t0: 0,
+  async start() {
+    if (!this.eng) { const m = await import('./engine/engine.js'); this.eng = await m.createEngine({ base: 'engine/' }); this.eng.add(0, 'flint'); this.eng.add(1, 'vabeer'); }
+    const e = this.eng; await e.resume();
+    for (const spec of e.manifest.vabeer.params) if (STOUT[spec.id] != null) e.setParam(1, spec.id, toNormal(spec, STOUT[spec.id]));
+    const drums = [];
+    for (let b = 0; b < 4; b++) {
+      for (const s of [0, 8]) drums.push({ s: b * 16 + s, l: 1, m: 36, v: 0.9 });
+      if (b % 2) drums.push({ s: b * 16 + 10, l: 1, m: 36, v: 0.7 });
+      for (const s of [4, 12]) drums.push({ s: b * 16 + s, l: 1, m: 37, v: 0.85 });
+      for (let h = 0; h < 8; h++) drums.push({ s: b * 16 + h * 2, l: 1, m: 39, v: h % 2 ? 0.45 : 0.65 });
+    }
+    const bass = [];
+    ROOTS.forEach((r, b) => { for (const [s, l, d] of [[0, 3, 0], [4, 2, 0], [6, 2, 0], [8, 3, 0], [12, 2, 12], [14, 2, 0]]) bass.push({ s: b * 16 + s, l, m: r + d, v: 0.85 }); });
+    e.setTrack(0, { len: 64 }); e.setTrack(1, { len: 64 });
+    e.setPattern(0, drums); e.setPattern(1, bass);
+    e.setTransport({ bpm: BPM, playing: true });
+    this.on = true; this.t0 = performance.now();
+    live && live.port.postMessage({ t: 'sync' });
+  },
+  stop() { this.eng?.setTransport({ playing: false }); this.eng?.allOff(0); this.eng?.allOff(1); this.on = false; },
+  chord() { if (!this.on) return ''; const bar = Math.floor((performance.now() - this.t0) / (240000 / BPM)) % 4; return ['A', 'F♯m', 'D', 'E'][bar]; },
+};
+
+/* ======================================================================================================
+   THE SCENE: 1600 × 900 units, neon lines on black.
+   ====================================================================================================== */
+const W = 1600, H = 900;
+const cv = $('cv'), ctx = cv.getContext('2d');
+const css = getComputedStyle(document.documentElement);
+const C = new Proxy({}, { get: (_, k) => css.getPropertyValue('--' + k).trim() || '#f0f' });
+const viz = { pc: new Array(12).fill(0), fly: -1, sway: 0, cnt: 0, oct: 4, at: 0 };
+const anim = { pc: new Array(12).fill(0), fly: { x: 560, y: 300 }, t: 0 };
+let hits = [];
+const spores = Array.from({ length: 60 }, () => ({ a: Math.random() * 6.28, r: 40 + Math.random() * 200, s: 0.3 + Math.random(), y: Math.random() }));
+const fogW = Array.from({ length: 9 }, (_, i) => ({ x: i * 200, s: 8 + Math.random() * 14 }));
+function fit() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1; cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+new ResizeObserver(fit).observe(cv);
+const toLocal = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * W, y: (e.clientY - r.top) / r.height * H }; };
+function neon(col, w = 2, glow = 10, a = 1) { ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = w; ctx.shadowColor = col; ctx.shadowBlur = glow; ctx.globalAlpha = a; }
+function plain() { ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.setLineDash([]); }
+function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
+function line(pts) { ctx.beginPath(); pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.stroke(); }
+function label(t, x, y, col = C.mute, size = 15, align = 'center') { plain(); ctx.fillStyle = col; ctx.font = `500 ${size}px Saira, system-ui`; ctx.textAlign = align; ctx.fillText(t, x, y); }
+const hit = (h) => hits.push(h);
+const SHELF = { x0: 330, x1: 1270, y: 590 };
+const trapX = (pc) => SHELF.x0 + 40 + pc * ((SHELF.x1 - SHELF.x0 - 80) / 11);
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - (frame.last || now)) / 1000); frame.last = now; anim.t += dt;
+  const t = anim.t, d = devicePixelRatio || 1, sx = cv.width / W;
+  ctx.setTransform(sx, 0, 0, sx, 0, 0); ctx.clearRect(0, 0, W, H);
+  hits = [];
+  for (let i = 0; i < 12; i++) anim.pc[i] += ((viz.pc[i] || 0) - anim.pc[i]) * (viz.pc[i] > anim.pc[i] ? 0.6 : 0.18);
+  const drunk = K.drift, swayA = (k) => Math.sin(t * (0.9 + drunk * 0.6) + k) * (1.5 + 9 * drunk); // degrees-ish sway, more beer = more
+  // ---- the greenhouse: walls, gabled roof, panes, cracks, the moon behind ----
+  const fogA = K.age;
+  // the moon (tone): a crescent that fills, a shine past full
+  const mx = 1110, my = 150, mr = 50;
+  neon(C.moon, 2, 24, 0.95); circle(mx, my, mr); ctx.stroke();
+  ctx.save(); circle(mx, my, mr); ctx.clip(); plain(); ctx.fillStyle = C.moon; ctx.globalAlpha = 0.85; circle(mx, my, mr); ctx.fill();
+  ctx.globalAlpha = 1; ctx.fillStyle = C.bg; circle(mx - mr * 2.1 * (1 - Math.min(1, K.tone / 0.85)), my - 6, mr * 1.02); ctx.fill(); ctx.restore();
+  if (K.tone > 0.85) { neon(C.moon, 1.5, 18, (K.tone - 0.85) / 0.15); for (let k = 0; k < 12; k++) { const a = k / 12 * 6.28 + t * 0.1; line([[mx + Math.cos(a) * (mr + 8), my + Math.sin(a) * (mr + 8)], [mx + Math.cos(a) * (mr + 26), my + Math.sin(a) * (mr + 26)]]); } }
+  hit({ id: 'moon', x: mx, y: my, r: mr + 24, tip: ['The moon (tone)', 'Drag up / down: a thin hollow crescent (pulse) → full and rich (saw) → a glassy shine past full'] });
+  // frame
+  neon(C.glass, 2, 8, 0.9);
+  const wall = [[120, 760], [120, 260], [800, 60], [1480, 260], [1480, 760]];
+  line(wall);
+  line([[120, 260], [1480, 260]]);
+  for (let k = 1; k < 8; k++) { const x = 120 + k * 170; line([[x, 260], [x, 760]]); const rx = 120 + k * 170, ry = 260 - (rx < 800 ? (rx - 120) / 680 : (1480 - rx) / 680) * 200; line([[rx, 260], [rx, ry]]); }
+  line([[120, 510], [1480, 510]]);
+  // cracks
+  neon(C.crack, 1.2, 6, 0.7);
+  line([[420, 160], [455, 205], [440, 230], [480, 255]]); line([[455, 205], [500, 195]]);
+  line([[1240, 175], [1205, 220], [1230, 250]]); line([[1300, 400], [1340, 440], [1320, 470], [1365, 500]]);
+  // fog on the glass (age)
+  if (fogA > 0.02) { plain(); const gr = ctx.createLinearGradient(0, 260, 0, 760); gr.addColorStop(0, 'rgba(159,200,184,0)'); gr.addColorStop(1, `rgba(159,200,184,${0.12 * fogA})`); ctx.fillStyle = gr; ctx.fillRect(120, 260, 1360, 500); }
+  // ---- the vines (note length): hang from the roof beams, longer = notes ring longer ----
+  const vlen = 50 + S.vines * 300;
+  [505, 715, 885, 1015, 1185, 1430].forEach((x0, k) => {
+    const y0 = 262 + (k % 2) * 4, len = vlen * (0.75 + 0.3 * ((k * 37) % 10) / 10);
+    neon(C.vine, 2, 8, 0.9);
+    const pts = []; for (let s = 0; s <= 12; s++) { const u = s / 12; pts.push([x0 + Math.sin(u * 4 + k + t * 0.8) * 10 * u + swayA(k) * u * 1.4, y0 + u * len]); }
+    line(pts);
+    neon(C.leaf, 1.5, 6, 0.85);
+    for (let s = 2; s <= 12; s += 2) { const [px, py] = pts[s], side = s % 4 ? 1 : -1; ctx.beginPath(); ctx.ellipse(px + side * 9, py, 9, 4, side * 0.6, 0, 6.28); ctx.stroke(); }
+    hit({ id: 'vines', x: x0 - 20, y: y0, w: 40, h: len + 10, tip: ['The vines (note length)', 'Drag up / down: cut back = short plucks · grown = keys · overgrown = long pads that swell in'] });
+  });
+  // ---- the heat lamp (drive): hangs on the right, glows orange, leaves under it redden ----
+  const lx = 1330 + swayA(3) * 0.8, ly = 330;
+  neon(C.lamp, 2, 8); line([[1330, 262], [lx, ly - 30]]);
+  ctx.beginPath(); ctx.moveTo(lx - 34, ly); ctx.lineTo(lx - 16, ly - 30); ctx.lineTo(lx + 16, ly - 30); ctx.lineTo(lx + 34, ly); ctx.closePath(); ctx.stroke();
+  neon(C.lamp, 2, 30 + 50 * K.drive, 0.3 + 0.7 * K.drive); circle(lx, ly + 8, 10 + 6 * K.drive); ctx.fill();
+  plain(); const lg = ctx.createRadialGradient(lx, ly + 10, 5, lx, ly + 10, 240); lg.addColorStop(0, `rgba(255,138,60,${0.25 * K.drive})`); lg.addColorStop(1, 'rgba(255,138,60,0)'); ctx.fillStyle = lg; ctx.fillRect(lx - 240, ly - 230, 480, 480);
+  hit({ id: 'heat', x: lx, y: ly, r: 48, tip: ['The heat lamp (drive)', 'Drag up / down: cool → hot. The hotter, the warmer and dirtier the chords'] });
+  // ---- the moth (strum): circles the lamp; its loop widens with the strum ----
+  const ma = t * (2.2 - S.moth), mR = 30 + 110 * S.moth, mxx = lx + Math.cos(ma) * mR, myy = ly + 40 + Math.sin(ma * 1.3) * mR * 0.45;
+  neon(C.moth, 1.5, 8); const wing = Math.sin(t * 22) * 7;
+  ctx.beginPath(); ctx.ellipse(mxx - 7, myy, 8, 5 + wing * 0.4, -0.5, 0, 6.28); ctx.stroke(); ctx.beginPath(); ctx.ellipse(mxx + 7, myy, 8, 5 + wing * 0.4, 0.5, 0, 6.28); ctx.stroke();
+  hit({ id: 'moth', x: mxx, y: myy, r: 30, tip: ['The moth (strum)', 'Drag left / right: chord notes snap one after another as it passes; a wider loop = a slower strum'] });
+  // ---- the seed jars (chord memory) on a little shelf, left ----
+  neon(C.glass, 2, 6); line([[150, 420], [470, 420]]);
+  JARS.forEach(([j, name], i) => {
+    const x = 175 + i * 46, y = 420, on = S.chord === i;
+    neon(on ? C.jar : C.glass, on ? 2.2 : 1.4, on ? 16 : 4, on ? 1 : 0.8);
+    ctx.beginPath(); ctx.roundRect(x - 16, y - 46, 32, 46, 6); ctx.stroke(); line([[x - 12, y - 50], [x + 12, y - 50]]);
+    if (on) { neon(C.jar, 1, 10, 0.5); for (let s = 0; s < 4; s++) { circle(x - 8 + (s % 2) * 14, y - 12 - Math.floor(s / 2) * 14, 3); ctx.fill(); } }
+    label(j, x, y + 18, on ? C.jar : C.mute, 13);
+    hit({ id: 'jar', v: i, x: x - 18, y: y - 52, w: 36, h: 76, tip: ['Seed jar: ' + name, i ? 'Click: one key plays a whole ' + name.toLowerCase() + ' chord' : 'Click: every key plays one note (play your own chords)'] });
+  });
+  // ---- the firefly lantern (arpeggiator): hangs left of centre; four tags = modes; wake it to play ----
+  const nx = 600 + swayA(5) * 0.6, ny = 322;
+  neon(C.fly, 1.6, 6, 0.9); line([[600, 262], [nx, ny - 44]]);
+  ctx.beginPath(); ctx.roundRect(nx - 24, ny - 44, 48, 70, 8); ctx.stroke(); line([[nx - 30, ny - 44], [nx + 30, ny - 44]]); line([[nx - 30, ny + 26], [nx + 30, ny + 26]]);
+  // wick = rate
+  label(RATE_N[S.rate], nx + 36, ny - 4, S.arp ? C.fly : C.mute, 13, 'left');
+  hit({ id: 'lantern', x: nx - 30, y: ny - 50, w: 60, h: 80, tip: ['The firefly lantern (arpeggiator)', 'Click: let the firefly out (on) or catch it (off) · drag up / down: how fast it hops (' + RATE_N.join(', ') + ')'] });
+  hit({ id: 'octaves', x: nx + 30, y: ny - 22, w: 50, h: 26, tip: ['Rate ' + RATE_N[S.rate], 'Drag up / down: how fast the firefly hops'] });
+  MODES.forEach(([m, name], i) => {
+    const x = nx - 66 + i * 44, y = ny + 60, on = S.mode === i;
+    neon(on ? C.fly : C.glass, on ? 2 : 1.2, on ? 12 : 3, on ? 1 : 0.8); line([[nx, ny + 26], [x, y - 14]]);
+    ctx.beginPath(); ctx.roundRect(x - 19, y - 14, 38, 26, 5); ctx.stroke(); label(m, x, y + 5, on ? C.fly : C.mute, 13);
+    hit({ id: 'mode', v: i, x: x - 20, y: y - 16, w: 40, h: 30, tip: ['Firefly path: ' + name, 'Click: the order the firefly visits the snapping traps'] });
+  });
+  // octave range: dots under the tags
+  for (let o = 0; o < 3; o++) { neon(o < S.oct ? C.fly : C.glass, 1, o < S.oct ? 8 : 2, 0.9); circle(nx - 16 + o * 16, ny + 90, 5); o < S.oct ? ctx.fill() : ctx.stroke(); }
+  hit({ id: 'oct', x: nx - 30, y: ny + 80, w: 60, h: 22, tip: ['Octaves: ' + S.oct, 'Click: how many octaves the firefly roams (1–3)'] });
+  // ---- the shelf and the flytraps (one per note, C … B) ----
+  neon(C.glass, 2.5, 6); line([[SHELF.x0, SHELF.y], [SHELF.x1, SHELF.y]]); line([[SHELF.x0 + 20, SHELF.y], [SHELF.x0 + 20, 760]]); line([[SHELF.x1 - 20, SHELF.y], [SHELF.x1 - 20, 760]]);
+  for (let pc = 0; pc < 12; pc++) {
+    const x = trapX(pc), base = SHELF.y, snap = clamp(anim.pc[pc]), sw = swayA(pc * 0.7) * Math.PI / 180;
+    // pot
+    neon(C.glass, 1.4, 4, 0.9); ctx.beginPath(); ctx.moveTo(x - 22, base); ctx.lineTo(x - 16, base - 30); ctx.lineTo(x + 16, base - 30); ctx.lineTo(x + 22, base); ctx.stroke();
+    // stem, swaying
+    const hx = x + Math.sin(sw) * 70, hy = base - 30 - 78 * Math.cos(sw);
+    neon(C.trap, 2, 8); ctx.beginPath(); ctx.moveTo(x, base - 30); ctx.quadraticCurveTo(x - 12, (base - 30 + hy) / 2, hx, hy); ctx.stroke();
+    // jaws: two lobes hinged at the stem, open wide at rest, shut when the note plays (the snap); red inside
+    const open = (1 - snap) * 0.55 + 0.03, L = 40;
+    for (const side of [-1, 1]) {
+      ctx.save(); ctx.translate(hx, hy); ctx.rotate(sw + side * open);
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(side * L * 0.72, -L * 0.12, side * L * 0.72, -L * 0.92, 0, -L); ctx.closePath();
+      plain(); ctx.globalAlpha = 0.18 + 0.5 * snap; ctx.fillStyle = C.jaw; ctx.fill();
+      neon(snap > 0.05 ? C.jaw : C.trap, 2, snap > 0.05 ? 12 + 18 * snap : 6); ctx.stroke();
+      neon(C.tooth, 1.1, 4, 0.85); for (let k = 1; k <= 6; k++) { const y = -L * k / 7; line([[0, y], [-side * 9, y - 5]]); }
+      ctx.restore();
+    }
+    if (snap > 0.05) { plain(); const g = ctx.createRadialGradient(hx, hy - 22, 2, hx, hy - 22, 70); g.addColorStop(0, `rgba(255,90,122,${0.35 * snap})`); g.addColorStop(1, 'rgba(255,90,122,0)'); ctx.fillStyle = g; ctx.fillRect(hx - 70, hy - 92, 140, 140); }
+    label(NOTE[pc], x, base + 22, snap > 0.05 ? C.jaw : C.mute, 14);
+    hit({ id: 'trap', v: pc, x: x - 32, y: hy - 56, w: 64, h: base - hy + 56, tip: ['Flytrap ' + NOTE[pc], 'Click and hold: it snaps (plays ' + NOTE[pc] + '). Hard snap = pluck, slow close = pad'] });
+  }
+  // ---- the firefly: out of the lantern when the arp plays, hopping to the trap it plays ----
+  let fx = nx, fy = ny - 10;
+  if (S.arp && viz.fly >= 0 && performance.now() - viz.at < 400) { const pc = viz.fly % 12; const tx = trapX(pc), ty = SHELF.y - 150; fx = tx; fy = ty - 20 - (viz.oct - 4) * 14; }
+  else if (S.arp) { fx = nx + Math.cos(t * 3) * 40; fy = ny + 60 + Math.sin(t * 4) * 18; }
+  anim.fly.x += (fx - anim.fly.x) * 0.25; anim.fly.y += (fy - anim.fly.y) * 0.25;
+  neon(C.fly, 1, 24, 0.9); circle(anim.fly.x, anim.fly.y, 5 + Math.sin(t * 12) * 1.5); ctx.fill();
+  // ---- the mushrooms (filter): glowing caps on the left floor ----
+  const glow = K.cut;
+  [[180, 752, 46], [252, 756, 32], [306, 754, 40], [222, 716, 24]].forEach(([x, y, r], k) => {
+    const s = swayA(k + 9) * 0.3;
+    neon(C.mush, 2, 10 + 40 * glow, 0.5 + 0.5 * glow);
+    ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x - 3 + s * 0.3, y - r * 0.9); ctx.moveTo(x + 4, y); ctx.lineTo(x + 3 + s * 0.3, y - r * 0.9); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x + s * 0.4, y - r, r, r * 0.55, 0, Math.PI, 0); ctx.closePath(); ctx.stroke();
+    plain(); ctx.globalAlpha = 0.15 + 0.5 * glow; ctx.fillStyle = C.mush; ctx.beginPath(); ctx.ellipse(x + s * 0.4, y - r, r, r * 0.55, 0, Math.PI, 0); ctx.fill(); ctx.globalAlpha = 1;
+  });
+  plain(); const mg = ctx.createRadialGradient(240, 740, 10, 240, 740, 120 + 260 * glow); mg.addColorStop(0, `rgba(185,140,255,${0.28 * glow})`); mg.addColorStop(1, 'rgba(185,140,255,0)'); ctx.fillStyle = mg; ctx.fillRect(0, 440, 640, 460);
+  hit({ id: 'glow', x: 150, y: 680, w: 180, h: 90, tip: ['The glowing mushrooms (filter)', 'Drag up / down: dark and muffled → bright and glowing (the brighter, the more it sings)'] });
+  // ---- the puffball (ensemble) and its spores, right floor ----
+  const px = 1380, py = 735, pr = 34 + 8 * K.ens;
+  neon(C.spore, 2, 10 + 20 * K.ens); ctx.beginPath(); ctx.ellipse(px, py, pr, pr * 0.8, 0, 0, 6.28); ctx.stroke(); line([[px - 10, py - pr * 0.7], [px, py - pr * 0.9], [px + 9, py - pr * 0.7]]);
+  const nSp = Math.round(60 * K.ens);
+  for (let k = 0; k < nSp; k++) { const sp = spores[k]; sp.a += dt * sp.s * (0.4 + K.ens); const x = px - 300 * sp.y + Math.cos(sp.a) * sp.r * (0.4 + K.width), y = py - 120 - sp.y * 360 + Math.sin(sp.a * 1.3) * 40; neon(C.spore, 1, 8, 0.25 + 0.5 * K.ens); circle(x, y, 1.6 + sp.s); ctx.fill(); }
+  hit({ id: 'spores', x: px, y: py, r: 60, tip: ['The puffball (ensemble)', 'Drag up / down: a few spores → a swirling cloud: the chords get lush, wide and moving'] });
+  // ---- the beer saucer (drift): on the floor, slugs gather as it fills ----
+  const bx = 800, by = 728;
+  neon(C.beer, 2, 8); ctx.beginPath(); ctx.ellipse(bx, by, 70, 16, 0, 0, 6.28); ctx.stroke();
+  neon(C.beer, 1, 14, 0.25 + 0.6 * drunk); ctx.beginPath(); ctx.ellipse(bx, by - 1, 60 * (0.3 + 0.7 * drunk), 11 * (0.3 + 0.7 * drunk), 0, 0, 6.28); ctx.fill();
+  const nSlug = Math.round(drunk * 4);
+  for (let k = 0; k < nSlug; k++) { const a = k / 4 * 6.28 + 0.4, sxx = bx + Math.cos(a) * 92, syy = by + Math.sin(a) * 22 + 2; neon(C.slug, 1.6, 6); ctx.beginPath(); ctx.ellipse(sxx, syy, 14, 6, Math.cos(a) * 0.3, 0, 6.28); ctx.stroke(); line([[sxx + 10, syy - 4], [sxx + 15, syy - 11]]); }
+  hit({ id: 'beer', x: bx, y: by, r: 90, tip: ['The beer saucer (drift)', 'Drag up / down: pour more and the whole garden gets tipsy: notes drift and sway, each its own way'] });
+  // ---- the fog (age): creeps up from the floor ----
+  if (fogA > 0.02) {
+    const top = 760 - 260 * fogA;
+    plain(); const fg = ctx.createLinearGradient(0, top, 0, 900); fg.addColorStop(0, 'rgba(159,200,184,0)'); fg.addColorStop(1, `rgba(159,200,184,${0.35 * fogA})`); ctx.fillStyle = fg; ctx.fillRect(0, top, W, 900 - top);
+    neon(C.fog, 1.2, 8, 0.35 * fogA); for (const f of fogW) { f.x = (f.x + dt * f.s) % (W + 200); line([[f.x - 160, top + 40], [f.x - 80, top + 28], [f.x, top + 40], [f.x + 60, top + 34]]); }
+  }
+  hit({ id: 'fog', x: 0, y: 820, w: 640, h: 80, tip: ['The fog (age)', 'Drag up / down: clear → thick fog: tape wow, flutter and a little crackle ride on the notes (silence stays silent)'] });
+  hit({ id: 'fog', x: 960, y: 820, w: 640, h: 80, tip: ['The fog (age)', 'Drag up / down: clear → thick fog: tape wow, flutter and a little crackle ride on the notes (silence stays silent)'] });
+  // ---- the band's chord, when it plays ----
+  const ch = Band.chord(); if (ch) label('Band: ' + ch, 1450, 60, C.line, 20, 'right');
+  label(['', 'Arp: ' + MODES[S.mode][1] + ' · ' + RATE_N[S.rate] + ' · ' + S.oct + ' oct'][S.arp] || '', 150, 60, C.fly, 16, 'left');
+  plain();
+}
+requestAnimationFrame(frame);
+// ?pose: a still for screenshots (a chord snapped, the firefly out, fog and spores up)
+if (new URLSearchParams(location.search).has('pose')) setTimeout(() => { Object.assign(S, { arp: 1, fog: 0.5, spores: 0.9, heat: 0.6, vines: 0.6, moth: 0.5, chord: 2 }); Object.keys(MACROS).forEach(applyMacro); changed(); setInterval(() => Object.assign(viz, { pc: [0, 0, 0, 0, 0.9, 0, 0, 0, 0, 1, 0, 0.6], fly: 64, oct: 5, at: performance.now() }), 50); });
+
+/* ---- pointer: hover tips, drags (up / down; the moth left / right), clicks ---- */
+const tip = $('tip');
+function at(p) { for (let i = hits.length - 1; i >= 0; i--) { const h = hits[i]; if (h.r != null ? Math.hypot(p.x - h.x, p.y - h.y) < h.r : p.x >= h.x && p.x <= h.x + h.w && p.y >= h.y && p.y <= h.y + h.h) return h; } return null; }
+let drag = null;
+cv.addEventListener('pointermove', (e) => {
+  const p = toLocal(e);
+  if (drag) {
+    const dx = (p.x - drag.x) / 400, dy = (drag.y - p.y) / 300;
+    if (drag.id === 'lantern' || drag.id === 'octaves') { const r = clamp(Math.round(drag.v0 + dy * 4), 0, 3); if (r !== S.rate) { S.rate = r; changed(); } drag.moved = drag.moved || Math.abs(dy) > 0.03; return; }
+    if (MACROS[drag.id]) { S[drag.id] = clamp(drag.v0 + (drag.id === 'moth' ? dx : dy)); applyMacro(drag.id); changed(); drag.moved = true; }
+    return;
+  }
+  const h = at(p);
+  cv.style.cursor = h ? (h.id === 'trap' || h.id === 'jar' || h.id === 'mode' || h.id === 'oct' ? 'pointer' : h.id === 'moth' ? 'ew-resize' : 'ns-resize') : 'default';
+  if (h?.tip) { const r = cv.getBoundingClientRect(); tip.hidden = false; tip.innerHTML = `<b>${h.tip[0]}</b>${h.tip[1]}`; tip.style.left = Math.min(r.width - 290, e.clientX - r.left + 14) + 'px'; tip.style.top = (e.clientY - r.top + 14) + 'px'; } else tip.hidden = true;
+});
+cv.addEventListener('pointerleave', () => (tip.hidden = true));
+cv.addEventListener('pointerdown', (e) => {
+  const p = toLocal(e), h = at(p); if (!h) return;
+  cv.setPointerCapture(e.pointerId);
+  audio();
+  if (h.id === 'trap') { const n = 12 * (octave + 1) + h.v; drag = { id: 'trap', n }; noteOn(n, 0.85); return; }
+  if (h.id === 'jar') { S.chord = h.v; changed(); return; }
+  if (h.id === 'mode') { S.mode = h.v; changed(); return; }
+  if (h.id === 'oct') { S.oct = (S.oct % 3) + 1; changed(); return; }
+  drag = { id: h.id, x: p.x, y: p.y, v0: h.id === 'lantern' || h.id === 'octaves' ? S.rate : S[h.id], moved: false };
+});
+cv.addEventListener('pointerup', () => {
+  if (drag?.id === 'trap') noteOff(drag.n);
+  else if (drag?.id === 'lantern' && !drag.moved) { S.arp = S.arp ? 0 : 1; if (!S.arp && S.hold) { S.hold = 0; } changed(); }
+  drag = null;
+});
+
+/* ---- keys: computer keyboard and on-screen ---- */
+let octave = 4;
+const KEYMAP = 'awsedftgyhujk';
+const keysEl = $('keys');
+for (let i = 0; i < 25; i++) { const pc = i % 12, b = [1, 3, 6, 8, 10].includes(pc); const k = document.createElement('button'); k.className = b ? 'b' : ''; k.textContent = b ? '' : NOTE[pc] + (pc === 0 ? Math.floor(i / 12) + 3 : ''); k.dataset.i = i; keysEl.append(k); }
+const keyNote = (i) => 12 * (octave) + i;
+keysEl.addEventListener('pointerdown', (e) => { const k = e.target.closest('button'); if (!k) return; k.setPointerCapture(e.pointerId); k.classList.add('down'); k.dataset.n = keyNote(+k.dataset.i); noteOn(+k.dataset.n); });
+keysEl.addEventListener('pointerup', (e) => { const k = e.target.closest('button'); if (!k) return; k.classList.remove('down'); noteOff(+k.dataset.n); });
+const down = new Map();
+addEventListener('keydown', (e) => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.target.closest?.('input')) return;
+  if (e.key === 'Escape') return allOff();
+  if (e.key === 'z') { octave = Math.max(1, octave - 1); return; }
+  if (e.key === 'x') { octave = Math.min(7, octave + 1); return; }
+  const i = KEYMAP.indexOf(e.key.toLowerCase()); if (i < 0) return;
+  const n = 12 * (octave + 1) + i; down.set(e.key.toLowerCase(), n); noteOn(n);
+});
+addEventListener('keyup', (e) => { const k = e.key.toLowerCase(); if (down.has(k)) { noteOff(down.get(k)); down.delete(k); } });
+
+/* ---- dock, bar buttons ---- */
+$('dPrev').onclick = () => loadPreset(presetI - 1);
+$('dNext').onclick = () => loadPreset(presetI + 1);
+$('dPreset').onclick = () => loadPreset(presetI);
+$('dHold').onclick = () => { S.hold = S.hold ? 0 : 1; if (!S.hold) live?.port.postMessage({ t: 'all' }); changed(); };
+$('sound').onclick = () => audio();
+$('flip').onclick = () => $('card').classList.toggle('back');
+$('toFront').onclick = () => $('card').classList.remove('back');
+$('band').onclick = async () => {
+  const b = $('band');
+  if (Band.on) { Band.stop(); b.setAttribute('aria-pressed', 'false'); return; }
+  b.setAttribute('aria-pressed', 'true'); $('stat').textContent = 'Starting the band…';
+  try { await audio(); await Band.start(); $('stat').textContent = 'Band playing: A · F♯m · D · E. Play along.'; }
+  catch (err) { b.setAttribute('aria-pressed', 'false'); $('stat').textContent = 'The band needs the studio engine (serve the repo root, open design/kit/snap.html): ' + err.message; }
+};
+/** Demo: the progression as plucked triads, then the firefly takes them. */
+$('demo').onclick = async () => {
+  await audio(); allOff();
+  const chords = [[57, 61, 64], [54, 57, 61], [50, 54, 57], [52, 56, 59]], beat = 60000 / BPM, was = { ...S };
+  S.chord = 0; S.arp = 0; changed();
+  let tm = 0;
+  for (let rep = 0; rep < 2; rep++) chords.forEach((c, b) => {
+    for (const s of rep ? [0] : [0, 1.5, 2.5, 3]) { const at = tm + (b * 4 + s) * beat; setTimeout(() => c.forEach((n) => noteOn(n, 0.8)), at); setTimeout(() => c.forEach(noteOff), at + (rep ? 3.9 : 0.6) * beat); }
+    if (b === 3 && rep === 0) setTimeout(() => { S.arp = 1; S.rate = 1; S.oct = 2; S.mode = 0; changed(); live.port.postMessage({ t: 'sync' }); }, tm + 16 * beat - 30);
+  });
+  setTimeout(() => { allOff(); Object.assign(S, { arp: was.arp, rate: was.rate, oct: was.oct, mode: was.mode, chord: was.chord }); changed(); }, 32 * beat + 400);
+};
+
+/* ---- the back: every knob ---- */
+function fmt(id, v) { const k = KNOBS.find((x) => x[0] === id); return k[4] === '%' ? Math.round(v * 100) + '%' : k[4] === 's' ? (v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(2) + ' s') : Math.round(v) + ' ' + k[4]; }
+$('rearBody').innerHTML = KNOBS.map(([id, lab, lo, hi]) => `<label class="row"><span>${lab}</span><input type="range" min="${lo}" max="${hi}" step="${(hi - lo) / 400}" data-k="${id}"><output data-o="${id}"></output></label>`).join('');
+$('rearBody').addEventListener('input', (e) => { const id = e.target.dataset.k; if (!id) return; K[id] = +e.target.value; send(); refreshRear(); });
+function refreshRear() { for (const el of document.querySelectorAll('[data-k]')) { if (document.activeElement !== el) el.value = K[el.dataset.k]; document.querySelector(`[data-o="${el.dataset.k}"]`).textContent = fmt(el.dataset.k, K[el.dataset.k]); } }
+loadPreset(0);
+
+/* ======================================================================================================
+   ?selftest: the arpeggiator's orders, chord memory, levels per preset, and silence staying silent (offline).
+   ====================================================================================================== */
+if (new URLSearchParams(location.search).has('selftest')) (async () => {
+  const out = [], ok = (c, m) => out.push((c ? 'PASS ' : 'FAIL ') + m);
+  const show = () => ($('selftest').textContent = out.join('\n'));
+  const SR = 48000;
+  async function renderOffline(setup, sec) {
+    const oc = new OfflineAudioContext(2, Math.round(SR * sec), SR);
+    await oc.audioWorklet.addModule(WORKLET_URL);
+    const node = new AudioWorkletNode(oc, 'snap', { numberOfInputs: 0, outputChannelCount: [2] });
+    node.connect(oc.destination);
+    const msgs = setup();
+    node.port.postMessage({ t: 'sched', list: msgs.sort((a, b) => a[0] - b[0]) });
+    const notes = [];
+    node.port.onmessage = (e) => { if (e.data.t === 'v' && e.data.fly >= 0 && notes[notes.length - 1] !== e.data.fly) notes.push(e.data.fly); };
+    const buf = await oc.startRendering();
+    await new Promise((ok) => setTimeout(ok, 400)); // the worklet's last messages arrive after the render
+    return { L: buf.getChannelData(0), R: buf.getChannelData(1), notes };
+  }
+  const peak = (x, a = 0, b = x.length) => { let m = 0; for (let i = a; i < b; i++) m = Math.max(m, Math.abs(x[i])); return m; };
+  const rms = (x, a = 0, b = x.length) => { let s = 0; for (let i = a; i < b; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, b - a)); };
+  const loud = (x) => { let m = 0; for (let a = 0; a + 19200 <= x.length; a += 4800) m = Math.max(m, rms(x, a, a + 19200)); return m; }; // loudest 400 ms
+  const db = (v) => 20 * Math.log10(Math.max(v, 1e-9));
+  try {
+    // levels: every preset, a held triad: peaks under full scale, presets within a few dB of each other
+    const lv = [];
+    for (const [name, p] of PRESETS) {
+      const s = { ...S, chord: 0, arp: 0, mode: 0, rate: 1, oct: 1, trim: 0, ...p }; const k = { ...K }; for (const id of Object.keys(MACROS)) Object.assign(k, MACROS[id](s[id]));
+      const P = { ...k, chord: s.chord, arp: s.arp, mode: s.mode, rate: s.rate, oct: s.oct, hold: 0, bpm: BPM, trim: s.trim || 0 };
+      const r = await renderOffline(() => [[0, { t: 'p', p: P }], [0.05, { t: 'on', n: 57, vel: 0.85 }], [0.06, { t: 'on', n: 61, vel: 0.85 }], [0.07, { t: 'on', n: 64, vel: 0.85 }], [1.6, { t: 'all' }]], 2);
+      const pk = Math.max(peak(r.L), peak(r.R)), lvl = db(loud(r.L));
+      lv.push(lvl);
+      ok(pk < 0.95 && pk > 0.05, `${name}: peak ${db(pk).toFixed(1)} dBFS, level ${lvl.toFixed(1)} dB`);
+      show();
+    }
+    ok(Math.max(...lv) - Math.min(...lv) < 6, `presets within 6 dB of each other (spread ${(Math.max(...lv) - Math.min(...lv)).toFixed(1)} dB)`);
+    // silence stays silent: thick fog, a note, then 2 s of nothing
+    {
+      const P = { ...K, age: 1, chord: 0, arp: 0, hold: 0, bpm: BPM, R: 0.2 };
+      const r = await renderOffline(() => [[0, { t: 'p', p: P }], [0.05, { t: 'on', n: 60, vel: 0.9 }], [0.4, { t: 'off', n: 60 }]], 3);
+      const tail = Math.max(peak(r.L, SR * 2.4), peak(r.R, SR * 2.4));
+      ok(tail < 1e-4, `fog at full: silence stays silent after the note (${db(tail).toFixed(0)} dBFS)`);
+    }
+    // the arpeggiator: Up, Down, Order on a held C, G, E (played in that order), one octave
+    const order = async (mode) => { const P = { ...K, chord: 0, arp: 1, mode, rate: 3, oct: 1, hold: 0, bpm: 120, gate: 0.5 };
+      const r = await renderOffline(() => [[0, { t: 'p', p: P }], [0.02, { t: 'on', n: 60, vel: 0.8 }], [0.021, { t: 'on', n: 67, vel: 0.8 }], [0.022, { t: 'on', n: 64, vel: 0.8 }]], 1.2); return r.notes; };
+    const up = await order(0), dn = await order(1), od = await order(3), rnd = await order(2);
+    const has = (seq, pat) => seq.join(',').includes(pat.join(','));
+    ok(has(up, [60, 64, 67, 60, 64, 67]), `Up goes C E G C E G (${up.slice(0, 7).join(' ')})`);
+    ok(has(dn, [67, 64, 60, 67, 64, 60]), `Down goes G E C G E C (${dn.slice(0, 7).join(' ')})`);
+    ok(has(od, [60, 67, 64, 60, 67, 64]), `Order goes as played, C G E (${od.slice(0, 7).join(' ')})`);
+    ok(rnd.length > 4 && rnd.every((n) => [60, 64, 67].includes(n)) && rnd.every((n, i) => i === 0 || n !== rnd[i - 1]), `Random stays on the chord, never twice in a row (${rnd.slice(0, 8).join(' ')})`);
+    // chord memory: Maj on A plays A C♯ E
+    {
+      const P = { ...K, chord: 1, arp: 1, mode: 0, rate: 3, oct: 1, hold: 0, bpm: 120 };
+      const r = await renderOffline(() => [[0, { t: 'p', p: P }], [0.02, { t: 'on', n: 57, vel: 0.8 }]], 0.8);
+      ok(has(r.notes, [57, 61, 64]), `seed jar Maj: one key A plays A C♯ E (${r.notes.slice(0, 4).join(' ')})`);
+    }
+  } catch (err) { ok(false, 'selftest crashed: ' + err.message); }
+  show();
+  try { await fetch('./log', { method: 'POST', body: out.join('\n') }); } catch { /* no log endpoint */ }
+  document.title = (out.some((l) => l.startsWith('FAIL')) ? 'FAIL ' : 'PASS ') + document.title;
+})();
+}
+</script>
+</body>
+</html>
