@@ -44,8 +44,12 @@ Two branches, both committed and **not pushed**:
   - `?selftest` passes 13 of 13; `?pose` is for screenshots.
   - The observatory idea was dropped as a new instrument: it would be a reskin of Opal (maybe later).
 
+**SNAP review (2026-12-16):** "The interaction is great. The visual is great." The sound design is too limited.
+The research and the plan (3 engine steps: a proper polysynth with Juno chorus and voicings, phase distortion,
+sympathetic-string bloom) are in **`docs/SNAP.md`**. Step 1 waits for the maintainer's go.
+
 **Next:**
-1. The maintainer listens to SNAP and gives notes. Mock-up rounds come before any engine work (VA_BEER's way).
+1. The maintainer says go (or changes the list) for SNAP's sound step 1 (`docs/SNAP.md`). Mock-up rounds come before any engine work (VA_BEER's way).
 2. Their answers on the sound review.
 3. Push both branches as draft PRs when they ask.
 
