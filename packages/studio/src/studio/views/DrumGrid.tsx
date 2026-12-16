@@ -1,7 +1,9 @@
 // Drum grid: the Piano roll panel's editor for drum machines (Flint). One row per pad, each with its own
-// length; tools Draw / Accent / Roll; pad mute / solo (shared, on the instrument); a velocity lane for the
-// selected row; a playhead per row while the pattern plays. Hits are ordinary notes (pad i = note 36 + i).
-import { useState, useSyncExternalStore, type PointerEvent } from 'react';
+// length; tools Draw / Accent / Roll; pad mute / solo (shared, on the instrument); a playhead per row while the
+// pattern plays. Hits are ordinary notes (pad i = note 36 + i). Everything else is the Piano roll's own, passed
+// in by RollView so there is one of each: the toolbar's 🗑 + Pattern ▾, ⚙ (zoom, lanes) and the Pattern menu.
+// Lanes (⚙): velocity of the selected row, or automation, drawn in the same columns as the steps.
+import { useState, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 import { stepOf } from '@fwm/engine/worklet';
 import { DRUM_TYPES } from '../../devices/flint/kits';
 import { deviceEntry } from '../../devices/registry';
@@ -9,11 +11,13 @@ import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState } from '../../engine/useDeviceSync';
 import { MAX_ROW, PAD_NOTE, PADS, type Note, type TrackInfo } from '../../model/project';
 import { useStudio } from '../context';
+import { Icon } from '../icons';
+import { formatParam } from '../../model/params';
+import { AutoHead, autoName, type AutoInfo } from './AutoLanes';
 
 type Tool = 'draw' | 'accent' | 'roll';
 
-/** Draw: switch one pad's step on (and hear it) or off. One function for the drum grid and Flint's own steps
- *  (host.steps, full size): the same pattern, edited from either. */
+/** Draw: switch one pad's step on (and hear it) or off (the drum grid's pencil). */
 export function drawStep(st: Pick<ReturnType<typeof useStudio>, 'project' | 'audition'>, track: string, pat: string, pad: number, step: number) {
   const { project } = st;
   const m = PAD_NOTE + pad;
@@ -26,10 +30,10 @@ export function drawStep(st: Pick<ReturnType<typeof useStudio>, 'project' | 'aud
   }
   project.undoManager.stopCapturing();
 }
-const TOOLS: [Tool, string, string][] = [
-  ['draw', 'Draw', 'Click a step to switch it on or off'],
-  ['accent', 'Accent', 'Click a step to make it louder (by Flint’s Accent knob); again to undo'],
-  ['roll', 'Roll ×2 ×3 ×4', 'Click a step for quick repeated hits; click again for more, after ×4 back to one'],
+const TOOLS: [Tool, 'edit' | 'accent' | 'roll', string, string][] = [
+  ['draw', 'edit', 'Draw', 'Click a step to switch it on or off'],
+  ['accent', 'accent', 'Accent', 'Click a step to make it louder (Flint’s Accent knob); again to undo'],
+  ['roll', 'roll', 'Roll', 'Quick repeated hits in one step: click for ×2, again ×3, ×4, then back to one'],
 ];
 
 /** Each row's playing step (or -1), when this pattern is the one playing. */
@@ -50,7 +54,12 @@ function useRowSteps(track: TrackInfo, pat: string, lens: number[]): number[] {
   return key ? key.split(',').map(Number) : lens.map(() => -1);
 }
 
-export function DrumGrid({ track: t, pat }: { track: TrackInfo; pat: string }) {
+export function DrumGrid({ track: t, pat, head, settings, menu, lanes, auto, setAdding }: {
+  track: TrackInfo; pat: string;
+  /** The Piano roll's 🗑 + Pattern ▾, its ⚙ and its open Pattern menu (or nothing). */
+  head: ReactNode; settings: ReactNode; menu: ReactNode;
+  lanes: 'none' | 'vel' | 'auto'; auto: AutoInfo; setAdding(id: string | null): void;
+}) {
   const st = useStudio();
   const { project } = st;
   const [tool, setTool] = useState<Tool>('draw');
@@ -92,46 +101,59 @@ export function DrumGrid({ track: t, pat }: { track: TrackInfo; pat: string }) {
     const hit = j < lens[sel] ? at(sel, j) : undefined;
     if (hit) project.updateNote(t.id, pat, hit[0], { v });
   };
+  // Automation lane: drag across to draw (Alt or right button: erase), one point per step of the pattern.
+  const L = Math.max(...lens);
+  const autoSet = (id: string) => (e: PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const j = Math.max(0, Math.min(cols - 1, Math.floor(((e.clientX - r.left - 3) / (r.width - 6)) * cols)));
+    const v = Math.max(0, Math.min(1, 1 - (e.clientY - r.top - 3) / (r.height - 6)));
+    if (j < L) project.setAutomation(t.id, pat, id, j, e.altKey || e.buttons === 2 ? null : v);
+  };
+  const drawLane = (set: (e: PointerEvent<HTMLDivElement>) => void) => ({
+    onPointerDown: (e: PointerEvent<HTMLDivElement>) => {
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic pointer (tests) */ }
+      project.undoManager.stopCapturing();
+      set(e);
+    },
+    onPointerMove: (e: PointerEvent<HTMLDivElement>) => e.buttons && set(e),
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+  });
   const grid = { '--cols': cols, '--w': `${cols * 21}px` } as React.CSSProperties;
   const anySolo = psolo !== 0;
 
   return (
     <div className="fwm-dg">
       <div className="fwm-rtb">
-        <span className="fwm-dg__len">{Math.max(...lens)} steps (its longest row)</span>
-        <span className="fwm-picks" role="group" aria-label="Step tool">
-          {TOOLS.map(([k, label, hint]) => (
-            <button key={k} type="button" className="fwm-pk" aria-pressed={tool === k} title={hint} onClick={() => setTool(k)}>{label}</button>
+        {head}
+        <span className="fwm-grp" role="group" aria-label="Step tool">
+          {TOOLS.map(([k, icon, label, hint]) => (
+            <button key={k} type="button" className="fwm-tb fwm-tb--xs fwm-tb--icon" aria-pressed={tool === k} aria-label={label}
+              data-tip={label} data-tip-more={hint} onClick={() => setTool(k)}><Icon id={icon} /></button>
           ))}
         </span>
-        <button type="button" className="fwm-tb fwm-tb--xs"
-          onClick={() => {
-            project.clearPattern(t.id, pat);
-            st.toast(`Cleared ${t.name} · ${project.patternInfo(t.id, pat)?.name}`, { label: 'Undo', run: () => project.undo() });
-          }}>
-          Clear pattern
-        </button>
+        {settings}
       </div>
-      <div className="fwm-rsc">
+      {menu}
+      <div className="fwm-rsc fwm-dg__sc">
         <div className="fwm-dg__rows">
           {Array.from({ length: PADS }, (_, i) => {
-            const L = lens[i];
+            const RL = lens[i];
             const off = bit(pmute, i) || (anySolo && !bit(psolo, i));
             return (
               <div key={i} className={'fwm-dg__row' + (off ? ' is-off' : '')} style={grid}>
-                <button type="button" className={'fwm-dg__name' + (i === sel ? ' is-sel' : '')} title={`Pad ${i + 1}: select this row (velocity lane) and hear it`}
+                <button type="button" className={'fwm-dg__name' + (i === sel ? ' is-sel' : '')} data-tip={`Pad ${i + 1}`} data-tip-more="Hear it; its velocity shows in the Velocity lane (⚙ Lanes)" 
                   onClick={() => { setSel(i); hear(i); }}>
                   {i + 1} · {padName(i)}
                 </button>
                 <span className="fwm-dg__ms">
-                  <button type="button" className="is-m" aria-pressed={bit(pmute, i)} aria-label={`Mute pad ${i + 1}`} title="Mute"
+                  <button type="button" className="is-m" aria-pressed={bit(pmute, i)} aria-label={`Mute pad ${i + 1}`} data-tip="Mute" data-tip-more="For everyone"
                     onClick={() => project.setSeq(t.id, { pmute: pmute ^ (1 << i) })}>M</button>
-                  <button type="button" className="is-s" aria-pressed={bit(psolo, i)} aria-label={`Solo pad ${i + 1}`} title="Solo"
+                  <button type="button" className="is-s" aria-pressed={bit(psolo, i)} aria-label={`Solo pad ${i + 1}`} data-tip="Solo" data-tip-more="For everyone"
                     onClick={() => project.setSeq(t.id, { psolo: psolo ^ (1 << i) })}>S</button>
                 </span>
                 <div className="fwm-dg__cells">
                   {Array.from({ length: cols }, (_, j) => {
-                    const out = j >= L;
+                    const out = j >= RL;
                     const n = out ? undefined : at(i, j)?.[1];
                     const label = `Pad ${i + 1} step ${j + 1}${n ? (n.a ? ', accent' : '') + (n.r ? `, roll ×${n.r}` : '') : ''}`;
                     return (
@@ -144,24 +166,19 @@ export function DrumGrid({ track: t, pat }: { track: TrackInfo; pat: string }) {
                     );
                   })}
                 </div>
-                <span className="fwm-dg__lenbox" role="group" aria-label={`Pad ${i + 1} row length`}>
-                  <button type="button" aria-label={`Pad ${i + 1} row shorter`} disabled={L <= 1} onClick={() => project.setRowLen(t.id, pat, i, L - 1)}>−</button>
-                  <span title="Steps in this row">{L}</span>
-                  <button type="button" aria-label={`Pad ${i + 1} row longer`} disabled={L >= MAX_ROW} onClick={() => project.setRowLen(t.id, pat, i, L + 1)}>+</button>
+                <span className="fwm-dg__lenbox" role="group" aria-label={`Pad ${i + 1} row length`} data-tip="Row length"
+                  data-tip-more="Each row loops on its own and starts again with each TRACK; the pattern is as long as its longest row">
+                  <button type="button" aria-label={`Pad ${i + 1} row shorter`} disabled={RL <= 1} onClick={() => project.setRowLen(t.id, pat, i, RL - 1)}>−</button>
+                  <span>{RL}</span>
+                  <button type="button" aria-label={`Pad ${i + 1} row longer`} disabled={RL >= MAX_ROW} onClick={() => project.setRowLen(t.id, pat, i, RL + 1)}>+</button>
                 </span>
               </div>
             );
           })}
-          <div className="fwm-dg__row fwm-dg__vel" style={grid}>
+          {lanes === 'vel' && <div className="fwm-dg__row fwm-dg__vel" style={grid}>
             <span className="fwm-dg__vlab">Velocity</span>
             <span className="fwm-dg__vlab">{sel + 1} · {padName(sel)}</span>
-            <div className="fwm-dg__vbars" aria-label={`Velocity of pad ${sel + 1}: drag across to draw`}
-              onPointerDown={(e) => {
-                try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic pointer (tests) */ }
-                project.undoManager.stopCapturing();
-                vel(e);
-              }}
-              onPointerMove={(e) => e.buttons && vel(e)}>
+            <div className="fwm-dg__vbars" aria-label={`Velocity of pad ${sel + 1}: drag across to draw`} {...drawLane(vel)}>
               {Array.from({ length: cols }, (_, j) => {
                 const n = j < lens[sel] ? at(sel, j)?.[1] : undefined;
                 return (
@@ -172,14 +189,30 @@ export function DrumGrid({ track: t, pat }: { track: TrackInfo; pat: string }) {
               })}
             </div>
             <span />
-          </div>
+          </div>}
+          {lanes === 'auto' && auto.specs.length > 0 && (<>
+            <AutoHead project={project} t={t} a={auto} setAdding={setAdding} />
+            {auto.lanes.map(({ p, v }) => (
+              <div key={p.id} className="fwm-dg__row fwm-dg__vel" style={grid}>
+                <span className="fwm-dg__vlab">{autoName(p)}</span>
+                <button type="button" className="fwm-tb fwm-tb--xs" aria-label={`Clear ${autoName(p)} automation`}
+                  onClick={() => { setAdding(null); project.clearAutomation(t.id, pat, p.id); }}>Clear</button>
+                <div className="fwm-dg__vbars" aria-label={`Automation lane for ${p.label}`} {...drawLane(autoSet(p.id))}>
+                  {Array.from({ length: cols }, (_, j) => {
+                    const x = v[j] ?? null;
+                    return (
+                      <div key={j} className="fwm-dg__vb is-auto" style={j >= L ? { visibility: 'hidden' } : undefined} title={x == null ? 'No automation' : formatParam(p, x)}>
+                        {x != null && <i style={{ height: `${Math.round(x * 100)}%` }} />}
+                      </div>
+                    );
+                  })}
+                </div>
+                <span />
+              </div>
+            ))}
+          </>)}
         </div>
       </div>
-      <p className="fwm-hint">
-        Each row has its own length (− / +) and loops on its own; the pattern is as long as its longest row, and rows start
-        again with each TRACK · Draw switches steps · Accent makes a step louder (Flint’s Accent knob) · Roll plays 2–4 quick
-        hits in one step · M / S mute or solo a pad for everyone · select a row to edit its velocity below.
-      </p>
     </div>
   );
 }

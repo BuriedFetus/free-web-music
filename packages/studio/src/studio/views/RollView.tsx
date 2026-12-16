@@ -7,12 +7,13 @@ import type { Peer } from '../../collab/presence';
 import { deviceEntry } from '../../devices/registry';
 import { formatParam } from '../../model/params';
 import { inKey, isRoot, keyLabel } from '../../model/scales';
-import { BAR, MAX_LEN, type Note } from '../../model/project';
+import { BAR, MAX_LEN, MAX_ROW, type Note } from '../../model/project';
 import { noteName } from '../../primitives/Keys';
 import { QUANT, useStudio } from '../context';
 import { usePlayRow, usePlayStep } from './common';
 import { lenLabel } from './SeqView';
 import { DrumGrid } from './DrumGrid';
+import { AutoHead, autoChoice, autoLanesOf, autoName } from './AutoLanes';
 import { NameInput } from './TrackName';
 import { Icon } from '../icons';
 import { usePop } from '../usePop';
@@ -30,9 +31,16 @@ const DIRS: [Direction, string, string][] = [['fwd', '→', 'Forward'], ['rev', 
 const RATES: [number, string][] = [[0.5, '½×'], [1, '1×'], [2, '2×']];
 const isBlack = (m: number) => [1, 3, 6, 8, 10].includes(m % 12);
 
+/** Notes copied with Ctrl+C: starts relative to the first one, and where they came from (one clipboard for every
+ *  pattern and instrument in this tab). */
+let clip: { notes: Note[]; at: number; span: number; from: string } | null = null;
+
 interface Drag {
   id: string;
-  mode: 'move' | 'len';
+  /** move / len: one note; group: every picked note together; box: drawing a selection box. */
+  mode: 'move' | 'len' | 'group' | 'box';
+  /** group: where each picked note started. */
+  orig?: Map<string, Note>;
   x0: number;
   s0: number;
   m0: number;
@@ -52,8 +60,10 @@ export function RollView({ peers }: { peers: Peer[] }) {
   const grid = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const [sel, setSel] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string[]>([]); // the selection (Ctrl+drag a box, Ctrl+click, Ctrl+A)
+  const [boxTool, setBoxTool] = useState(false); // ⬚: dragging on empty space draws a box (touch screens: no Ctrl)
+  const [box, setBox] = useState<{ x0: number; r0: number; x1: number; r1: number } | null>(null);
   const [adding, setAdding] = useState<string | null>(null); // a knob picked in + Automate, its lane still empty
-  const [sure, setSure] = useState(false); // Clear all asks once
   const prw = useRef<HTMLDivElement>(null);
   const lanesRef = useRef<HTMLDivElement>(null); // velocity + automation scroll sideways with the notes
   const rollSc = useRef<HTMLDivElement>(null);
@@ -121,6 +131,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
     return () => ro.disconnect();
   }, [t?.id, !!entry?.manifest]); // eslint-disable-line react-hooks/exhaustive-deps
   const pat = t ? project.cell(ws.row, t.id) : null;
+  useEffect(() => setPicked([]), [t?.id, pat]); // a selection belongs to one pattern
   // Open centred on the pattern's notes (or the device's root note) when the pattern changes.
   useEffect(() => {
     if (!t || !entry || !prw.current) return;
@@ -176,27 +187,87 @@ export function RollView({ peers }: { peers: Peer[] }) {
         <p className="fwm-empty">{t.name} is silent in {rowName}. Pick a pattern in the Pattern menu, or +.</p>
       </div>
     );
-  // Drum machines get the drum grid (one row per pad) instead of the piano roll.
-  if (entry.layout === 'pads')
+  const drums = entry.layout === 'pads'; // drum machines: the drum grid (one row per pad) instead of the keys
+  const L = info.len;
+  const maxLen = drums ? MAX_ROW : MAX_LEN;
+  const q = drums ? 1 : QUANT[ws.snap] ?? 1;
+  const lenBtn = (v: number) => (drums ? project.setDrumLen(t.id, pat, v) : project.setPatternLen(t.id, pat, v));
+  const auto = autoLanesOf(project, t, pat, adding);
+  const keyed = project.key.scale !== 'chromatic';
+  const settings = (
+    <RollSettings drums={drums} snap={ws.snap} setSnap={(v) => setWs({ snap: v })} fold={!!ws.fold} keyed={keyed} keyName={keyLabel(project.key)}
+      setFold={(v) => setWs({ fold: v })} zoom={zoom} setZoom={setZoom} lanes={lanes} setLanes={setLanes} autoLabel={autoChoice(auto)} />
+  );
+  // The Pattern menu (Pattern ▾): the same for the roll and the drum grid
+  const patMenu = tools && (
+      <div className="fwm-rtb fwm-rtools">
+      <label>
+        Name
+        <NameInput key={pat} value={info.name} label={`Rename pattern ${info.name}`} maxLength={24} className="fwm-pname"
+          onCommit={(v) => project.renamePattern(t.id, pat, v)} />
+      </label>
+      <span className="fwm-lenbox" role="group" aria-label="Pattern length" data-tip={drums ? 'Every pad row this long' : undefined}>
+        Length
+        <button type="button" className="fwm-tb fwm-tb--xs" aria-label="One bar shorter" data-tip="One bar shorter" disabled={L <= BAR} onClick={() => lenBtn(Math.max(BAR, Math.ceil(L / BAR - 1) * BAR))}>−</button>
+        <LenInput key={`${pat}:${L}`} steps={L} max={maxLen} onCommit={lenBtn} />
+        <select className="fwm-lensel" aria-label="Length presets (bars)" title={lenLabel(L)}
+          value={L % BAR === 0 && [1, 2, 4, 8, 16, 32].includes(L / BAR) ? String(L / BAR) : ''}
+          onChange={(e) => e.target.value && lenBtn(Number(e.target.value) * BAR)}>
+          <option value="" disabled>{L === BAR ? 'bar' : 'bars'}</option>
+          {[1, 2, 4, 8, 16, 32].filter((b) => b * BAR <= maxLen).map((b) => (
+            <option key={b} value={b}>{b} bar{b > 1 ? 's' : ''}</option>
+          ))}
+        </select>
+        <button type="button" className="fwm-tb fwm-tb--xs" aria-label="One bar longer" data-tip="One bar longer" disabled={L >= maxLen} onClick={() => lenBtn(Math.min(maxLen, Math.floor(L / BAR + 1) * BAR))}>+</button>
+      </span>
+      <span className="fwm-grp" role="group" aria-label={`${t.name} direction`}>
+        {DIRS.map(([d, icon, label]) => (
+          <button key={d} type="button" className="fwm-tb fwm-tb--xs" aria-pressed={t.seq.dir === d} aria-label={label} title={`${label} (${t.name})`}
+            onClick={() => project.setSeq(t.id, { dir: d })}>{icon}</button>
+        ))}
+      </span>
+      <span className="fwm-grp" role="group" aria-label={`${t.name} rate`}>
+        {RATES.map(([r, label]) => (
+          <button key={r} type="button" className="fwm-tb fwm-tb--xs" aria-pressed={t.seq.rate === r} aria-label={`Rate ${label}`}
+            onClick={() => project.setSeq(t.id, { rate: r })}>{label}</button>
+        ))}
+      </span>
+      <label>
+        Rec quantize
+        <select value={ws.recQuant} aria-label="Quantize when recording" onChange={(e) => { setWs({ recQuant: e.target.value }); e.target.blur(); }}>
+          {Object.keys(QUANT).map((k) => <option key={k}>{k}</option>)}
+        </select>
+      </label>
+      <button type="button" className="fwm-tb fwm-tb--xs" disabled={!q} onClick={() => project.quantize(t.id, pat, q)}>
+        Quantize notes to {drums ? '1/16' : ws.snap}
+      </button>
+      <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--ok" disabled={L * 2 > maxLen}
+        title={L * 2 > maxLen ? `Already longer than half the longest pattern (${lenLabel(maxLen)})` : `Twice as long: ${lenLabel(L)} → ${lenLabel(L * 2)}, the notes and automation repeated`}
+        onClick={() => {
+          if (project.duplicatePattern(t.id, pat)) st.toast(`Duplicated ${info.name}: now ${lenLabel(L * 2)}`, { label: 'Undo', run: () => project.undo() });
+        }}>
+        Double length
+      </button>
+      <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--danger"
+        onClick={() => {
+          project.clearPattern(t.id, pat);
+          st.toast(`Cleared ${t.name} · ${info.name}`, { label: 'Undo', run: () => project.undo() });
+        }}>
+        Clear pattern
+      </button>
+      </div>
+  );
+  if (drums)
     return (
-      <div className="fwm-rl">
-        {patternBar}
-        <div className="fwm-rtb">
-          <label>
-            Name
-            <NameInput key={pat} value={info.name} label={`Rename pattern ${info.name}`} maxLength={24} className="fwm-pname"
-              onCommit={(v) => project.renamePattern(t.id, pat, v)} />
-          </label>
-        </div>
-        <DrumGrid track={t} pat={pat} />
+      <div className="fwm-rl" style={{ '--fwm-rz': zoom } as React.CSSProperties}>
+        <DrumGrid track={t} pat={pat} head={patBtns} settings={settings} menu={tools && <>{picks}{patMenu}</>}
+          lanes={lanes} auto={auto} setAdding={setAdding} />
       </div>
     );
-  const L = info.len;
   // The playhead shows only when this pattern is the one playing now.
   const step = playRow && project.cell(playRow, t.id) === pat ? slotStep : -1;
   const { low, high } = entry.roll;
   const key = project.key;
-  const keyed = key.scale !== 'chromatic';
   const folded = keyed && ws.fold;
   // Rows top to bottom. Folded: only the pitches in the song key.
   const pitches = Array.from({ length: high - low + 1 }, (_, r) => high - r).filter((m) => !folded || inKey(m, key));
@@ -205,17 +276,8 @@ export function RollView({ peers }: { peers: Peer[] }) {
   const RH = rowH(fitH, rows, zoom);
   const notes = project.notes(t.id, pat);
   const hidden = folded ? notes.filter(([, n]) => n.m >= low && n.m <= high && !inKey(n.m, key)).length : 0;
-  const q = QUANT[ws.snap] ?? 1;
-  const manifest = entry.manifest;
-  const autoSpecs = manifest.params.filter((p) => p.type === 'float' && p.mod);
   // Only the lanes that hold something are shown (plus the one just picked in + Automate)
-  const autoLanes = autoSpecs
-    .map((p) => ({ p, v: project.automation(t.id, pat, p.id) }))
-    .filter(({ p, v }) => p.id === adding || v.some((x) => x != null));
-  const autoFree = autoSpecs.filter((p) => !autoLanes.some((l) => l.p.id === p.id));
-  const autoName = (p: { id: string; label: string }) => (p.id.includes('.') ? `${p.id.startsWith('amp') ? 'Amp' : 'Filter'} ${p.label}` : p.label);
-  const autoTotal = project.automationCount(t.id);
-  const autoUsed = autoLanes.filter(({ v }) => v.some((x) => x != null)).length; // knobs automated in this pattern
+  const autoLanes = auto.lanes;
   const peerNote = (id: string) => peers.find((p) => p.touch?.track === t.id && p.touch.control === 'note:' + id);
 
   const at = (e: { clientX: number; clientY: number }) => {
@@ -231,11 +293,28 @@ export function RollView({ peers }: { peers: Peer[] }) {
     try { grid.current!.setPointerCapture(e.pointerId); } catch { /* synthetic pointer (tests) */ }
     const c = at(e);
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-note]');
+    const mod = e.ctrlKey || e.metaKey;
+    grid.current!.focus({ preventScroll: true }); // Ctrl+A / C / V and the arrows go to the roll
     project.undoManager.stopCapturing(); // each edit gesture is its own undo step
     if (el) {
       const id = el.dataset.note!;
       const n = notes.find(([k]) => k === id)?.[1];
       if (!n) return;
+      if (mod) { // Ctrl+click: add it to the selection, or take it out
+        setPicked(picked.includes(id) ? picked.filter((k) => k !== id) : [...picked, id]);
+        e.preventDefault();
+        return;
+      }
+      if (picked.length > 1 && picked.includes(id) && !e.shiftKey) { // drag one picked note: they all move
+        const orig = new Map(notes.filter(([k]) => picked.includes(k)).map(([k, v]) => [k, v] as [string, Note]));
+        drag.current = { id, mode: 'group', orig, x0: c.x, s0: n.s, m0: n.m, row0: c.row, pitch: n.m };
+        setSel(id);
+        st.audition(t.id, n.m, true);
+        touch(id);
+        e.preventDefault();
+        return;
+      }
+      setPicked([]);
       const r = el.getBoundingClientRect();
       const len = !e.shiftKey && e.clientX > r.right - 9;
       // Shift+drag: leave the note where it is and drag a copy of it (its automation follows on release)
@@ -244,7 +323,14 @@ export function RollView({ peers }: { peers: Peer[] }) {
       drag.current = { id: cid, mode: len ? 'len' : 'move', x0: c.x, s0: n.s, m0: n.m, row0: c.row, pitch: n.m, copy: e.shiftKey ? { s: n.s, l: n.l } : undefined };
       setSel(cid);
       st.audition(t.id, n.m, true);
+    } else if (mod || boxTool) { // a selection box from here
+      drag.current = { id: '', mode: 'box', x0: c.x, s0: 0, m0: 0, row0: c.row, pitch: -1 };
+      setBox({ x0: c.x, r0: c.row, x1: c.x, r1: c.row });
+      setPicked([]);
+      e.preventDefault();
+      return;
     } else {
+      setPicked([]);
       const s = q ? Math.min(L - q, Math.floor(c.x / q) * q) : Math.min(L - 0.25, c.x);
       const id = project.addNote(t.id, pat, { s, l: q || 0.25, m: c.m, v: 0.8 });
       if (!id) return;
@@ -259,6 +345,35 @@ export function RollView({ peers }: { peers: Peer[] }) {
     const d = drag.current;
     if (!d) return;
     const c = at(e);
+    if (d.mode === 'box') {
+      const b = { x0: d.x0, r0: d.row0, x1: c.x, r1: c.row };
+      setBox(b);
+      const [xa, xb] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)], [ra, rb] = [Math.min(b.r0, b.r1), Math.max(b.r0, b.r1)];
+      setPicked(notes.filter(([, v]) => { const r = rowOf(v.m); return r >= ra && r <= rb && v.s < xb && v.s + v.l > xa; }).map(([k]) => k));
+      return;
+    }
+    if (d.mode === 'group' && d.orig) {
+      // the whole group moves as one shape, and stops at the pattern's edges (no note is squeezed or dropped)
+      const os = [...d.orig.values()].filter((v) => rowOf(v.m) >= 0);
+      const minS = Math.min(...os.map((v) => v.s)), maxE = Math.max(...os.map((v) => v.s + v.l));
+      const minR = Math.min(...os.map((v) => rowOf(v.m))), maxR = Math.max(...os.map((v) => rowOf(v.m)));
+      const raw = c.x - d.x0;
+      const dx = Math.max(-minS, Math.min(L - maxE, q ? Math.round(raw / q) * q : raw));
+      const dr = Math.max(-minR, Math.min(rows - 1 - maxR, c.row - d.row0));
+      project.transact(() => {
+        for (const [k, v] of d.orig!) {
+          const r = rowOf(v.m);
+          if (r >= 0) project.updateNote(t.id, pat, k, { s: v.s + dx, m: pitches[r + dr] });
+        }
+      });
+      const m = pitches[rowOf(d.m0) + dr] ?? d.pitch;
+      if (m !== d.pitch) {
+        st.audition(t.id, d.pitch, false);
+        st.audition(t.id, m, true);
+        d.pitch = m;
+      }
+      return;
+    }
     const n = project.notes(t.id, pat).find(([k]) => k === d.id)?.[1];
     if (!n) return;
     if (d.mode === 'len') {
@@ -279,9 +394,15 @@ export function RollView({ peers }: { peers: Peer[] }) {
   const up = () => {
     const d = drag.current;
     if (!d) return;
-    st.audition(t.id, d.pitch, false);
     drag.current = null;
+    if (d.mode === 'box') return setBox(null);
+    st.audition(t.id, d.pitch, false);
     touch(null);
+    if (d.mode === 'group' && d.orig) {
+      for (const k of d.orig.keys()) project.resolveOverlaps(t.id, pat, k);
+      project.undoManager.stopCapturing();
+      return;
+    }
     const n = project.notes(t.id, pat).find(([k]) => k === d.id)?.[1];
     if (d.copy && n) project.copyAutomationSpan(t.id, pat, d.copy.s, d.copy.l, Math.round(n.s - d.copy.s));
     project.resolveOverlaps(t.id, pat, d.id); // the note you just edited wins: no stacked notes
@@ -291,7 +412,48 @@ export function RollView({ peers }: { peers: Peer[] }) {
     project.deleteNote(t.id, pat, id);
     if (sel === id) setSel(null);
   };
+  const copy = () => {
+    const ns = notes.filter(([k]) => picked.includes(k) || (!picked.length && k === sel)).map(([, v]) => v);
+    if (!ns.length) return;
+    const at = Math.min(...ns.map((v) => v.s));
+    clip = { notes: ns.map((v) => ({ ...v, s: v.s - at })), at, span: Math.max(...ns.map((v) => v.s + v.l)) - at, from: pat };
+  };
+  /** Paste: right after the copied notes when it is the same pattern, else at the same place; the pasted notes are
+   *  then the selection, ready to drag. Notes past the pattern's end are left out. One undo step. */
+  const paste = () => {
+    if (!clip) return;
+    const g = q || 1 / 16;
+    const start = clip.from === pat ? Math.ceil((clip.at + clip.span) / g - 1e-6) * g : clip.at;
+    project.undoManager.stopCapturing();
+    const ids: string[] = [];
+    project.transact(() => {
+      for (const v of clip!.notes) {
+        const s = start + v.s;
+        if (s >= L) continue;
+        const id = project.addNote(t.id, pat, { ...v, s, l: Math.min(v.l, L - s) });
+        if (id) ids.push(id);
+      }
+    });
+    for (const id of ids) project.resolveOverlaps(t.id, pat, id);
+    project.undoManager.stopCapturing();
+    setPicked(ids);
+  };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const k = e.key.toLowerCase();
+    if (mod && (k === 'a' || k === 'c' || k === 'v')) {
+      e.preventDefault();
+      if (k === 'a') setPicked(notes.map(([id]) => id));
+      else if (k === 'c') copy();
+      else paste();
+      return;
+    }
+    if (e.key === 'Escape' && picked.length) {
+      e.preventDefault();
+      e.stopPropagation(); // Esc clears the selection first; the next one goes back (full size)
+      setPicked([]);
+      return;
+    }
     const n = sel ? notes.find(([k]) => k === sel)?.[1] : null;
     if (!sel || !n) return;
     const g = q || 1 / 16;
@@ -368,7 +530,6 @@ export function RollView({ peers }: { peers: Peer[] }) {
     };
   };
 
-  const lenBtn = (v: number) => project.setPatternLen(t.id, pat, v);
   const minW = { minWidth: KEYW + 160 } as React.CSSProperties; // never scrolls sideways: the whole pattern is always in view
   // The grid's lines, placed exactly like the notes (same % of the width): a line on every Snap step,
   // a medium one on every beat, a bold one on every bar (X.1)
@@ -386,69 +547,13 @@ export function RollView({ peers }: { peers: Peer[] }) {
     <div className="fwm-rl" style={{ '--fwm-rz': zoom } as React.CSSProperties}>
       <div className="fwm-rtb">
         {patBtns}
-        <RollSettings snap={ws.snap} setSnap={(v) => setWs({ snap: v })} fold={!!ws.fold} keyed={keyed} keyName={keyLabel(key)}
-          setFold={(v) => setWs({ fold: v })} zoom={zoom} setZoom={setZoom} lanes={lanes} setLanes={setLanes}
-          autoLabel={autoSpecs.length > 0 ? `Automation${autoUsed ? ` (${autoUsed})` : ''}` : null} />
+        <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--icon" aria-pressed={boxTool} aria-label="Select notes"
+          data-tip="Select" data-tip-more="Drag a box around notes, then drag one of them: they all move. Without this: Ctrl+drag. Ctrl+click adds one, Ctrl+A all, Ctrl+C / Ctrl+V copy and paste"
+          onClick={() => setBoxTool(!boxTool)}><Icon id="select" /></button>
+        {settings}
       </div>
       {tools && picks}
-      {tools && (
-        <div className="fwm-rtb fwm-rtools">
-        <label>
-          Name
-          <NameInput key={pat} value={info.name} label={`Rename pattern ${info.name}`} maxLength={24} className="fwm-pname"
-            onCommit={(v) => project.renamePattern(t.id, pat, v)} />
-        </label>
-        <span className="fwm-lenbox" role="group" aria-label="Pattern length">
-          Length
-          <button type="button" className="fwm-tb fwm-tb--xs" aria-label="One step shorter" disabled={L <= 1} onClick={() => lenBtn(L - 1)}>−</button>
-          <LenInput key={`${pat}:${L}`} steps={L} onCommit={lenBtn} />
-          <select className="fwm-lensel" aria-label="Length presets (bars)" title={lenLabel(L)}
-            value={L % BAR === 0 && [1, 2, 4, 8, 16, 32].includes(L / BAR) ? String(L / BAR) : ''}
-            onChange={(e) => e.target.value && lenBtn(Number(e.target.value) * BAR)}>
-            <option value="" disabled>{L === BAR ? 'bar' : 'bars'}</option>
-            {[1, 2, 4, 8, 16, 32].map((b) => (
-              <option key={b} value={b}>{b} bar{b > 1 ? 's' : ''}</option>
-            ))}
-          </select>
-          <button type="button" className="fwm-tb fwm-tb--xs" aria-label="One step longer" disabled={L >= MAX_LEN} onClick={() => lenBtn(L + 1)}>+</button>
-        </span>
-        <span className="fwm-grp" role="group" aria-label={`${t.name} direction`}>
-          {DIRS.map(([d, icon, label]) => (
-            <button key={d} type="button" className="fwm-tb fwm-tb--xs" aria-pressed={t.seq.dir === d} aria-label={label} title={`${label} (${t.name})`}
-              onClick={() => project.setSeq(t.id, { dir: d })}>{icon}</button>
-          ))}
-        </span>
-        <span className="fwm-grp" role="group" aria-label={`${t.name} rate`}>
-          {RATES.map(([r, label]) => (
-            <button key={r} type="button" className="fwm-tb fwm-tb--xs" aria-pressed={t.seq.rate === r} aria-label={`Rate ${label}`}
-              onClick={() => project.setSeq(t.id, { rate: r })}>{label}</button>
-          ))}
-        </span>
-        <label>
-          Rec quantize
-          <select value={ws.recQuant} aria-label="Quantize when recording" onChange={(e) => { setWs({ recQuant: e.target.value }); e.target.blur(); }}>
-            {Object.keys(QUANT).map((k) => <option key={k}>{k}</option>)}
-          </select>
-        </label>
-        <button type="button" className="fwm-tb fwm-tb--xs" disabled={!q} onClick={() => project.quantize(t.id, pat, q)}>
-          Quantize notes to {ws.snap}
-        </button>
-        <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--ok" disabled={L * 2 > MAX_LEN}
-          title={L * 2 > MAX_LEN ? 'Already longer than half the longest pattern (32 bars)' : `Twice as long: ${lenLabel(L)} → ${lenLabel(L * 2)}, the notes and automation repeated`}
-          onClick={() => {
-            if (project.duplicatePattern(t.id, pat)) st.toast(`Duplicated ${info.name}: now ${lenLabel(L * 2)}`, { label: 'Undo', run: () => project.undo() });
-          }}>
-          Double length
-        </button>
-        <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--danger"
-          onClick={() => {
-            project.clearPattern(t.id, pat);
-            st.toast(`Cleared ${t.name} · ${info.name}`, { label: 'Undo', run: () => project.undo() });
-          }}>
-          Clear pattern
-        </button>
-        </div>
-      )}
+      {patMenu}
       <div className="fwm-rsc fwm-rsc--roll" ref={rollSc} onScroll={(e) => { if (lanesRef.current) lanesRef.current.scrollLeft = e.currentTarget.scrollLeft; }}>
       <div className="fwm-rsc__in" style={minW}>
       <div ref={prw} className="fwm-prw" style={{ gridTemplateColumns: `${KEYW}px minmax(0,1fr)` }}>
@@ -474,7 +579,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
         <div ref={grid} className="fwm-grid" style={{ height: rows * RH }} tabIndex={0} aria-label={`Piano roll, ${t.name}`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey}
           onDoubleClick={(e) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-note]'); if (el) remove(el.dataset.note!); }}
-          onContextMenu={(e) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-note]'); if (el) { e.preventDefault(); remove(el.dataset.note!); } }}>
+          onContextMenu={(e) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-note]'); if (el) { e.preventDefault(); if (!e.ctrlKey) remove(el.dataset.note!); } }}>
           {pitches.map((m) => {
             const cls = (isBlack(m) ? ' is-b' : '') + (m % 12 === 0 ? ' is-c' : '') + (keyed && !inKey(m, key) ? ' is-out' : '') + (isRoot(m, key) ? ' is-root' : '');
             return <div key={m} data-m={m} className={'fwm-gr' + cls} style={{ height: RH }} />;
@@ -486,7 +591,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
             const playingNow = step >= 0 && Math.floor(n.s) === step;
             return (
               <div key={id} data-note={id} title={`${noteName(n.m)} · start ${n.s} · length ${n.l} · velocity ${Math.round(n.v * 100)}%`}
-                className={'fwm-nt' + (sel === id ? ' is-sel' : '') + (peer ? ' is-peer' : '') + (playingNow ? ' is-hit' : '')}
+                className={'fwm-nt' + (sel === id ? ' is-sel' : '') + (picked.includes(id) ? ' is-picked' : '') + (peer ? ' is-peer' : '') + (playingNow ? ' is-hit' : '')}
                 style={{
                   left: `calc(${(n.s / L) * 100}% + 1px)`, width: `calc(${(n.l / L) * 100}% - 2px)`,
                   top: row * RH + 1, height: RH - 3, opacity: 0.45 + 0.55 * n.v,
@@ -498,6 +603,12 @@ export function RollView({ peers }: { peers: Peer[] }) {
           })}
           {vlines.map(([x, cls]) => <div key={x} className={'fwm-vl ' + cls} style={{ left: `${(x / L) * 100}%` }} />)}
           {step >= 0 && <div className="fwm-phd" style={{ left: `${(step / L) * 100}%` }} />}
+          {box && (
+            <div className="fwm-selbox" aria-hidden="true" style={{
+              left: `${(Math.min(box.x0, box.x1) / L) * 100}%`, width: `${(Math.abs(box.x1 - box.x0) / L) * 100}%`,
+              top: Math.min(box.r0, box.r1) * RH, height: (Math.abs(box.r1 - box.r0) + 1) * RH,
+            }} />
+          )}
         </div>
       </div>
       </div>
@@ -520,34 +631,8 @@ export function RollView({ peers }: { peers: Peer[] }) {
         })}
       </div>
 </>)}
-{lanes === 'auto' && autoSpecs.length > 0 && (<>
-      <div className="fwm-lanehead" style={{ marginLeft: KEYW }}>
-        <span>Automation</span>
-        <select value="" aria-label="Automate a knob" disabled={!autoFree.length} onChange={(e) => { setAdding(e.target.value || null); e.target.blur(); }}>
-          <option value="">+ Automate a knob…</option>
-          {autoFree.map((p) => <option key={p.id} value={p.id}>{autoName(p)}</option>)}
-        </select>
-        <button type="button" className={'fwm-tb fwm-tb--xs' + (sure ? ' is-warn' : '')} disabled={!autoTotal}
-          title={`Every automation lane of ${t.name}, in every pattern (Ctrl+Z brings it back)`}
-          onClick={() => {
-            if (!sure) {
-              setSure(true);
-              setTimeout(() => setSure(false), 4000);
-              return;
-            }
-            setSure(false);
-            setAdding(null);
-            project.clearAllAutomation(t.id);
-          }}
-          onBlur={() => setSure(false)}>
-          {sure ? `Sure? Clear all of ${t.name} (every pattern)` : 'Clear all automation'}
-        </button>
-      </div>
-      {!autoLanes.length && (
-        <p className="fwm-lanenone" style={{ marginLeft: KEYW }}>
-          {autoTotal ? 'No automation in this pattern' : 'No automation yet'}: pick a knob in <b>+ Automate a knob</b>, or turn knobs with Rec + Play.
-        </p>
-      )}
+{lanes === 'auto' && auto.specs.length > 0 && (<>
+      <AutoHead project={project} t={t} a={auto} setAdding={setAdding} style={{ marginLeft: KEYW }} />
       {autoLanes.map(({ p, v: auto }) => (
         <div key={p.id} className="fwm-alane">
           <div className="fwm-lanehead fwm-lanehead--lane" style={{ marginLeft: KEYW }}>
@@ -577,19 +662,19 @@ export function RollView({ peers }: { peers: Peer[] }) {
 
 /** Pattern length, typed in bars (1.5 = a bar and a half; steps are 1/16 of a bar). Enter or leaving the
  *  field applies it; Escape puts it back. */
-function LenInput({ steps, onCommit }: { steps: number; onCommit(steps: number): void }) {
+function LenInput({ steps, max = MAX_LEN, onCommit }: { steps: number; max?: number; onCommit(steps: number): void }) {
   const shown = String(Math.round((steps / BAR) * 1000) / 1000);
   const [v, setV] = useState(shown);
   const commit = () => {
     const bars = Number(v.replace(',', '.'));
     if (!Number.isFinite(bars) || bars <= 0) return setV(shown);
-    const n = Math.max(1, Math.min(MAX_LEN, Math.round(bars * BAR)));
+    const n = Math.max(1, Math.min(max, Math.round(bars * BAR)));
     if (n !== steps) onCommit(n);
     else setV(shown);
   };
   return (
     <input className="fwm-lenin" inputMode="decimal" aria-label="Pattern length in bars" value={v} size={4}
-      title="Length in bars (1.5 = a bar and a half; up to 32)"
+      title={`Length in bars (1.5 = a bar and a half; up to ${max / BAR})`}
       onChange={(e) => setV(e.target.value)} onBlur={commit}
       onKeyDown={(e) => {
         if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
@@ -604,7 +689,7 @@ function LenInput({ steps, onCommit }: { steps: number; onCommit(steps: number):
 /** ⚙ in the Piano roll's toolbar (#14): the view's own settings (Snap, Fold, zoom, Lanes), so the toolbar keeps
  *  one row: 🗑 + Pattern ▾ ⚙. They change how you see and edit, not the pattern (that's the Pattern menu). */
 function RollSettings(p: {
-  snap: string; setSnap(v: string): void; fold: boolean; setFold(v: boolean): void; keyed: boolean; keyName: string;
+  drums?: boolean; snap: string; setSnap(v: string): void; fold: boolean; setFold(v: boolean): void; keyed: boolean; keyName: string;
   zoom: number; setZoom(z: number): void; lanes: 'none' | 'vel' | 'auto'; setLanes(v: 'none' | 'vel' | 'auto'): void; autoLabel: string | null;
 }) {
   const pop = usePop();
@@ -612,9 +697,10 @@ function RollSettings(p: {
   return (
     <div className="fwm-pop" ref={pop.box}>
       <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--icon" aria-haspopup="dialog" aria-expanded={pop.open} aria-label="Piano roll settings"
-        data-tip="Settings" data-tip-more="Snap, fold to the song key, zoom, lanes" onClick={() => pop.setOpen(!pop.open)}><Icon id="gear" /></button>
+        data-tip="Settings" data-tip-more={p.drums ? 'Zoom, lanes' : 'Snap, fold to the song key, zoom, lanes'} onClick={() => pop.setOpen(!pop.open)}><Icon id="gear" /></button>
       {pop.open && (
         <div className="fwm-popbox fwm-rset" style={pop.fixedAt(pop.box.current, 260)} role="dialog" aria-label="Piano roll settings">
+          {!p.drums && (<>
           <span className="fwm-rset__k">Snap</span>
           <select value={p.snap} aria-label="Snap when editing" autoFocus onChange={(e) => p.setSnap(e.target.value)}>
             {Object.keys(QUANT).map((k) => <option key={k}>{k}</option>)}
@@ -624,10 +710,12 @@ function RollSettings(p: {
             data-tip={p.keyed ? `Only the notes in ${p.keyName}` : 'Pick a song key first (top bar)'} onClick={() => p.setFold(!p.fold)}>
             {p.fold && p.keyed ? 'On' : 'Off'}
           </button>
+          </>)}
           <span className="fwm-rset__k">Zoom</span>
           <span className="fwm-zoom" role="group" aria-label="Zoom the Piano roll">
             <button type="button" className="fwm-zoom__b" aria-label="Zoom out" disabled={zi <= 0} onClick={() => p.setZoom(ZOOMS[Math.max(0, zi - 1)])}>−</button>
-            <span className="fwm-zoom__v" data-tip="Key size" data-tip-more="100% shows 2 octaves, 300% 8 keys; the whole pattern always fits across">
+            <span className="fwm-zoom__v" data-tip={p.drums ? 'Row size' : 'Key size'}
+              data-tip-more={p.drums ? 'Taller pad rows; they always fill the view' : '100% shows 2 octaves, 300% 8 keys; the whole pattern always fits across'}>
               <Icon id="search" />{Math.round(p.zoom * 100)}%</span>
             <button type="button" className="fwm-zoom__b" aria-label="Zoom in" disabled={zi >= ZOOMS.length - 1} onClick={() => p.setZoom(ZOOMS[Math.min(ZOOMS.length - 1, zi + 1)])}>+</button>
           </span>

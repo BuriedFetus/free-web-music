@@ -160,7 +160,7 @@
 .fwm-ph .fwm-ib { width: 32px; height: 32px; }
 .fwm-ph .fwm-instbtn { height: 32px; }
 /* the corner each view keeps free for it */
-.fwm-pane .fwm-rl > .fwm-rtb:first-child { padding-left: calc(var(--fwm-ph-w) + 4px); min-height: var(--fwm-ph-b, 46px); box-sizing: border-box; } /* the keys start below the badge */
+.fwm-pane .fwm-rl > .fwm-rtb:first-child, .fwm-pane .fwm-rl > .fwm-dg > .fwm-rtb:first-child { padding-left: calc(var(--fwm-ph-w) + 4px); min-height: var(--fwm-ph-b, 46px); box-sizing: border-box; } /* the keys start below the badge */
 /* Views without an instrument keep the badge's corner free without an empty row (round 8): their first line (Scope's
    bar, the manual's title / page row) starts right of the badge; Mixer and Effects keep a column under it. */
 .fwm-badgecol { padding-left: calc(var(--fwm-ph-w) + 8px); height: 100%; box-sizing: border-box; }
@@ -327,6 +327,8 @@
 .fwm-nt { position: absolute; border-radius: 3px; background: var(--fwm-note); box-shadow: 0 0 calc(8px * var(--fwm-glow)) color-mix(in srgb, var(--fwm-note) 45%, transparent); cursor: grab; z-index: 2; }
 .fwm-nt::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: ew-resize; background: rgba(0,0,0,.25); border-radius: 0 3px 3px 0; }
 .fwm-nt.is-sel { outline: 2px solid var(--fwm-roll-ink); outline-offset: 1px; }
+.fwm-nt.is-picked { box-shadow: 0 0 0 2px var(--fwm-me), 0 0 calc(8px * var(--fwm-glow)) var(--fwm-me); }
+.fwm-selbox { position: absolute; z-index: 3; border: 1px dashed var(--fwm-me); background: color-mix(in srgb, var(--fwm-me) 14%, transparent); pointer-events: none; }
 .fwm-nt.is-hit { filter: brightness(1.5); }
 .fwm-nt.is-peer { outline: 2px solid var(--fwm-who, var(--fwm-peer)); outline-offset: 1px; }
 .fwm-phd { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--fwm-roll-ink); pointer-events: none; z-index: 3; }
@@ -386,10 +388,14 @@
 .fwm-confirm p { margin: 0 0 8px; }
 
 /* drum grid (Piano roll panel, for drum machines) */
-.fwm-dg { display: flex; flex-direction: column; gap: 6px; }
-.fwm-dg__len { font-weight: 700; }
-.fwm-dg__rows { display: grid; gap: 6px; min-width: max-content; }
+.fwm-dg { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; }
+/* The pad rows share the panel's height (never thinner than 22 px × ⚙ zoom: then it scrolls); lanes sit under them */
+.fwm-dg__sc { flex: 1 1 0; min-height: 0; overflow: auto; }
+.fwm-dg__rows { display: grid; gap: 6px; min-width: max-content; min-height: 100%; box-sizing: border-box;
+  grid-template-rows: repeat(8, minmax(calc(22px * var(--fwm-rz, 1.5)), 1fr)); grid-auto-rows: auto; }
 .fwm-dg__row { display: grid; grid-template-columns: 118px 66px minmax(var(--w), 1fr) 118px; gap: 8px; align-items: center; }
+.fwm-dg__row > .fwm-dg__cells { align-self: stretch; }
+.fwm-dg .fwm-lanehead { margin-top: 2px; }
 .fwm-dg__row.is-off .fwm-dg__cells { opacity: .35; }
 .fwm-dg__name { min-height: 34px; border: 0; border-radius: 8px; background: var(--fwm-roll2); color: var(--fwm-roll-ink); text-align: left; padding: 0 10px; cursor: pointer; font-weight: 700; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fwm-dg__name.is-sel { box-shadow: inset 0 0 0 2px var(--fwm-note); }
@@ -398,7 +404,7 @@
 .fwm-dg__ms .is-m[aria-pressed=true] { background: var(--fwm-roll-ink); color: var(--fwm-roll-deep); }
 .fwm-dg__ms .is-s[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-on-note); }
 .fwm-dg__cells, .fwm-dg__vbars { display: grid; grid-template-columns: repeat(var(--cols), minmax(18px, 1fr)); gap: 3px; }
-.fwm-dc { position: relative; height: 34px; border: 0; border-radius: 5px; cursor: pointer; background: color-mix(in srgb, var(--fwm-roll-ink) 12%, var(--fwm-roll2)); padding: 0; color: var(--fwm-roll-ink); font: 700 11px/1 var(--fwm-font-ui); }
+.fwm-dc { position: relative; height: 100%; min-height: 24px; border: 0; border-radius: 5px; cursor: pointer; background: color-mix(in srgb, var(--fwm-roll-ink) 12%, var(--fwm-roll2)); padding: 0; color: var(--fwm-roll-ink); font: 700 11px/1 var(--fwm-font-ui); }
 .fwm-dc.is-beat { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--fwm-roll-ink) 35%, transparent); }
 .fwm-dc.is-on { background: linear-gradient(to top, var(--fwm-note) calc(var(--v) * 100%), color-mix(in srgb, var(--fwm-note) 30%, var(--fwm-roll2)) 0); }
 .fwm-dc.is-acc::after { content: ""; position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--fwm-roll-ink); box-shadow: 0 0 0 2px var(--fwm-roll-deep); }
@@ -414,6 +420,7 @@
 .fwm-dg__vbars { height: 64px; background: var(--fwm-roll-deep); border-radius: 6px; padding: 3px; touch-action: none; cursor: ns-resize; }
 .fwm-dg__vb { position: relative; border-radius: 3px; background: color-mix(in srgb, var(--fwm-roll-ink) 6%, transparent); }
 .fwm-dg__vb i { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 3px; background: var(--fwm-note); }
+.fwm-dg__vb.is-auto i { background: var(--fwm-mod); }
 .fwm-dg__vb.is-acc i { box-shadow: inset 0 3px 0 var(--fwm-roll-ink); }
 /* the TRACK queued to play when the playing one ends */
 .fwm-arow.is-next .fwm-tl { box-shadow: inset 0 0 0 2px var(--fwm-note); }
@@ -571,6 +578,11 @@
 .fwm-insts__confirm span { display: flex; gap: 6px; }
 .fwm-insts__confirm button { min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); font: 600 13px var(--fwm-font-ui); cursor: pointer; }
 .fwm-insts__confirm button.is-danger { background: var(--fwm-rec); border-color: var(--fwm-rec); color: var(--fwm-on-rec); }
+.fwm-swapsave { display: grid; gap: 8px; min-width: 240px; }
+.fwm-swapsave input { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); font: 15px var(--fwm-font-ui); }
+.fwm-swapsave > span { display: flex; gap: 6px; }
+.fwm-swapsave > span button { flex: 1; min-height: 36px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); cursor: pointer; }
+.fwm-swapsave > span button.is-go { background: var(--fwm-me); border-color: var(--fwm-me); color: var(--fwm-on-me); }
 .fwm-insts .fwm-addmenu { position: static; width: auto; max-height: min(60vh, 480px); box-shadow: none; border: 0; padding: 0; background: none; }
 .fwm-addmenu { position: fixed; z-index: 50; width: min(360px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow: auto; padding: 8px;
   border-radius: calc(12px * var(--fwm-round)); background: var(--fwm-bg); color: var(--fwm-ink); border: 1px solid var(--fwm-line);

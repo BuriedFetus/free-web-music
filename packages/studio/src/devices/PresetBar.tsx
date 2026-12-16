@@ -6,6 +6,7 @@ import type { DeviceStore } from '../model/deviceStore';
 import { defaultPresetCache, type PresetCache } from '../model/myPresets';
 import { usePrimitives } from '../theme/Theme';
 import type { DeviceHost } from './basalt/Basalt';
+import { noteMineLoaded } from './soundEdited';
 
 export interface PresetBarProps {
   /** Instrument id ('basalt', 'geode'…): presets are kept per instrument. */
@@ -49,7 +50,10 @@ export function PresetBar({ device, store, host, factory, factoryIx, edited, loa
   // someone (or this person) picked a factory preset: no saved one is loaded any more
   const lastIx = useRef(factoryIx);
   useEffect(() => {
-    if (lastIx.current !== factoryIx) setCur(null);
+    if (lastIx.current !== factoryIx) {
+      setCur(null);
+      noteMineLoaded(store, null);
+    }
     lastIx.current = factoryIx;
   }, [factoryIx]);
 
@@ -64,11 +68,13 @@ export function PresetBar({ device, store, host, factory, factoryIx, edited, loa
     const kept = Object.fromEntries(keep.filter((k) => now[k] != null).map((k) => [k, now[k]]));
     store.load({ params: { ...p.params, ...kept }, routes: p.routes }, store.getState().preset);
     setCur(p.id);
+    noteMineLoaded(store, { name: p.name, params: p.params });
   };
   const go = (i: number) => {
     const k = ((i % n) + n) % n;
     if (k < F) {
       setCur(null);
+      noteMineLoaded(store, null);
       loadFactory(k);
     } else loadMine(mine[k - F]);
   };
@@ -94,11 +100,13 @@ export function PresetBar({ device, store, host, factory, factoryIx, edited, loa
     const nm = name.trim() || 'My ' + noun;
     const p = await cache.save(device, { id, name: nm.slice(0, 32), ...snapshot() });
     setCur(p.id);
+    noteMineLoaded(store, { name: p.name, params: p.params });
     setOpen(false);
   };
   const del = async (p: UserPreset) => {
     await cache.remove(device, p.id);
     setCur(null);
+    noteMineLoaded(store, null);
     setOpen(false);
   };
   const openSave = () => {

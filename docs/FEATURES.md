@@ -64,12 +64,14 @@ than one place (see [Duplicates](#duplicates)).
 | Action | Where on screen | Code |
 |---|---|---|
 | Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement **+** after the last instrument head opens that same list in the Device panel; Library chapter: + icon ("Add X to the song") | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
+| Swap an instrument for another | Device / Piano roll header: the instrument icon → **⇄** tile (beside [+]) → the same list as Add, "Swap X for…". Keeps the track, its patterns and notes (velocity too), places in the song, mixer, mute and a chosen name; knob automation and a Geode tape go. If the sound was edited: "Save the sound?" (name, 💾 save then swap, ⇄ swap without saving, ✕ keep). Undo in the toast | `swapInstrument` (studio/AddInstrument.tsx) → `project.swapDevice`; "edited?" for every instrument: `devices/soundEdited.ts` (reuses the preset cache's save, like 💾) |
 | Remove an instrument | Song arrangement instrument head ×; instrument icon → **right-click a tile** (or Del), "Remove X?" Remove / Keep | `removeInstrument` (AddInstrument.tsx), shared by both, Undo in the toast |
 | Choose which instrument the panels show ⚠ | Song arrangement instrument head; Device and Piano roll header: the instrument icon → its tiles; Mixer channel name | all set `ws.track` (`setWs({ track })`); the icon and tiles are `InstPicker` (studio/AddInstrument.tsx) |
 | Rename an instrument | Song arrangement pencil icon or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
 | Mute | Song arrangement instrument head (speaker icon); Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
 | Sends to Reverb / Delay | SEND knobs on the instruments the designer picked (UI rule 3): Basalt under Output, Garnet in its top strip; Opal at the end of MOTION, Quartz at the end of PLAY, Flint in its header row (round 11, #19); Geode never (its door in the room is the sends); VA_BEER never (each drinker's stomach, heart and brain are its effects) | `devices/Sends.tsx` → `project.setMix` (via DeviceView `host.sends`); which instruments show them: registry `sendKnobs`, drawn by `devices/Shell.tsx` |
+| Flint pad sound | Flint, right side "Pad n sound": Drum, Character, then two knob rows: Tune / Decay / Tone / Level and **EQ** (tilt: left darker, right brighter) / **Filter** (left low-pass, middle Off, right high-pass; reads LP / Off / HP) / **Crunch** / **Bit** (0 = off). Each pad has its own; a kit resets them. Digital no longer has a fixed 5-bit crush (only half rate): Bit adds grit | `devices/flint/Flint.tsx`; engine `devices/flint.rs` `Chain` (per pad, every block) |
 | Sound settings (knobs) | Device panel | each `devices/<id>/`; stored per track by `model/deviceStore.ts`, synced by `engine/useDeviceSync.ts` |
 | Presets (factory + my saved ones) | One preset icon on each instrument (its menu: ‹ name ›, 💾 Save, my presets); Geode and VA_BEER: the dock's first / last icon | `devices/PresetBar.tsx`, `model/myPresets.ts`; the host keeps them (`PresetLibrary`) |
 | Modulation (LFO → knob) | Basalt, Opal, Quartz | `devices/ModRow.tsx` |
@@ -99,15 +101,16 @@ than one place (see [Duplicates](#duplicates)).
 | Action | Where on screen | Code |
 |---|---|---|
 | Draw, move, resize, delete notes | Piano roll grid; arrows, Shift+arrows, Delete | RollView.tsx → `project.addNote` / `updateNote` / `deleteNote` |
-| Steps on drums | Piano roll's drum grid (every pad); Flint at full size: the selected pad's steps in the selected TRACK's pattern, under its sound, numbered 1–16; click = on / off, drag up / down = velocity (the red fills the step that far; the same note the grid's velocity lane edits) (#17, reuses the grid's `drawStep`, via `host.steps`) | DrumGrid.tsx `drawStep`; DeviceView `host.steps`; Flint `PadSteps` |
-| Velocity | Lane under the roll / grid | RollView.tsx, DrumGrid.tsx |
-| Automation lanes | "Automate a knob" under the roll; knob moves while Rec + Play | `project.setAutomation` (recording: DeviceView) |
-| Snap, fold to key, zoom, which lanes show | Piano roll toolbar: ⚙ (a pop-up; the toolbar is one row: 🗑 + Pattern ▾ ⚙, #14). The "How the Piano roll works" text ⚠ removed (rule 2) | RollView.tsx `RollSettings`: `ws.snap`, `ws.fold`; zoom and lanes are per browser |
+| Select notes, move them together, copy / paste | Piano roll: Ctrl+drag a box, Ctrl+click adds one, Ctrl+A all; the **⬚** icon in the toolbar does the box without Ctrl (touch screens). Drag one picked note: they all move, stopping at the pattern's edges. Ctrl+C / Ctrl+V (one clipboard for every pattern and instrument in the tab; same pattern: pasted right after the copied notes) | RollView.tsx (`picked`, `boxTool`, `copy` / `paste`) → `project.updateNote` / `addNote`, one undo step |
+| Steps on drums | Piano roll's drum grid (every pad); tools Draw ✎ / Accent > / Roll ⦀ in the toolbar row (icons, 2026-12-13: the Name row, word buttons and help paragraph ⚠ removed). ⚠ Flint's own step pads (#17, `host.steps`, `PadSteps`) were removed 2026-12-06: the user wanted the room for sound knobs (see Flint pad sound) | DrumGrid.tsx `drawStep` |
+| Velocity | Lane under the roll / grid, shown by ⚙ Lanes (drum grid: the selected pad row) | RollView.tsx, DrumGrid.tsx |
+| Automation lanes | "Automate a knob" under the roll or the drum grid (every knob of the instrument, LFO target or not: Garnet and Flint's pad knobs too); knob moves while Rec + Play | `project.setAutomation`; list + header shared: `views/AutoLanes.tsx` (recording: DeviceView) |
+| Snap, fold to key, zoom, which lanes show | Piano roll toolbar: ⚙ (drum grid: the same ⚙ with zoom = row size and lanes; no Snap / Fold) (a pop-up; the toolbar is one row: 🗑 + Pattern ▾ ⚙, #14). The "How the Piano roll works" text ⚠ removed (rule 2) | RollView.tsx `RollSettings`: `ws.snap`, `ws.fold`; zoom and lanes are per browser |
 | Quantize when recording | Piano roll "Pattern ▾" | `ws.recQuant` |
-| Rename, length, direction, rate | Piano roll "Pattern ▾" | `project.renamePattern`, `setPatternLen`, `setSeq` |
-| Duplicate (doubles the length) | Piano roll "Pattern ▾" | `project.duplicatePattern`. Not the same as "⧉ Copy" (a new pattern): similar names |
+| Rename, length, direction, rate | Piano roll "Pattern ▾", the same menu for the drum grid (Length: − / + one bar, the field takes any length in bars, e.g. 1.5; drums: sets every pad row, up to 4 bars) | `project.renamePattern`, `setPatternLen` (drums `setDrumLen`), `setSeq` |
+| Duplicate (doubles the length) | Piano roll "Pattern ▾" (drums: each pad row doubles on its own) | `project.duplicatePattern`. Not the same as "⧉ Copy" (a new pattern): similar names |
 | Quantize existing notes | Piano roll "Pattern ▾" | `project.quantize` |
-| Clear | Piano roll "Pattern ▾"; Flint grid | `project.clearPattern` |
+| Clear | Piano roll "Pattern ▾" (drum grid too: its own Clear button ⚠ removed) | `project.clearPattern` |
 | Per-pad row length, mute, solo | Flint grid | DrumGrid.tsx → `project.setRowLen` |
 
 ## Mixer, effects, scope

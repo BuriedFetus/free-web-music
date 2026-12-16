@@ -578,6 +578,45 @@ export class Project {
     this.stores.delete(id);
   }
 
+  /**
+   * Swap the instrument a track plays for another (`manifest`, starting on `init`, its preset `preset`). Everything
+   * but the sound stays: the patterns and their notes (velocity is on each note), the places in the song, the mixer,
+   * mute and the sequencer settings. Knob automation goes (it belonged to the old knobs), so does a Geode tape. A name
+   * nobody chose (`oldBase`, the old instrument's name: "Basalt", "Basalt 2") becomes the new instrument's; a chosen name stays. One undo step.
+   * The track gets a new Y.Map under the same id, so every device store and engine slot (here and at every peer's)
+   * is rebuilt for the new instrument, the way an undone removal is.
+   */
+  swapDevice(id: string, manifest: DeviceManifest, init?: { params?: Record<string, number>; routes?: Route[] }, preset = 0, oldBase = ''): boolean {
+    const old = this.tracksMap.get(id);
+    if (!old || old.get('device') === manifest.id) return false;
+    const oldName = old.get('name') as string;
+    const auto = !!oldBase && new RegExp(`^${oldBase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}( \\d+)?$`).test(oldName);
+    this.action(() => {
+      const sameKind = this.tracks().filter((t) => t.id !== id && t.device === manifest.id).length;
+      const t = new Y.Map<unknown>();
+      t.set('device', manifest.id);
+      t.set('name', auto ? manifest.name + (sameKind ? ' ' + (sameKind + 1) : '') : oldName);
+      t.set('preset', preset);
+      const seq = new Y.Map<unknown>();
+      for (const [k, v] of Object.entries({ ...DEFAULT_SEQ, ...((old.get('seq') as Y.Map<unknown>).toJSON()) })) seq.set(k, v);
+      t.set('seq', seq);
+      const params = new Y.Map<number>();
+      for (const [k, v] of Object.entries({ ...defaults(manifest), ...init?.params })) params.set(k, v);
+      t.set('params', params);
+      const routes = new Y.Array<Route>();
+      routes.push((init?.routes ?? []).filter((r) => canRoute(manifest, r.src, r.target)).slice(0, MAX_ROUTES));
+      t.set('routes', routes);
+      const pats = new Y.Array<string>();
+      const ids = (old.get('pats') as Y.Array<string>).toArray();
+      pats.push(ids);
+      t.set('pats', pats);
+      for (const k of MIX_KEYS) if (old.get('mix.' + k) != null) t.set('mix.' + k, old.get('mix.' + k));
+      for (const p of ids) this.autoMap(id, p)?.clear();
+      this.tracksMap.set(id, t);
+    });
+    this.stores.delete(id);
+    return true;
+  }
   /** Rename a track (the name shows on the device, the sequencer and the tabs). Blank names are ignored. */
   renameTrack(id: string, name: string) {
     const n = name.trim().slice(0, 40);
@@ -677,6 +716,17 @@ export class Project {
       p.set('len', Math.max(...cur));
     });
   }
+  /** Drum patterns: every pad row the same length (1…MAX_ROW), following the pattern length again. One undo step. */
+  setDrumLen(track: string, pat: string, len: number) {
+    const p = this.patMap(track, pat);
+    if (!p) return;
+    const v = Math.max(1, Math.min(MAX_ROW, Math.round(len)));
+    if (!p.get('lens') && p.get('len') === v) return;
+    this.action(() => {
+      p.delete('lens');
+      p.set('len', v);
+    });
+  }
   private autoMap(track: string, pat: string) {
     return this.patMap(track, pat)?.get('auto') as Y.Map<number> | undefined;
   }
@@ -754,8 +804,17 @@ export class Project {
     const a = this.autoMap(track, pat);
     const len = this.patternInfo(track, pat)?.len;
     if (!p || !m || len == null || len * 2 > MAX_LEN) return false;
+    // Drum rows with their own lengths: each row doubles on its own (its hits copied one row-length later).
+    const lens = p.get('lens') as Y.Map<number> | undefined;
+    const rows = lens ? this.rowLens(track, pat) : null;
+    if (rows && rows.some((l) => l * 2 > MAX_ROW)) return false;
     this.action(() => {
-      for (const n of [...m.values()]) if (n.s < len) m.set(uid('n'), clampNote({ ...n, s: n.s + len }));
+      for (const n of [...m.values()]) {
+        const i = n.m - PAD_NOTE;
+        const L = rows && i >= 0 && i < PADS ? rows[i] : len;
+        if (n.s < L) m.set(uid('n'), clampNote({ ...n, s: n.s + L }));
+      }
+      rows?.forEach((l, i) => lens!.set(String(i), l * 2));
       if (a)
         for (const [k, v] of [...a.entries()]) {
           const [param, step] = k.split('@');

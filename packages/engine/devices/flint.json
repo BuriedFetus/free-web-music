@@ -4,7 +4,7 @@
  "kind": "instrument",
  "version": 1,
  "voices": "8 pads, one voice each",
- "description": "Drum machine: 8 pads, each any of 8 drum types in one of 4 characters (Analog, Digital, Noise, Vintage), with Tune, Decay, Tone and Level. A Closed hat chokes ringing Open hats.",
+ "description": "Drum machine: 8 pads, each any of 8 drum types in one of 4 characters (Analog, Digital, Noise, Vintage), with Tune, Decay, Tone and Level, and its own EQ (tilt), Filter (low-pass left, high-pass right), Crunch and Bit. A Closed hat chokes ringing Open hats.",
  "params": [
   {
    "id": "p1.type",
@@ -75,6 +75,50 @@
    "section": "pad1",
    "type": "float",
    "default": 0.8,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p1.tilt",
+   "label": "EQ",
+   "section": "pad1",
+   "type": "float",
+   "default": 0.5,
+   "unit": "dB",
+   "map": "lin",
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "p1.filter",
+   "label": "Filter",
+   "section": "pad1",
+   "type": "float",
+   "default": 0.5,
+   "unit": "lphp",
+   "map": "lin",
+   "min": -100,
+   "max": 100
+  },
+  {
+   "id": "p1.crunch",
+   "label": "Crunch",
+   "section": "pad1",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p1.bit",
+   "label": "Bit",
+   "section": "pad1",
+   "type": "float",
+   "default": 0,
    "unit": "%",
    "map": "lin",
    "min": 0,
@@ -155,6 +199,50 @@
    "max": 100
   },
   {
+   "id": "p2.tilt",
+   "label": "EQ",
+   "section": "pad2",
+   "type": "float",
+   "default": 0.5,
+   "unit": "dB",
+   "map": "lin",
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "p2.filter",
+   "label": "Filter",
+   "section": "pad2",
+   "type": "float",
+   "default": 0.5,
+   "unit": "lphp",
+   "map": "lin",
+   "min": -100,
+   "max": 100
+  },
+  {
+   "id": "p2.crunch",
+   "label": "Crunch",
+   "section": "pad2",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p2.bit",
+   "label": "Bit",
+   "section": "pad2",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
    "id": "p3.type",
    "label": "Drum",
    "section": "pad3",
@@ -223,6 +311,50 @@
    "section": "pad3",
    "type": "float",
    "default": 0.8,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p3.tilt",
+   "label": "EQ",
+   "section": "pad3",
+   "type": "float",
+   "default": 0.5,
+   "unit": "dB",
+   "map": "lin",
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "p3.filter",
+   "label": "Filter",
+   "section": "pad3",
+   "type": "float",
+   "default": 0.5,
+   "unit": "lphp",
+   "map": "lin",
+   "min": -100,
+   "max": 100
+  },
+  {
+   "id": "p3.crunch",
+   "label": "Crunch",
+   "section": "pad3",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p3.bit",
+   "label": "Bit",
+   "section": "pad3",
+   "type": "float",
+   "default": 0,
    "unit": "%",
    "map": "lin",
    "min": 0,
@@ -303,6 +435,50 @@
    "max": 100
   },
   {
+   "id": "p4.tilt",
+   "label": "EQ",
+   "section": "pad4",
+   "type": "float",
+   "default": 0.5,
+   "unit": "dB",
+   "map": "lin",
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "p4.filter",
+   "label": "Filter",
+   "section": "pad4",
+   "type": "float",
+   "default": 0.5,
+   "unit": "lphp",
+   "map": "lin",
+   "min": -100,
+   "max": 100
+  },
+  {
+   "id": "p4.crunch",
+   "label": "Crunch",
+   "section": "pad4",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p4.bit",
+   "label": "Bit",
+   "section": "pad4",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
    "id": "p5.type",
    "label": "Drum",
    "section": "pad5",
@@ -371,6 +547,50 @@
    "section": "pad5",
    "type": "float",
    "default": 0.8,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p5.tilt",
+   "label": "EQ",
+   "section": "pad5",
+   "type": "float",
+   "default": 0.5,
+   "unit": "dB",
+   "map": "lin",
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "p5.filter",
+   "label": "Filter",
+   "section": "pad5",
+   "type": "float",
+   "default": 0.5,
+   "unit": "lphp",
+   "map": "lin",
+   "min": -100,
+   "max": 100
+  },
+  {
+   "id": "p5.crunch",
+   "label": "Crunch",
+   "section": "pad5",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p5.bit",
+   "label": "Bit",
+   "section": "pad5",
+   "type": "float",
+   "default": 0,
    "unit": "%",
    "map": "lin",
    "min": 0,
@@ -451,6 +671,50 @@
    "max": 100
   },
   {
+   "id": "p6.tilt",
+   "label": "EQ",
+   "section": "pad6",
+   "type": "float",
+   "default": 0.5,
+   "unit": "dB",
+   "map": "lin",
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "p6.filter",
+   "label": "Filter",
+   "section": "pad6",
+   "type": "float",
+   "default": 0.5,
+   "unit": "lphp",
+   "map": "lin",
+   "min": -100,
+   "max": 100
+  },
+  {
+   "id": "p6.crunch",
+   "label": "Crunch",
+   "section": "pad6",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p6.bit",
+   "label": "Bit",
+   "section": "pad6",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
    "id": "p7.type",
    "label": "Drum",
    "section": "pad7",
@@ -525,6 +789,50 @@
    "max": 100
   },
   {
+   "id": "p7.tilt",
+   "label": "EQ",
+   "section": "pad7",
+   "type": "float",
+   "default": 0.5,
+   "unit": "dB",
+   "map": "lin",
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "p7.filter",
+   "label": "Filter",
+   "section": "pad7",
+   "type": "float",
+   "default": 0.5,
+   "unit": "lphp",
+   "map": "lin",
+   "min": -100,
+   "max": 100
+  },
+  {
+   "id": "p7.crunch",
+   "label": "Crunch",
+   "section": "pad7",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p7.bit",
+   "label": "Bit",
+   "section": "pad7",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
    "id": "p8.type",
    "label": "Drum",
    "section": "pad8",
@@ -593,6 +901,50 @@
    "section": "pad8",
    "type": "float",
    "default": 0.8,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p8.tilt",
+   "label": "EQ",
+   "section": "pad8",
+   "type": "float",
+   "default": 0.5,
+   "unit": "dB",
+   "map": "lin",
+   "min": -12,
+   "max": 12
+  },
+  {
+   "id": "p8.filter",
+   "label": "Filter",
+   "section": "pad8",
+   "type": "float",
+   "default": 0.5,
+   "unit": "lphp",
+   "map": "lin",
+   "min": -100,
+   "max": 100
+  },
+  {
+   "id": "p8.crunch",
+   "label": "Crunch",
+   "section": "pad8",
+   "type": "float",
+   "default": 0,
+   "unit": "%",
+   "map": "lin",
+   "min": 0,
+   "max": 100
+  },
+  {
+   "id": "p8.bit",
+   "label": "Bit",
+   "section": "pad8",
+   "type": "float",
+   "default": 0,
    "unit": "%",
    "map": "lin",
    "min": 0,

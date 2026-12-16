@@ -177,3 +177,44 @@ fn the_rack_can_host_flint() {
     assert!(rack.add_device(1, DeviceKind::Basalt));
     assert_eq!(rack.device(0).unwrap().param_count(), p::COUNT);
 }
+
+#[test]
+fn the_pad_chain_eq_filter_crunch_bit() {
+    let hit = |t: usize, set: &[(usize, f32)]| {
+        let mut f = flint();
+        set_pad(&mut f, 0, t, 0);
+        for &(k, v) in set {
+            f.set_param(k, v);
+        }
+        f.note_on(36, 0.9);
+        let x = render(&mut f, (FS * 4.0) as usize);
+        assert!(x.iter().all(|v| v.is_finite() && v.abs() <= 1.0), "{} {set:?}: out of bounds", TYPES[t]);
+        assert!(!f.active() && rms(&x[x.len() - 4800..]) < 1e-4, "{} {set:?}: does not end", TYPES[t]);
+        x
+    };
+    let differ = |a: &[f32], b: &[f32]| {
+        let d: Vec<f32> = a.iter().zip(b).map(|(x, y)| x - y).collect();
+        rms(&d[..9600]) / rms(&a[..9600]).max(1e-6)
+    };
+    for t in 0..8 {
+        let clean = hit(t, &[]);
+        // the middle of EQ and Filter is "off": exactly the same sound
+        assert_eq!(clean, hit(t, &[(p::TILT, 0.5), (p::FILTER, 0.5)]), "{}: middle not neutral", TYPES[t]);
+        for (k, v, name) in [(p::TILT, 0.0, "EQ dark"), (p::TILT, 1.0, "EQ bright"), (p::FILTER, 0.15, "low-pass"), (p::FILTER, 0.85, "high-pass"),
+            (p::CRUNCH, 1.0, "Crunch"), (p::BIT, 1.0, "Bit")] {
+            let x = hit(t, &[(k, v)]);
+            let rel = differ(&clean, &x);
+            assert!(rel > 0.05, "{} {name}: no audible change ({rel:.3})", TYPES[t]);
+            println!("{:>10} {name:<9} change {rel:.2}  rms {:.3} (clean {:.3})", TYPES[t], rms(&x[..9600]), rms(&clean[..9600]));
+        }
+        // Crunch keeps the level about even (within ±6 dB)
+        let r = rms(&hit(t, &[(p::CRUNCH, 1.0)])[..9600]) / rms(&clean[..9600]);
+        assert!((0.5..2.0).contains(&r), "{}: Crunch changes the level too much (×{r:.2})", TYPES[t]);
+    }
+    // every knob at both ends at once: still bounded and ends
+    for t in 0..8 {
+        for &(tl, fl) in &[(0.0, 0.0), (1.0, 1.0)] {
+            hit(t, &[(p::TILT, tl), (p::FILTER, fl), (p::CRUNCH, 1.0), (p::BIT, 1.0)]);
+        }
+    }
+}

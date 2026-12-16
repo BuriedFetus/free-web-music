@@ -29,8 +29,8 @@ pushed yet. Open: the checker's planted self-test depends on the last instrument
   panel scrolls past that. No "?" help.
 - SEND on Opal, Quartz and Flint too (registry `sendKnobs`; `<Shell sendsInFace>` + `<ShellSends />` puts them
   inside the face).
-- Flint at full size shows the selected pad's steps in the selected TRACK's pattern (`DeviceHost.steps`, the same
-  `drawStep` as the drum grid): click toggles, drag up / down sets velocity, the red fill shows it.
+- Flint at full size showed the selected pad's steps (`DeviceHost.steps`); removed 2026-12-06 for per-pad EQ /
+  Filter / Crunch / Bit knobs (user's call: beats are drawn in the Piano roll's drum grid).
 Checks: `?e2e=check` 65/65 at 1024×768 and 1920×1080, 141 unit tests, the single-tab roles. The two-tab roles
 (a/b, ta/tb, ga/gb) were not re-run on step 2.
 **Next:** step 3 (#33): generate an instrument from `docs/INSTRUMENT-CONTRACT.md` alone. Before it: P6 (preferred

@@ -87,6 +87,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'garnet') return runGarnet(p, engineRef, ok, out);
   if (role === 'opal') return runOpal(p, engineRef, ok, out);
   if (role === 'quartz') return runQuartz(p, engineRef, ok, out);
+  if (role === 'swap') return runSwap(p, engineRef, ok, out);
   if (role === 'ga' || role === 'gb') return runGeode(role, p, s.doc, engineRef, ok, out);
   if (role === 'gp') return runGeodeKeep(p, engineRef, ok, out);
   if (role === 'gobj') return runGeodeObjects(p, ok, out);
@@ -612,27 +613,33 @@ async function runFlint(_p: Project, engineRef: { current: Engine | null }, ok: 
     const kp = await peak(250);
     document.body.dispatchEvent(new KeyboardEvent('keyup', { key: 'd', bubbles: true }));
     ok(kp > 0.02 && $('.fwm-pad[data-pad="2"]')!.classList.contains('is-hit') !== undefined, `key D plays pad 3 (peak ${kp.toFixed(2)})`);
-    // full size (#17): the selected pad's steps in the selected TRACK's pattern; a click writes the same note the drum grid does
-    ok(!$('.fwm-devwrap .fwm-flint__step'), 'no pad steps in a small panel');
+    // the pad's chain (EQ, Filter, Crunch, Bit) replaced the step pads: no steps, even at full size
     dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
-    await until('pad steps at full size', () => !!$('.fwm-devwrap .fwm-flint__step'), 3000);
-    const t = _p.trackIds().find((id) => _p.track(id)?.device === 'flint')!;
-    const pat = _p.cell(_p.rows()[0].id, t)!;
-    const has = () => _p.notes(t, pat).some(([, n]) => n.m === 36 && Math.floor(n.s) === 5);
-    const before = has();
-    (document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[5] as HTMLButtonElement).click();
-    await sleep(100);
-    ok(has() !== before && document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[5].classList.contains('is-on') === !before, `a step on Flint writes pad 1, step 6 into ${_p.patternInfo(t, pat)?.name} (${before} → ${has()})`);
-    // drag down on an empty step: on, quieter (0.8 − 48 px / 120 = 0.4); its red fills that far
-    const st2 = document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[1] as HTMLElement;
-    const r2 = st2.getBoundingClientRect(), x2 = r2.left + r2.width / 2, y2 = r2.top + r2.height / 2;
-    st2.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 7, clientX: x2, clientY: y2 }));
-    for (const dy of [10, 30, 48]) st2.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 7, clientX: x2, clientY: y2 + dy }));
-    st2.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 7, clientX: x2, clientY: y2 + 48 }));
-    await sleep(100);
-    const v2 = _p.notes(t, pat).find(([, n]) => n.m === 36 && Math.floor(n.s) === 1)?.[1].v;
-    const fill = (document.querySelectorAll('.fwm-devwrap .fwm-flint__step')[1].querySelector('.fwm-flint__vel') as HTMLElement | null)?.style.height;
-    ok(v2 != null && Math.abs(v2 - 0.4) < 0.02 && fill === '40%', `dragging a step sets its velocity (${v2?.toFixed(2)}, red ${fill})`);
+    await sleep(800);
+    ok(!$('.fwm-devwrap .fwm-flint__step'), 'no step pads on Flint, even at full size');
+    const fl = _p.trackIds().find((id) => _p.track(id)?.device === 'flint')!;
+    const fs = _p.deviceStore(fl, deviceEntry('flint')!.manifest!)!;
+    const fslot = Number(Object.keys(engineRef.current!.last!.devices).find((k) => engineRef.current!.last!.devices[Number(k)].eff.length > 80));
+    const idx = deviceEntry('flint')!.manifest!.params.findIndex((q) => q.id === 'p1.crunch');
+    ($('.fwm-devwrap .fwm-pad[data-pad="0"]') as HTMLElement).dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+    await sleep(50);
+    for (const k of ['EQ', 'Filter', 'Crunch', 'Bit']) ok(!!$(`.fwm-devwrap [role=slider][aria-label="${k}"]`), `pad knob ${k} on the face`);
+    const kick = async () => {
+      engineRef.current!.noteOn(fslot, 36, 1);
+      const r = await peak(400);
+      return r;
+    };
+    fs.setParam('p1.filter', 0.5);
+    const clean = await kick();
+    fs.setParam('p1.filter', 0.95); // high-pass near 4 kHz: the kick nearly vanishes
+    await until('filter in the engine', () => engineRef.current!.last!.devices[fslot].eff[idx - 1] > 0.9, 2000);
+    const thin = await kick();
+    ok(thin < clean * 0.5, `Filter right (high-pass) thins the kick (peak ${clean.toFixed(2)} → ${thin.toFixed(2)})`);
+    fs.setParam('p1.filter', 0.5);
+    fs.setParam('p1.crunch', 1);
+    await until('crunch in the engine', () => engineRef.current!.last!.devices[fslot].eff[idx] === 1, 2000);
+    ok(true, 'Crunch reaches the engine');
+    fs.setParam('p1.crunch', 0);
     dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   } catch (e) {
     out.push(`FAIL flint: ${String(e)}`);
@@ -656,7 +663,7 @@ async function runDrums(p: Project, engineRef: { current: Engine | null }, ok: (
     p.setRowLen(id, pat, 6, 5); // rim row: 5 steps
     p.setBpm(240);
     await sleep(200);
-    ok(document.querySelectorAll('.fwm-dg__row').length === 9, 'the Piano roll panel shows the drum grid (8 rows + velocity)');
+    ok(document.querySelectorAll('.fwm-dg__row').length === 8, 'the Piano roll panel shows the drum grid (8 pad rows; lanes hidden until ⚙)');
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
     btn('Play')!.click();
@@ -1580,6 +1587,61 @@ async function runOpal(p: Project, engineRef: { current: Engine | null }, ok: (c
 }
 
 /** One tab: Quartz's panel shows, a chord makes sound, presets step, Harmonics reaches the engine. */
+/** Swap an instrument while the song plays: the notes keep sounding on the new one; an edited sound asks to save. */
+async function runSwap(p: Project, engineRef: { current: Engine | null }, ok: (c: boolean, l: string) => void, out: string[]) {
+  const errs: string[] = [];
+  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  const peak = async (ms: number) => {
+    let pk = 0;
+    const t0 = performance.now();
+    while (performance.now() - t0 < ms) {
+      pk = Math.max(pk, ...Array.from(engineRef.current!.last!.scope).map(Math.abs));
+      await sleep(25);
+    }
+    return pk;
+  };
+  const swapTo = async (from: string, to: string) => {
+    ($('[aria-label="Device"] .fwm-instbtn') as HTMLButtonElement).click();
+    await sleep(60);
+    ($(`.fwm-insts [aria-label="Swap ${from}"]`) as HTMLButtonElement).click();
+    await sleep(60);
+    ($(`[role="menuitem"][aria-label="Swap for ${to}"]`) as HTMLButtonElement).click();
+    await sleep(300);
+  };
+  try {
+    await sleep(300);
+    await addInst('Basalt');
+    const id = p.trackIds()[0];
+    const pat = p.patternList(id)[0].id;
+    for (let s = 0; s < 16; s += 2) p.addNote(id, pat, { s, l: 1.5, m: 60, v: 0.9 });
+    btn('Sound')?.click();
+    await until('engine', () => !!engineRef.current?.last, 4000);
+    btn('Play')?.click();
+    await sleep(300);
+    ok((await peak(1000)) > 0.02, 'Basalt plays the pattern');
+    await swapTo('Basalt', 'Quartz');
+    ok(!!$('.fwm-devwrap .fwm-quartz') && p.track(id)?.device === 'quartz' && p.trackIds().length === 1, 'the same track now shows Quartz');
+    const pk = await peak(1500);
+    ok(pk > 0.02 && pk <= 1, `the notes keep playing on Quartz (peak ${pk.toFixed(3)})`);
+    p.deviceStore(id, deviceEntry('quartz')!.manifest!)!.setParam('cut', 0.111);
+    await sleep(100);
+    await swapTo('Quartz', 'Opal');
+    ok(!!$('[role=alertdialog][aria-label="Save the edited Quartz sound?"]') && p.track(id)?.device === 'quartz', 'an edited sound asks to save first');
+    ($('[role=alertdialog] [aria-label="Swap without saving"]') as HTMLButtonElement).click();
+    await sleep(300);
+    ok(p.track(id)?.device === 'opal' && !!$('.fwm-devwrap .fwm-opal'), 'swap without saving: Opal');
+    ok((await peak(1500)) > 0.02, 'the notes keep playing on Opal');
+    btn('Undo')?.click();
+    await sleep(300);
+    ok(p.track(id)?.device === 'quartz', 'Undo brings Quartz back');
+    btn('Stop')?.click();
+  } catch (e) {
+    out.push(`FAIL swap: ${String(e)}`);
+  }
+  ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
+  await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+}
+
 async function runQuartz(p: Project, engineRef: { current: Engine | null }, ok: (c: boolean, l: string) => void, out: string[]) {
   const errs: string[] = [];
   window.addEventListener('error', (e) => errs.push(String(e.message)));
