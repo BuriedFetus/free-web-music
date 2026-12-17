@@ -906,6 +906,10 @@ async function runMixer(p: Project, engineRef: { current: Engine | null }, ok: (
     ok(L[0] > 0.02 && L[2] > 0.02 && L[32] > 0.02, `meters: both strips and the master move (${L[0].toFixed(3)}, ${L[2].toFixed(3)}, master ${L[32].toFixed(3)})`);
     const bar = $<HTMLElement>('.fwm-strip .fwm-meter i');
     ok(parseFloat(bar?.style.getPropertyValue('--lvl') ?? '0') > 10, `the meter bar moves on screen (${bar?.style.getPropertyValue('--lvl')})`);
+    // the fader alone: the band's low end (which can move a bass strip's level as ownership passes) off
+    engineRef.current!.setMaster({ lowend: false });
+    await sleep(300);
+    L = await level(800);
     const a0 = L[0];
     p.setMix(a, { level: 0.4 }); // -18 dB
     await sleep(200);

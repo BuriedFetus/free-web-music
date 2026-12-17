@@ -8,6 +8,8 @@
 //! - Age: a two-pole high cut closing from 18 kHz to 3 kHz and a low cut rising from 20 Hz.
 //! - Noise: bright tape hiss, or darker record-surface noise in Vinyl style. Crackle: dust and pops.
 //! - Mix: dry / wet (the dry path is delayed to line up with the wet one).
+//! - Follow: hiss and crackle ride the sound's own level (an envelope follower), so silence stays silent:
+//!   the age is heard on the notes, not as a noise floor between them.
 
 use super::line::{lp_coef, one_pole, Line};
 use crate::dsp::{flush, powf, rng::Rng, sat, sinf, smooth::Smoother, TAU};
@@ -35,6 +37,11 @@ pub struct Lofi {
     pub mix: f32,
     pub vinyl: bool,
     pub on: bool,
+    /// Hiss and crackle follow the input's level (silent when it is).
+    pub follow: bool,
+    env: f32,
+    env_att: f32,
+    env_rel: f32,
     s_wow: Smoother,
     s_flutter: Smoother,
     s_drive: Smoother,
@@ -67,6 +74,10 @@ impl Lofi {
             mix: 1.0,
             vinyl: false,
             on: false,
+            follow: false,
+            env: 0.0,
+            env_att: crate::dsp::one_pole_coef(0.005, fs),
+            env_rel: crate::dsp::one_pole_coef(0.12, fs),
             s_wow: Smoother::new(0.35),
             s_flutter: Smoother::new(0.3),
             s_drive: Smoother::new(3.5),
@@ -130,7 +141,15 @@ impl Lofi {
                 let big = (self.rng.next_u32() & 7) == 0;
                 self.pop = self.rng.bipolar() * if big { 0.5 } else { 0.15 } * self.crackle;
             }
-            let crack = self.pop;
+            // how much noise this moment carries: all of it, or (follow) as much as the sound is loud
+            let level = if self.follow {
+                let a = l[i].abs().max(r[i].abs());
+                self.env = flush(self.env + (a - self.env) * if a > self.env { self.env_att } else { self.env_rel });
+                ((self.env - 0.002) * 8.0).clamp(0.0, 1.0) // full from about −18 dBFS, none under −54 dBFS
+            } else {
+                1.0
+            };
+            let crack = self.pop * level;
             self.pop = flush(self.pop * 0.55);
             // level-matched saturation: unchanged at 0.25 (a typical instrument level), within ~2 dB
             // below it, peaks above it squashed gently like tape
@@ -145,7 +164,7 @@ impl Lofi {
                 v = one_pole(&mut self.hc2[k], v, self.hc_c);
                 v -= one_pole(&mut self.lc[k], v, self.lc_c);
                 let n = one_pole(&mut self.noise[k], self.rng.bipolar(), noise_c);
-                v += n * self.hiss * noise_amp + crack;
+                v += n * self.hiss * noise_amp * level + crack;
                 let wet = dry + (v - dry) * mix; // the dry part is delayed too, so Mix never combs
                 let out = input + (wet - input) * on;
                 *x = if out.is_finite() { out } else { 0.0 };

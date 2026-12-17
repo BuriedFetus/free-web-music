@@ -1,5 +1,6 @@
 // Mixer: one strip per instrument (in the Song arrangement's order) and the master.
-// Strip: nameplate (click = select the instrument), Mute and Solo, Reverb and Delay sends, Pan, level
+// Strip: nameplate (click = select the instrument), Mute and Solo, Reverb and Delay sends, Pan and Duck
+// (sidechain: the instrument it dips under, how deep), level
 // fader with a live meter. Maximised (Tab, or the master's chain button), the effects chain shows under the strips.
 // Mute is the instrument's one Mute (the same as in the Song arrangement). Everything is in the shared
 // song, so others see the faders move and a ring on the control someone is touching.
@@ -77,6 +78,7 @@ export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]
     const mix = project.mix(t.id);
     const slot = slotOf(t.id);
     const silent = t.seq.mute || (anySolo && !mix.solo);
+    const duckOn = !!mix.duck && mix.duck !== t.id && tracks.some((o) => o.id === mix.duck);
     return (
       <div key={t.id} className={'fwm-strip' + (ws.track === t.id ? ' is-sel' : '') + (silent ? ' is-silent' : '')} role="group" aria-label={`${t.name} channel`}>
         <button type="button" className="fwm-strip__plate" data-device={t.device} onClick={() => setWs({ track: t.id })}
@@ -101,6 +103,18 @@ export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]
           <P.Knob label="Pan" value={(mix.pan + 1) / 2} defaultValue={0.5} format={fmtPan}
             onChange={(v) => project.setMix(t.id, { pan: Math.round((v * 2 - 1) * 100) / 100 })}
             presence={who(t.id, 'mix.pan')} onGestureStart={() => touch(t.id, 'mix.pan')} onGestureEnd={() => touch(t.id, null)} />
+          {/* sidechain: dips each time the chosen instrument plays (engine: duck.rs) */}
+          <span className={'fwm-duck' + (duckOn ? '' : ' is-off')}>
+            <P.Knob label="Duck" value={mix.duckAmt} defaultValue={DEFAULT_MIX.duckAmt} format={(v) => `${Math.round(v * 24)} dB`}
+              onChange={(v) => project.setMix(t.id, { duckAmt: v })}
+              presence={who(t.id, 'mix.duckAmt')} onGestureStart={() => touch(t.id, 'mix.duckAmt')} onGestureEnd={() => touch(t.id, null)} />
+          </span>
+          <select className="fwm-duck__src" value={duckOn ? mix.duck : ''} aria-label={`${t.name}: duck under`}
+              data-tip="Duck under" data-tip-more="Dips each time this instrument plays (sidechain)"
+              onChange={(e) => { project.setMix(t.id, { duck: e.target.value }); e.target.blur(); }}>
+              <option value="">—</option>
+              {tracks.filter((o) => o.id !== t.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
         </div>
         <div className="fwm-strip__fader">
           {slot != null && <Meter index={slot * 2} label={t.name} />}
@@ -121,9 +135,11 @@ export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]
         <div className="fwm-strip fwm-strip--master" role="group" aria-label="Master">
           <div className="fwm-strip__plate fwm-strip__plate--master">MASTER</div>
           <span className="fwm-strip__ms" aria-hidden="true" />
+          <div className="fwm-strip__sends">
           <button type="button" className="fwm-ib fwm-strip__chain" onClick={onExpand} disabled={expanded} aria-label="Effects"
             data-tip={project.fxChain.filter((id) => project.fx(id + '.on')).map((id) => FX_NAMES[id]).join(' ➜ ') || 'No effects'}
             data-tip-more={expanded ? 'The effects chain is below' : 'Show the effects (full size)'}><Icon id="vFx" /></button>
+          </div>
           <div className="fwm-strip__knobs" aria-hidden="true" />
           <div className="fwm-strip__fader">
             <Meter index={MASTER_METER} label="Master" />

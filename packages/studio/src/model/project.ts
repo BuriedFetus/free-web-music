@@ -69,13 +69,17 @@ export interface MixSettings {
   solo: boolean;
   rev: number;
   dly: number;
+  /** Sidechain: the track this one ducks under ('' = none), and how deep (0..1 = 0..24 dB). */
+  duck: string;
+  duckAmt: number;
 }
-export const DEFAULT_MIX: MixSettings = { level: 0.8, pan: 0, solo: false, rev: 0, dly: 0 };
+export const DEFAULT_MIX: MixSettings = { level: 0.8, pan: 0, solo: false, rev: 0, dly: 0, duck: '', duckAmt: 0.5 };
 /** Fader position (0..1) in dB, as the engine applies it: gain = (v / 0.8)³, so 0.8 = 0 dB, 1 = +5.8 dB. */
 export const faderDb = (v: number) => (v <= 0 ? -Infinity : 60 * Math.log10(Math.min(1, v) / 0.8));
 const MIX_KEYS = Object.keys(DEFAULT_MIX) as (keyof MixSettings)[];
 function clampMix<K extends keyof MixSettings>(k: K, v: MixSettings[K]): MixSettings[K] {
   if (k === 'solo') return !!v as MixSettings[K];
+  if (k === 'duck') return (typeof v === 'string' ? v : '') as MixSettings[K];
   const n = Number(v);
   if (!Number.isFinite(n)) return DEFAULT_MIX[k];
   return (k === 'pan' ? Math.max(-1, Math.min(1, n)) : Math.max(0, Math.min(1, n))) as MixSettings[K];
@@ -271,7 +275,7 @@ export class Project {
     const write = () => {
       for (const k of MIX_KEYS) if (patch[k] != null) t.set('mix.' + k, clampMix(k, patch[k] as never));
     };
-    if (patch.solo != null) this.action(write);
+    if (patch.solo != null || patch.duck != null) this.action(write);
     else this.transact(write);
   }
   get masterLevel(): number {

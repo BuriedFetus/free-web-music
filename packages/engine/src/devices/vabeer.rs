@@ -328,6 +328,9 @@ struct Drinker {
     cm: [f32; 4],
     /// Did the main phase wrap this sample (how many samples ago)? Others sync to it.
     pub wrap: Option<f32>,
+    /// The sub's rate against the note (Stout, IPA): an octave down, or the note itself when an octave down
+    /// would fall under ~40 Hz (felt, not heard; it only ate headroom and muddied the low end).
+    sub: f32,
 }
 
 /// One cycle of Lager's tone at phase q: saw → square → thin pulse (m = how square, pw = pulse width), DC-free.
@@ -338,7 +341,7 @@ fn lager(q: f32, m: f32, pw: f32) -> f32 {
 
 impl Drinker {
     const fn new(seed: u32) -> Drinker {
-        Drinker { p: [0.0; 5], e: Edges { d1: 0.0, d2: 0.0, carry: 0.0 }, i1: 0.0, i2: 0.0, cr: 0.0, rng: Rng::new(seed), ck: (99, -1.0, -1.0), cm: [1.0; 4], wrap: None }
+        Drinker { p: [0.0; 5], e: Edges { d1: 0.0, d2: 0.0, carry: 0.0 }, i1: 0.0, i2: 0.0, cr: 0.0, rng: Rng::new(seed), ck: (99, -1.0, -1.0), cm: [1.0; 4], wrap: None, sub: 0.5 }
     }
 
     /// A new note: the main phase at 0, the others anywhere (a fresh twin / side detune each time).
@@ -366,7 +369,7 @@ impl Drinker {
             }
             1 => {
                 let tri = 4.0 * fabsf(p[0] - 0.5) - 1.0;
-                sin_t(tri * (1.0 + head * 4.5) * 0.25) * (1.0 - fizz * 0.45) + tanh_f(3.0 * sin_t(p[1])) * fizz * 0.75
+                sin_t(tri * (1.0 + head * 4.5) * 0.25) * (1.0 - fizz * 0.45) + tanh_f(1.6 * sin_t(p[1])) * fizz * 0.8 // the sub: a round sine-ish, not a square (its harmonics were mud)
             }
             2 => (2.0 * p[1] - 1.0) * (1.0 - fizz * 0.4) + sin_t(p[2]) * fizz * 0.7,
             3 => {
@@ -432,7 +435,7 @@ impl Drinker {
                 if let Some(w) = crossed(0.5, prev, inc0 * len, inc0, ago) {
                     self.e.ramp(y, w, 8.0 * inc0 * fk);
                 }
-                adv(&mut self.p[1], dt * 0.5, len, ago);
+                adv(&mut self.p[1], dt * self.sub, len, ago);
             }
             2 => {
                 // IPA: a hidden master (p0) restarts the slave saw (p1) every round, at the exact moment
@@ -441,7 +444,7 @@ impl Drinker {
                 let amp = (1.0 - fizz * 0.4) * g;
                 let prev0 = self.p[0];
                 let w0 = adv(&mut self.p[0], inc0, len, ago).filter(|w| w.1 > 0.0);
-                adv(&mut self.p[2], dt * 0.5, len, ago);
+                adv(&mut self.p[2], dt * self.sub, len, ago);
                 match w0 {
                     Some((w, _)) => {
                         self.wrap = Some(w);
@@ -496,6 +499,12 @@ impl Drinker {
     /// this sample; `reset` = restart every phase `ago` samples before now (Same round, Share), corrected.
     fn gen(&mut self, k: usize, dt: f32, head: f32, fizz: f32, pmd: f32, reset: Option<f32>, inv: f32, f: f32) -> f32 {
         self.wrap = None;
+        // the sub's octave, with a little hysteresis so vibrato or a glide over the line doesn't flutter
+        if self.sub < 1.0 && f < 78.0 {
+            self.sub = 1.0;
+        } else if self.sub >= 1.0 && f > 82.0 {
+            self.sub = 0.5;
+        }
         let mut y = self.e.begin();
         if k >= 6 {
             // Seltzer: noise through a band-pass at the note; Head = how pitched (whistle), Fizz = crackle
@@ -792,10 +801,8 @@ impl Organ {
             FX_LOFI => {
                 let mut l = Lofi::new(fs);
                 l.on = true;
-                l.wow = 0.0;
-                l.flutter = 0.0;
-                l.crackle = 0.0;
                 l.vinyl = false;
+                l.follow = true; // the age rides the notes: no noise floor between them
                 Unit::Lofi(l)
             }
             FX_ROWDY => Unit::Rowdy(Rowdy { x1: [[0.0; 2]; 2], lp: [Svf::new(); 2] }),
@@ -1479,9 +1486,14 @@ impl VaBeer {
                     }
                 }
                 Unit::Lofi(lf) => {
+                    // an old tape, not a noise source: wow and flutter bend the pitch a few cents, the top
+                    // darkens, a faint hiss and a little dust ride on the notes
                     lf.saturation = a;
                     lf.age = (a * l_lofi / 2.585).min(1.0);
-                    lf.hiss = a * 0.3;
+                    lf.wow = a * 0.6;
+                    lf.flutter = a * 0.5;
+                    lf.hiss = a * 0.1;
+                    lf.crackle = a * 0.4;
                     lf.mix = a;
                     lf.update();
                     lf.process(&mut bl[..n], &mut br[..n]);

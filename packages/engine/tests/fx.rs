@@ -254,3 +254,36 @@ fn unused_reverb_and_delay_sleep_and_wake_on_input() {
     let (l, _) = run(&mut fx, 0.6, |i| (if i == 0 { 1.0 } else { 0.0 }, 0.0, 0.0));
     assert!(l.iter().any(|x| x.abs() > 1e-3), "awake again on input");
 }
+
+#[test]
+fn lofi_following_the_sound_stays_silent_in_silence() {
+    use fwm_engine::fx::lofi::Lofi;
+    let mut lf = Lofi::new(48000.0);
+    lf.on = true;
+    lf.follow = true;
+    lf.hiss = 1.0;
+    lf.crackle = 1.0;
+    lf.update();
+    // a note for half a second, then 2 s of silence
+    let mut tail_peak = 0f32;
+    let mut note_noise = 0f32;
+    for b in 0..(48000 * 5 / 2 / 128) {
+        let (mut l, mut r) = ([0f32; 128], [0f32; 128]);
+        if b < 48000 / 2 / 128 {
+            for k in 0..128 {
+                let x = 0.3 * (std::f32::consts::TAU * 220.0 * (b * 128 + k) as f32 / 48000.0).sin();
+                l[k] = x;
+                r[k] = x;
+            }
+        }
+        lf.process(&mut l, &mut r);
+        if b > 48000 * 3 / 2 / 128 {
+            tail_peak = l.iter().chain(r.iter()).fold(tail_peak, |m, x| m.max(x.abs()));
+        }
+        if b > 48000 / 4 / 128 && b < 48000 / 2 / 128 {
+            note_noise = note_noise.max((l[0] - r[0]).abs()); // hiss differs per side; the note doesn't
+        }
+    }
+    assert!(note_noise > 1e-4, "hiss rides on the note: {note_noise}");
+    assert!(tail_peak < 1e-4, "silence stays silent (−80 dBFS): {tail_peak}");
+}
