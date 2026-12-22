@@ -271,6 +271,7 @@ fn modulation_routes() {
 fn rack_events_are_sample_accurate() {
     let mut rack = Rack::new(FS);
     rack.add_device(0, DeviceKind::Basalt);
+    rack.glue.on = false; // the instrument's own timing, without the master limiter's look-ahead
     rack.push(Event { frame: 300, slot: 0, kind: Kind::NoteOn { note: 48, vel: 1.0 } });
     let mut first = None;
     for blk in 0..4 {

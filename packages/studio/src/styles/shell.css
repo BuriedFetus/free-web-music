@@ -441,7 +441,16 @@
 .fwm-app .fwm-strip__plate--master { cursor: default; background: var(--fwm-roll-ink); color: var(--fwm-roll-deep); box-shadow: none; letter-spacing: .08em; }
 .fwm-strip__fader { display: flex; align-items: flex-start; gap: 4px; }
 /* compact knobs on strips; the master keeps the same row free so all faders line up */
-.fwm-strip__knobs { height: 82px; display: flex; justify-content: center; }
+.fwm-strip__knobs { height: 82px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; align-content: start; row-gap: 2px; width: 100%; }
+.fwm-strip--master .fwm-strip__knobs { display: block; }
+/* Pan and Duck side by side, the size of the sends; the Duck's source picker under both, the strip's width */
+.fwm-strip .fwm-strip__knobs .fwm-knob { width: 46px; }
+.fwm-strip .fwm-strip__knobs .fwm-knob svg { width: 34px; height: 34px; }
+.fwm-strip .fwm-strip__knobs .fwm-knob__val { font-size: 13px; height: 12px; }
+.fwm-strip .fwm-strip__knobs .fwm-knob .fwm-silk { font-size: 10px; }
+.fwm-duck { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.fwm-duck.is-off .fwm-knob { opacity: .45; }
+.fwm-app .fwm-duck__src { grid-column: 1 / -1; width: 100%; height: 20px; font-size: 11px; padding: 0 2px; border-radius: calc(5px * var(--fwm-round)); border: 1px solid color-mix(in srgb, var(--fwm-roll-ink) 35%, transparent); background: var(--fwm-roll-btn); color: var(--fwm-roll-ink); cursor: pointer; }
 .fwm-strip .fwm-knob { width: 90px; }
 .fwm-strip .fwm-knob svg { width: 44px; height: 44px; }
 .fwm-strip .fwm-knob__val { font-size: 15px; height: 14px; }

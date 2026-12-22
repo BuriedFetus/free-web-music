@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound review</title>
+<meta name="claude:search" content="A listening review of a browser music studio's instruments: blind A/B tests of engine fixes at matched loudness, rendered clips of a test song with players, a same-loudness switch, a 1 to 5 rating and a note per clip. Shows loudness, true peak, clipping and which instruments overlap in which frequency band. Like a mixing engineer's listening session sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#4a5068,#9aa3bf);--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dcf3,#26304d);--acc:#1240e0;--acc2:light-dark(#1240e0,#7d9bff);--bad:light-dark(#c4161c,#ff6b6b);--ok:light-dark(#0b7a3b,#5ad08b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:'Space Grotesk',Inter,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:26px;margin-bottom:12px}h3{font-size:18px}
+.strip{background:var(--acc);color:#fff;padding:14px 0}
+.strip .w{display:flex;gap:16px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}
+.w{max-width:1240px;margin:0 auto;padding:0 20px}
+header{padding:28px 0 8px}
+header p{max-width:70ch;color:var(--mute);margin:12px 0 0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:22px 0}
+.fig{background:var(--zone);padding:16px;border-radius:10px}
+.fig b{display:block;font:600 34px/1 'Space Grotesk',sans-serif}
+.fig.bad b{color:var(--bad)}
+.fig span{color:var(--mute);font-size:14px}
+section{padding:22px 0;border-top:1px solid var(--line)}
+.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;padding:0 14px}
+button:focus-visible,textarea:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,380px),1fr));gap:14px}
+.clip{background:var(--zone);border-radius:12px;padding:16px;display:grid;gap:10px;align-content:start}
+.clip .top{display:flex;gap:12px;align-items:center}
+.play{width:52px;height:52px;flex:none;border-radius:50%;background:var(--acc);border:0;color:#fff;font-size:20px;padding:0}
+.play[aria-pressed=true]{background:var(--bad)}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;cursor:pointer}
+.prog i{display:block;height:100%;width:0;background:var(--acc2)}
+.meas{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute)}
+.meas b{color:var(--ink);font-weight:600}.meas .bad{color:var(--bad)}
+.stars{display:flex;gap:6px}.stars button{min-width:44px;padding:0}
+textarea{width:100%;min-height:64px;font:16px/1.4 Inter,sans-serif;border:1px solid var(--line);border-radius:8px;padding:8px;background:var(--bg);color:var(--ink)}
+.abs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,520px),1fr));gap:14px}
+.ab{background:var(--zone);border-radius:12px;padding:16px;display:grid;gap:12px;align-content:start}
+.ab .sw{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.ab .sw .xy{min-width:64px;font:600 20px 'Space Grotesk',sans-serif}
+.ab .pick{display:flex;gap:8px;flex-wrap:wrap}
+.reveal{font-size:15px}.reveal b{color:var(--acc2)}
+.rows{display:grid;gap:6px}
+.row{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:10px;align-items:center;font-size:14px}
+.stack{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--line)}
+.stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mute);margin:8px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.hbar{height:18px;background:var(--acc2);border-radius:4px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:24px}
+ol.fix{padding-left:22px;margin:0}ol.fix li{margin:0 0 10px;max-width:75ch}
+.status{font-size:14px;color:var(--mute)}.status.warn{color:var(--bad)}
+small{color:var(--mute)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="strip"><div class="w"><strong>Sound review · round 2: three fixes to judge</strong><span>free-web-music · branch sound-review</span></div></div>
+<main class="w">
+<header>
+  <h1 id="headline">The mix no longer clips, and the low end works as a band</h1>
+  <p>Three fixes in the engine. Judge each one blind: X and Y play together at the same loudness, you flip between them, pick the one you prefer, and only then see which was the fix. Then listen to everything as it sounds now, and rate it.</p>
+  <div class="figs" id="figs"></div>
+</header>
+
+<section aria-labelledby="h-ab">
+  <h2 id="h-ab">Blind A/B</h2>
+  <div class="abs" id="abs"></div>
+</section>
+
+
+<section aria-labelledby="h-clips">
+  <h2 id="h-clips">Everything, as it sounds now</h2>
+  <div class="bar">
+    <button id="match" type="button" aria-pressed="false">Same loudness for every clip</button>
+    <span class="status" id="mstat">Off: clips play as the studio plays them (clipping included).</span>
+  </div>
+  <div class="clips" id="clips"></div>
+  <p class="status" id="status">Loading saved ratings…</p>
+  <button id="copy" type="button">Copy all my ratings and notes</button>
+</section>
+
+<section aria-labelledby="h-where">
+  <h2 id="h-where">Where each instrument's energy sits</h2>
+  <div class="legend" id="legend"></div>
+  <div class="rows" id="regions"></div>
+  <p><small>Share of each clip's energy per frequency region, from third-octave spectra. "Mud" is 120–250 Hz, "boxy" 250–500 Hz.</small></p>
+</section>
+
+<section aria-labelledby="h-overlap">
+  <h2 id="h-overlap">Who fights whom</h2>
+  <div class="cols">
+    <div><h3>The trio (bars 1–8)</h3><div class="rows" id="ov-trio"></div></div>
+    <div><h3>The whole song</h3><div class="rows" id="ov-song"></div></div>
+  </div>
+  <p><small>Share of the time, in each region, that two parts are both loud and within 6 dB of each other, so neither stands out: a simple stand-in for the masking measures of Hafezi &amp; Reiss (2015) and Ronan et al. (2018).</small></p>
+</section>
+
+<section aria-labelledby="h-next">
+  <h2 id="h-next">What changed in the engine</h2>
+  <ol class="fix">
+    <li><b>Master clipper + true-peak limiter.</b> After the master fader: a soft clipper at 2× the sample rate (nothing under −3 dBFS is touched), then a look-ahead limiter that keeps the true peak under −1 dBTP. Adds 2.3 ms of latency.</li>
+    <li><b>Low end as a band.</b> The kick ducks every other instrument under 120 Hz for a moment; the instrument that is clearly a bass owns the low end, and the others give way under 220 Hz while it plays; the master is mono under 120 Hz. Exactly the input when there's nothing to fix.</li>
+    <li><b>Stout's sub.</b> VA_BEER's Stout and IPA subs stay an octave down unless that falls under ~40 Hz (then they play the note itself), and Stout's sub is rounder (less drive into its saturator).</li>
+  </ol>
+  <p><small>Next: balancing preset levels (Geode's tape is ~15 LU under the rest), then character: analog drift, velocity, stereo width.</small></p>
+</section>
+</main>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const COLORS = ['#7d2ae8', '#1240e0', '#c4161c', '#e8811a', '#0b9e8a', '#6b7a99', '#c9cfe0'];
+const TARGET = -23; // LUFS, same-loudness playback
+const SEEN = 'fwm-sound-r1';
+let R = null, notes = {}, db = null, col = null, matched = false;
+let ctx = null, cur = null; // { id, audio, gain, btn }
+
+function f1(x) { return Number.isFinite(x) ? x.toFixed(1) : '–'; }
+
+function figs() {
+  const c = R.clips, lus = Object.entries(c).filter(([k]) => k.startsWith('solo-')).map(([, v]) => v.lufs);
+  const items = [
+    ['', f1(c['song-before-glue'].truePeakDb) + ' → ' + f1(c.song.truePeakDb) + ' dBTP', 'whole song true peak; clipped samples ' + c['song-before-glue'].clippedSamples + ' → ' + c.song.clippedSamples],
+    ['', f1(c['trio-before-glue'].truePeakDb) + ' → ' + f1(c.trio.truePeakDb) + ' dBTP', 'trio (Garnet + Flint + Stout); clipped ' + c['trio-before-glue'].clippedSamples + ' → ' + c.trio.clippedSamples],
+    ['', f1(c.song.thirdOctaves[198] - c['song-before-lowend'].thirdOctaves[198]) + ' dB', 'the song at 200 Hz (the mud), with the low end worked out; the bass owns it ' + (c.song.lowendOwnerPct?.Bass ?? 0) + ' % of the time'],
+    ['bad', f1(Math.max(...lus) - Math.min(...lus)) + ' LU', 'loudness spread between the instruments alone: still to fix'],
+  ];
+  $('figs').innerHTML = items.map(([k, v, t]) => `<div class="fig ${k}"><b>${esc(v)}</b><span>${esc(t)}</span></div>`).join('');
+}
+
+// ---- blind A/B: both play in sync, the switch flips which one you hear ----
+let abCur = null; // { key, a: {audio, gain}, b: {audio, gain}, which }
+function abOrder(key) {
+  // which side is X, chosen once per listener and remembered (so a reload doesn't reshuffle)
+  let o = null;
+  try { o = localStorage.getItem('fwm-ab-' + key); } catch {}
+  if (o !== 'after' && o !== 'before') { o = Math.random() < 0.5 ? 'after' : 'before'; try { localStorage.setItem('fwm-ab-' + key, o); } catch {} }
+  return o; // which side is X
+}
+function abs() {
+  const pairs = (R.fixes || []).flatMap((f) => f.clips.map((id) => ({ f, id, key: f.fix + '-' + id })));
+  $('abs').innerHTML = pairs.map(({ f, id, key }) => `
+    <article class="ab" data-key="${esc(key)}" data-id="${esc(id)}" data-before="${esc(R.clips[id].ab.pair)}">
+      <div><h3>${esc(f.title)}</h3><small>on: ${esc(R.clips[id].title)}</small></div>
+      <div class="sw"><button class="play" type="button" aria-pressed="false" aria-label="Play both">▶</button>
+        <button class="xy" type="button" data-s="X" aria-pressed="true">X</button><button class="xy" type="button" data-s="Y" aria-pressed="false">Y</button>
+        <small>flip while it plays</small></div>
+      <div class="prog"><i></i></div>
+      <div class="pick" role="group" aria-label="Which do you prefer?">
+        <button type="button" data-p="X" aria-pressed="false">I prefer X</button><button type="button" data-p="Y" aria-pressed="false">I prefer Y</button><button type="button" data-p="same" aria-pressed="false">Can't tell</button></div>
+      <p class="reveal" hidden></p>
+      <textarea aria-label="What you hear" placeholder="What's the difference you hear?"></textarea>
+    </article>`).join('');
+  for (const el of document.querySelectorAll('.ab')) {
+    const key = el.dataset.key;
+    el.querySelector('.play').onclick = () => abToggle(el);
+    for (const b of el.querySelectorAll('.xy')) b.onclick = () => abSide(el, b.dataset.s);
+    for (const b of el.querySelectorAll('.pick button')) b.onclick = () => {
+      const x = abOrder(key), side = (s) => (s === 'X' ? x : x === 'after' ? 'before' : 'after');
+      save('ab-' + key, { pick: b.dataset.p === 'same' ? 'same' : side(b.dataset.p), shown: b.dataset.p });
+    };
+    let t = 0;
+    el.querySelector('textarea').oninput = (e) => { clearTimeout(t); const v = e.target.value; t = setTimeout(() => save('ab-' + key, { text: v }), 600); };
+  }
+}
+function abFiles(el) {
+  const x = abOrder(el.dataset.key), after = el.dataset.id, before = el.dataset.before;
+  return x === 'after' ? [after, before] : [before, after]; // [X, Y] clip ids
+}
+async function abToggle(el) {
+  if (abCur && abCur.el === el) { abStop(); return; }
+  abStop(); if (cur) { cur.audio.pause(); stop(); }
+  try {
+    ctx = ctx || new AudioContext();
+    await ctx.resume();
+    const ids = abFiles(el);
+    const mk = (id) => { const audio = new Audio(R.clips[id].file); const gain = ctx.createGain(); ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination); return { audio, gain, lu: R.clips[id].lufs }; };
+    const a = mk(ids[0]), b = mk(ids[1]);
+    abCur = { el, a, b, which: 'X' };
+    abSide(el, el.querySelector('.xy[aria-pressed=true]').dataset.s);
+    const btn = el.querySelector('.play'); btn.setAttribute('aria-pressed', 'true'); btn.textContent = '■';
+    a.audio.ontimeupdate = () => {
+      el.querySelector('.prog i').style.width = (100 * a.audio.currentTime) / (a.audio.duration || 1) + '%';
+      if (Math.abs(b.audio.currentTime - a.audio.currentTime) > 0.04) b.audio.currentTime = a.audio.currentTime;
+    };
+    a.audio.onended = abStop;
+    await Promise.all([a.audio.play(), b.audio.play()]);
+  } catch (e) { abStop(); }
+}
+function abSide(el, s) {
+  for (const b of el.querySelectorAll('.xy')) b.setAttribute('aria-pressed', String(b.dataset.s === s));
+  if (!abCur || abCur.el !== el) return;
+  // always at matched loudness in the A/B: louder must not win
+  const g = (lu) => Math.pow(10, (TARGET - lu) / 20);
+  const t = ctx.currentTime;
+  abCur.a.gain.gain.setTargetAtTime(s === 'X' ? g(abCur.a.lu) : 0, t, 0.01);
+  abCur.b.gain.gain.setTargetAtTime(s === 'Y' ? g(abCur.b.lu) : 0, t, 0.01);
+}
+function abStop() {
+  if (!abCur) return;
+  abCur.a.audio.pause(); abCur.b.audio.pause();
+  const btn = abCur.el.querySelector('.play'); btn.setAttribute('aria-pressed', 'false'); btn.textContent = '▶';
+  abCur = null;
+}
+
+function clips() {
+  $('clips').innerHTML = Object.entries(R.clips).filter(([, c]) => !(c.ab && c.ab.side === 'before')).map(([id, c]) => `
+    <article class="clip" data-id="${esc(id)}">
+      <div class="top"><button class="play" type="button" aria-pressed="false" aria-label="Play ${esc(c.title)}">▶</button>
+        <div><h3>${esc(c.title)}</h3><small>${f1(c.seconds)} s</small></div></div>
+      <div class="prog" role="slider" aria-label="Position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0"><i></i></div>
+      <div class="meas"><span><b>${f1(c.lufs)}</b> LUFS</span><span class="${c.truePeakDb > -1 ? 'bad' : ''}"><b>${f1(c.truePeakDb)}</b> dBTP</span>
+        <span class="${c.clippedSamples ? 'bad' : ''}"><b>${c.clippedSamples}</b> clipped</span><span>mud <b>${f1(c.regionsPct['low-mid 120–250 (mud)'])}</b> %</span>
+        <span>low side <b>${f1(c.lowSideDb)}</b> dB</span></div>
+      <div class="stars" role="group" aria-label="Rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-r="${n}" aria-pressed="false">${n}</button>`).join('')}</div>
+      <textarea aria-label="What you hear in ${esc(c.title)}" placeholder="What do you hear? (muddy, harsh, thin, clicks, lovely…)"></textarea>
+    </article>`).join('');
+  for (const el of document.querySelectorAll('.clip')) {
+    const id = el.dataset.id;
+    el.querySelector('.play').onclick = () => toggle(id, el);
+    el.querySelector('.prog').onclick = (e) => {
+      if (cur?.id !== id) return;
+      const r = e.currentTarget.getBoundingClientRect();
+      cur.audio.currentTime = ((e.clientX - r.left) / r.width) * cur.audio.duration;
+    };
+    for (const b of el.querySelectorAll('.stars button')) b.onclick = () => save(id, { rating: Number(b.dataset.r) });
+    let t = 0;
+    el.querySelector('textarea').oninput = (e) => { clearTimeout(t); const v = e.target.value; t = setTimeout(() => save(id, { text: v }), 600); };
+  }
+}
+
+function gainFor(id) { return matched ? Math.pow(10, (TARGET - R.clips[id].lufs) / 20) : 1; }
+
+async function toggle(id, el) {
+  const btn = el.querySelector('.play');
+  if (cur && cur.id === id) { cur.audio.pause(); stop(); return; }
+  if (cur) { cur.audio.pause(); stop(); }
+  try {
+    ctx = ctx || new AudioContext();
+    await ctx.resume();
+    const audio = new Audio(R.clips[id].file);
+    const gain = ctx.createGain();
+    gain.gain.value = gainFor(id);
+    ctx.createMediaElementSource(audio).connect(gain).connect(ctx.destination);
+    cur = { id, audio, gain, btn, el };
+    btn.setAttribute('aria-pressed', 'true'); btn.textContent = '■';
+    audio.ontimeupdate = () => { const p = (100 * audio.currentTime) / (audio.duration || 1); el.querySelector('.prog i').style.width = p + '%'; el.querySelector('.prog').setAttribute('aria-valuenow', Math.round(p)); };
+    audio.onended = stop;
+    await audio.play();
+  } catch (e) { stop(); $('mstat').textContent = 'Playback refused: ' + (e && e.message); }
+}
+function stop() {
+  if (!cur) return;
+  cur.btn.setAttribute('aria-pressed', 'false'); cur.btn.textContent = '▶';
+  cur = null;
+}
+$('match').onclick = () => {
+  matched = !matched;
+  $('match').setAttribute('aria-pressed', String(matched));
+  $('mstat').textContent = matched ? `On: every clip plays at ${TARGET} LUFS, so the louder one can't win by being louder.` : 'Off: clips play as the studio plays them (clipping included).';
+  if (cur) cur.gain.gain.value = gainFor(cur.id);
+};
+
+function regions() {
+  const names = Object.keys(R.clips.song.regionsPct);
+  $('legend').innerHTML = names.map((n, i) => `<span><i style="background:${COLORS[i]}"></i>${esc(n)}</span>`).join('');
+  $('regions').innerHTML = Object.entries(R.clips).filter(([, c]) => !(c.ab && c.ab.side === 'before')).map(([id, c]) => `<div class="row"><span>${esc(c.title.split(' (')[0])}</span>
+    <div class="stack" role="img" aria-label="${esc(names.map((n) => n + ' ' + f1(c.regionsPct[n]) + '%').join(', '))}">${names.map((n, i) => `<i style="width:${c.regionsPct[n]}%;background:${COLORS[i]}"></i>`).join('')}</div></div>`).join('');
+}
+function overlapRows(list, el) {
+  $(el).innerHTML = list.slice(0, 10).map((o) => `<div class="row"><span>${esc(o.a)} × ${esc(o.b)}, ${esc(o.region.split(' (')[0])}</span>
+    <div><div class="hbar" style="width:${o.pct}%"></div><small>${Math.round(o.pct)} %</small></div></div>`).join('') || '<small>Nothing over 10 %.</small>';
+}
+
+// ratings and notes: one document per clip
+function paint() {
+  for (const el of document.querySelectorAll('.ab')) {
+    const n = notes['ab-' + el.dataset.key] || {};
+    for (const b of el.querySelectorAll('.pick button')) b.setAttribute('aria-pressed', String(b.dataset.p === n.shown));
+    const rv = el.querySelector('.reveal');
+    if (n.pick) {
+      rv.hidden = false;
+      const x = abOrder(el.dataset.key);
+      rv.innerHTML = `X was <b>${x === 'after' ? 'the fix' : 'before'}</b>, Y was <b>${x === 'after' ? 'before' : 'the fix'}</b>. ` + (n.pick === 'same' ? 'You could not tell them apart.' : n.pick === 'after' ? 'You picked the fix.' : 'You picked the sound without the fix.');
+    } else rv.hidden = true;
+    const ta = el.querySelector('textarea');
+    if (document.activeElement !== ta && n.text != null && ta.value !== n.text) ta.value = n.text;
+  }
+  for (const el of document.querySelectorAll('.clip')) {
+    const n = notes[el.dataset.id] || {};
+    for (const b of el.querySelectorAll('.stars button')) b.setAttribute('aria-pressed', String(Number(b.dataset.r) === n.rating));
+    const ta = el.querySelector('textarea');
+    if (document.activeElement !== ta && n.text != null && ta.value !== n.text) ta.value = n.text;
+  }
+}
+function lsLoad() { try { return JSON.parse(localStorage.getItem('fwm-sound-r1') || '{}'); } catch { return {}; } }
+function lsSave() { try { localStorage.setItem('fwm-sound-r1', JSON.stringify(notes)); } catch {} }
+async function save(id, patch) {
+  notes[id] = { ...(notes[id] || {}), ...patch, at: Date.now() };
+  lsSave(); paint();
+  if (col) try { await col.doc(id).set(notes[id]); } catch (e) { setStatus('Not saved to the shared notes (' + (e && e.code) + '); kept in this browser.', true); }
+}
+function setStatus(t, warn) { $('status').textContent = t; $('status').className = 'status' + (warn ? ' warn' : ''); }
+$('copy').onclick = async () => {
+  const abTxt = (R.fixes || []).flatMap((f) => f.clips.map((id) => { const n = notes['ab-' + f.fix + '-' + id]; return n && (n.pick || n.text) ? `- A/B ${f.title} (${id}): ${n.pick ? (n.pick === 'same' ? "can't tell" : 'prefers ' + (n.pick === 'after' ? 'the fix' : 'before')) : 'no pick'}${n.text ? ' · ' + n.text : ''}` : ''; }));
+  const txt = [...abTxt, ...Object.entries(R.clips).map(([id, c]) => { const n = notes[id]; return n ? `- ${c.title}: ${n.rating ? n.rating + '/5' : 'no rating'}${n.text ? ' · ' + n.text : ''}` : ''; })].filter(Boolean).join('\n') || 'No ratings yet.';
+  try { await navigator.clipboard.writeText(txt); $('copy').textContent = 'Copied'; } catch { $('copy').textContent = 'Copy refused: select the notes by hand'; }
+  setTimeout(() => ($('copy').textContent = 'Copy all my ratings and notes'), 2000);
+};
+
+(async () => {
+  try { R = await (await fetch('report.json')).json(); } catch (e) { $('headline').textContent = 'The measurements did not load'; return; }
+  figs(); abs(); clips(); regions(); overlapRows(R.overlap.trio, 'ov-trio'); overlapRows(R.overlap.song, 'ov-song');
+  notes = lsLoad(); paint();
+  const timer = setTimeout(() => setStatus('Shared notes not reachable yet; your ratings are kept in this browser.', true), 10000);
+  try { db = window.claude?.use ? await window.claude.use('db') : null; } catch { db = null; }
+  if (!db) { clearTimeout(timer); setStatus('Ratings are kept in this browser only. Use Copy to send them to me.', true); return; }
+  col = db.collection('ratings');
+  col.onSnapshot((snap) => {
+    clearTimeout(timer);
+    for (const d of snap.docs) if (!notes[d.id] || (d.data().at || 0) >= (notes[d.id].at || 0)) notes[d.id] = { ...d.data() };
+    lsSave(); paint();
+    setStatus(snap.metadata.fromCache ? 'Loading saved ratings…' : 'Ratings are saved where Claude can read them.');
+  }, (e) => { clearTimeout(timer); setStatus('Shared ratings unavailable (' + (e && e.code) + '). Kept in this browser; use Copy.', true); });
+})();
+}
+</script>
+</body>
+</html>

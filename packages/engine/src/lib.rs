@@ -12,9 +12,12 @@
 
 pub mod device;
 pub mod devices;
+pub mod duck;
 pub mod dsp;
 pub mod events;
 pub mod fx;
+pub mod lowend;
+pub mod master;
 pub mod mixer;
 
 use device::{Device, ModSource, RouteError};
@@ -122,6 +125,12 @@ pub struct Rack {
     pub scope: [f32; SCOPE_LEN],
     pub scope_pos: usize,
     pub mixer: Mixer,
+    /// The master's clipper and limiter, after the master fader.
+    pub glue: master::Glue,
+    /// The band's low end, worked out between the instruments (kick ducks the rest, one bass owns it).
+    pub lowend: lowend::LowEnd,
+    /// Sidechain ducking (each strip's "duck under").
+    pub duck: duck::Ducker,
     /// The master effects chain (Reverb, Delay, Lo-fi, Low-pass), after the strips, before the master fader.
     pub fx: Fx,
     pub probe: [f32; PROBE_LEN],
@@ -160,6 +169,9 @@ impl Rack {
             scope: [0.0; SCOPE_LEN],
             scope_pos: 0,
             mixer: Mixer::new(sample_rate),
+            glue: master::Glue::new(sample_rate),
+            lowend: lowend::LowEnd::new(sample_rate),
+            duck: duck::Ducker::new(sample_rate),
             fx: Fx::new(sample_rate),
             probe: [0.0; PROBE_LEN],
             probe_pos: 0,
@@ -223,6 +235,8 @@ impl Rack {
         }
         self.slots[slot] = s;
         self.mixer.reset(slot);
+        self.lowend.reset(slot);
+        self.duck.reset(slot);
         true
     }
 
@@ -282,10 +296,36 @@ impl Rack {
         if from >= to {
             return;
         }
-        for i in 0..MAX_SLOTS {
-            let (l, r) = (&mut self.tmp_l[from..to], &mut self.tmp_r[from..to]);
-            if let Some(d) = self.slots[i].device() {
+        // drum machines and sidechain sources first: the others listen to them
+        let mut is_src = [false; MAX_SLOTS];
+        for st in self.mixer.strips.iter() {
+            if st.duck_src >= 0 && st.duck_amt > 0.0 {
+                is_src[st.duck_src as usize] = true;
+            }
+        }
+        self.duck.begin();
+        // pass 0 drums, 1 the other sidechain sources, 2 the rest
+        for pass in 0..3 {
+            for i in 0..MAX_SLOTS {
+                let drum = matches!(self.slots[i], Slot::Flint(_));
+                if (if drum { 0 } else if is_src[i] { 1 } else { 2 }) != pass {
+                    continue;
+                }
+                let (l, r) = (&mut self.tmp_l[from..to], &mut self.tmp_r[from..to]);
+                let Some(d) = self.slots[i].device() else { continue };
                 d.render(l, r);
+                if drum {
+                    self.lowend.drum(i, l, r, from);
+                } else {
+                    self.lowend.tonal(i, l, r, from);
+                }
+                let (src, amt) = (self.mixer.strips[i].duck_src, self.mixer.strips[i].duck_amt);
+                if src >= 0 && amt > 0.0 {
+                    self.duck.apply(i, src as usize, amt, l, r, from);
+                }
+                if is_src[i] {
+                    self.duck.listen(i, l, r, from); // before its fader: muted or soloed away, it still pumps
+                }
                 self.mixer.strip(i, l, r, Some((&mut self.fx.sends, from)));
                 if self.cap_src == i as i32 {
                     self.cap_l[from..to].copy_from_slice(l);
@@ -304,6 +344,9 @@ impl Rack {
                     *o += *x;
                 }
             }
+            if pass == 0 {
+                self.lowend.drums_done(from, to);
+            }
         }
     }
 
@@ -314,6 +357,7 @@ impl Rack {
         self.out_r[..n].fill(0.0);
         self.cap_l.fill(0.0);
         self.cap_r.fill(0.0);
+        self.lowend.begin(n);
         let (bpm, pos, playing) = (self.bpm, self.song_pos, self.playing);
         for s in self.slots.iter_mut() {
             if let Some(d) = s.device() {
@@ -343,8 +387,12 @@ impl Rack {
         }
         core::mem::swap(&mut self.queue, &mut self.carry);
 
+        let slots = &self.slots;
+        self.lowend.end(n, |i| !matches!(slots[i], Slot::Empty | Slot::Flint(_)));
         self.fx.process(&mut self.out_l, &mut self.out_r, n);
         self.mixer.master(&mut self.out_l[..n], &mut self.out_r[..n]);
+        self.glue.process(&mut self.out_l[..n], &mut self.out_r[..n]);
+        self.mixer.meter_master(&self.out_l[..n], &self.out_r[..n]);
         if self.probe_src == PROBE_MASTER {
             for k in 0..n {
                 self.probe[self.probe_pos] = 0.5 * (self.out_l[k] + self.out_r[k]);
@@ -509,10 +557,18 @@ pub extern "C" fn fwm_mix(slot: u32, param: u32, value: f32) {
     }
 }
 
-/// A master setting: param 0 level (0..1, 0.8 = 0 dB).
+/// A master setting: param 0 level (0..1, 0.8 = 0 dB), 1 the clipper and limiter, 2 the band's low end
+/// (kick ducking, one bass owning the lows, mono under 120 Hz); both 1 on (the default), 0 off.
 #[no_mangle]
 pub extern "C" fn fwm_master(param: u32, value: f32) {
     if let Some(r) = rack() {
+        if param == mixer::MASTER_GLUE {
+            r.glue.on = value >= 0.5;
+        }
+        if param == mixer::MASTER_LOWEND {
+            r.lowend.on = value >= 0.5;
+            r.glue.mono_low = value >= 0.5;
+        }
         r.mixer.set_master(param, value);
     }
 }
@@ -646,4 +702,10 @@ pub extern "C" fn fwm_cap_l() -> *const f32 {
 #[no_mangle]
 pub extern "C" fn fwm_cap_r() -> *const f32 {
     rack().map_or(core::ptr::null(), |r| r.cap_r.as_ptr())
+}
+
+/// Which slot owns the low end right now (`lowend::LowEnd`): its number, or -1 (none, or the low end is off).
+#[no_mangle]
+pub extern "C" fn fwm_lowend_owner() -> i32 {
+    rack().and_then(|r| r.lowend.owner).map_or(-1, |o| o as i32)
 }

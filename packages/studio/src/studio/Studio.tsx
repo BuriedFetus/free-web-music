@@ -598,7 +598,7 @@ function StudioInner({ doc, awareness = null, channel = null, songs = null, user
         const slot = slots.current.get(t.id);
         // Solo: when any instrument is soloed, only soloed ones are heard. Mute silences notes and live keys.
         const audible = !t.seq.mute && (!anySolo || project.mix(t.id).solo);
-        return slot == null ? null : <TrackEngine key={t.id} project={project} track={t} slot={slot} held={held} audible={audible} tapes={tapes} />;
+        return slot == null ? null : <TrackEngine slotOfTrack={slotOf} key={t.id} project={project} track={t} slot={slot} held={held} audible={audible} tapes={tapes} />;
       })}
       {live && <SongEngine project={project} slotOf={slotOf} loop={ws.loop} />}
       {live && <FxEngine project={project} />}
@@ -623,7 +623,7 @@ function StudioInner({ doc, awareness = null, channel = null, songs = null, user
 }
 
 /** Keeps one instrument's device, sequencer settings and all its patterns mirrored in the engine. */
-function TrackEngine({ project, track, slot, held, audible, tapes }: { project: Project; track: TrackInfo; slot: number; held: HeldParams; audible: boolean; tapes: TapesCtl }) {
+function TrackEngine({ project, track, slot, held, audible, tapes, slotOfTrack }: { project: Project; track: TrackInfo; slot: number; held: HeldParams; audible: boolean; tapes: TapesCtl; slotOfTrack(track: string): number | undefined }) {
   const { engine } = useEngine();
   const sent = useRef(new Map<string, string>()); // patternId → what the engine has
   const seqKey = useRef('');
@@ -674,7 +674,8 @@ function TrackEngine({ project, track, slot, held, audible, tapes }: { project: 
       engine.setTrack(slot, track.seq);
     }
     const mix = project.mix(track.id);
-    const strip = { level: mix.level, pan: mix.pan, mute: !audible, sendA: mix.rev, sendB: mix.dly };
+    const duckSlot = mix.duck && mix.duck !== track.id ? slotOfTrack(mix.duck) : undefined;
+    const strip = { level: mix.level, pan: mix.pan, mute: !audible, sendA: mix.rev, sendB: mix.dly, duckSrc: duckSlot ?? -1, duckAmt: mix.duckAmt };
     const mk = JSON.stringify(strip);
     if (mk !== mixKey.current) {
       mixKey.current = mk;

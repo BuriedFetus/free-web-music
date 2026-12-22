@@ -347,11 +347,18 @@ describe('Project (mixer)', () => {
   it('strips start at 0 dB, centre, no sends; changes reach everyone; files keep them', () => {
     const [you, mira] = pair();
     const id = you.addTrack(m, undefined, 0);
-    expect(mira.mix(id)).toEqual({ level: 0.8, pan: 0, solo: false, rev: 0, dly: 0 });
+    expect(mira.mix(id)).toEqual({ level: 0.8, pan: 0, solo: false, rev: 0, dly: 0, duck: '', duckAmt: 0.5 });
     you.setMix(id, { level: 0.5, pan: -0.4, rev: 0.3 });
     mira.setMix(id, { dly: 0.6, solo: true }); // at the same time, different settings: both kept
-    expect(you.mix(id)).toEqual({ level: 0.5, pan: -0.4, solo: true, rev: 0.3, dly: 0.6 });
+    expect(you.mix(id)).toEqual({ level: 0.5, pan: -0.4, solo: true, rev: 0.3, dly: 0.6, duck: '', duckAmt: 0.5 });
     expect(mira.mix(id)).toEqual(you.mix(id));
+    // sidechain: the track it ducks under, shared, kept in the file; garbage reads as none
+    const kick = you.addTrack(m, undefined, 1);
+    mira.setMix(id, { duck: kick, duckAmt: 0.7 });
+    expect(you.mix(id)).toMatchObject({ duck: kick, duckAmt: 0.7 });
+    you.setMix(id, { duck: 42 as unknown as string });
+    expect(mira.mix(id).duck).toBe('');
+    you.setMix(id, { duck: kick });
     you.setMix(id, { level: 7, pan: -9 });
     expect(you.mix(id)).toMatchObject({ level: 1, pan: -1 });
     you.setMasterLevel(0.6);
@@ -361,7 +368,7 @@ describe('Project (mixer)', () => {
     mira.initSong(m);
     expect(you.masterLevel).toBe(0.8);
     you.loadFile(file, { basalt: m }, null);
-    expect(mira.mix(id)).toMatchObject({ level: 1, pan: -1, rev: 0.3, dly: 0.6, solo: true });
+    expect(mira.mix(id)).toMatchObject({ level: 1, pan: -1, rev: 0.3, dly: 0.6, solo: true, duck: kick, duckAmt: 0.7 });
     expect(mira.masterLevel).toBe(0.6);
   });
 
@@ -386,7 +393,7 @@ describe('Project (mixer)', () => {
     you.setMasterLevel(0.2);
     you.loadFile(file, { basalt: m }, null);
     expect(you.masterLevel).toBe(0.8);
-    expect(you.mix(you.trackIds()[0])).toEqual({ level: 0.8, pan: 0, solo: false, rev: 0, dly: 0 });
+    expect(you.mix(you.trackIds()[0])).toEqual({ level: 0.8, pan: 0, solo: false, rev: 0, dly: 0, duck: '', duckAmt: 0.5 });
   });
 });
 
