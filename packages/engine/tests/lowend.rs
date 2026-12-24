@@ -29,15 +29,15 @@ fn run(le: &mut LowEnd, blocks: usize, with_kick: bool) -> Run {
         let base = b * N;
         le.begin(N);
         let d: Vec<f32> = (0..N).map(|k| if with_kick { kick(base + k) } else { 0.0 }).collect();
-        le.drum(0, &d, &d, 0);
+        le.drum(0, 1.0, &d, &d, 0);
         le.drums_done(0, N);
         let mut bl: Vec<f32> = (0..N).map(|k| sine(55.0, 0.5, base + k)).collect();
         let mut br = bl.clone();
         let src = bl.clone();
-        le.tonal(1, &mut bl, &mut br, 0);
+        le.tonal(1, 1.0, &mut bl, &mut br, 0);
         let mut pl: Vec<f32> = (0..N).map(|k| sine(130.8, 0.15, base + k) + sine(261.6, 0.2, base + k) + sine(329.6, 0.2, base + k)).collect();
         let mut pr = pl.clone();
-        le.tonal(2, &mut pl, &mut pr, 0);
+        le.tonal(2, 1.0, &mut pl, &mut pr, 0);
         le.end(N, |i| i == 1 || i == 2);
         if b > blocks / 2 {
             r.duck_max = r.duck_max.max(le.lane(1).0);
@@ -79,13 +79,53 @@ fn off_changes_nothing() {
     let mut y = x.clone();
     for _ in 0..100 {
         le.begin(N);
-        le.drum(0, &src, &src, 0);
+        le.drum(0, 1.0, &src, &src, 0);
         le.drums_done(0, N);
         x.copy_from_slice(&src);
         y.copy_from_slice(&src);
-        le.tonal(1, &mut x, &mut y, 0);
+        le.tonal(1, 1.0, &mut x, &mut y, 0);
         le.end(N, |i| i == 1);
         assert_eq!(x, src);
     }
     assert_eq!(le.owner, None);
+}
+
+/// A held bass-heavy Basalt note (slot 1) and Flint's kick (slot 0) next to a pad (slot 2), in the whole rack.
+/// Returns the pad's (deepest duck, final cut) in dB with the other two strips' level / mute set by `f`.
+fn rack(f: impl Fn(&mut fwm_engine::Rack)) -> (f32, f32) {
+    use fwm_engine::events::{Event, Kind};
+    use fwm_engine::*;
+    let mut r = Rack::new(SR);
+    assert!(r.add_device(0, DeviceKind::Flint));
+    assert!(r.add_device(1, DeviceKind::Basalt));
+    assert!(r.add_device(2, DeviceKind::Opal));
+    f(&mut r);
+    r.push(Event { frame: 0, slot: 1, kind: Kind::NoteOn { note: 33, vel: 1.0 } });
+    r.push(Event { frame: 0, slot: 2, kind: Kind::NoteOn { note: 48, vel: 0.9 } });
+    let (mut duck, mut cut) = (0f32, 0f32);
+    for b in 0..1500 {
+        if b % 190 == 0 {
+            r.push(Event { frame: 0, slot: 0, kind: Kind::NoteOn { note: 36, vel: 1.0 } });
+        }
+        r.render(N);
+        if b > 750 {
+            duck = duck.max(r.lowend.lane(2).0);
+            cut = r.lowend.lane(2).1;
+        }
+    }
+    (duck, cut)
+}
+
+#[test]
+fn only_what_you_hear_shapes_the_low_end() {
+    use fwm_engine::mixer::*;
+    let (duck, cut) = rack(|_| {});
+    assert!(duck > 1.0 && cut > 1.0, "heard: the kick ducks and the bass owns the lows: {duck:.1} / {cut:.1} dB");
+    for (what, p, v) in [("muted", MIX_MUTE, 1.0), ("faded out", MIX_LEVEL, 0.0)] {
+        let (duck, cut) = rack(|r| {
+            r.mixer.set(0, p, v);
+            r.mixer.set(1, p, v);
+        });
+        assert!(duck == 0.0 && cut == 0.0, "{what}: the pad is left alone: {duck:.1} / {cut:.1} dB");
+    }
 }

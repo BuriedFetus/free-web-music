@@ -314,10 +314,12 @@ impl Rack {
                 let (l, r) = (&mut self.tmp_l[from..to], &mut self.tmp_r[from..to]);
                 let Some(d) = self.slots[i].device() else { continue };
                 d.render(l, r);
+                // the band's low end follows what you hear: a muted kick or bass shapes nothing
+                let heard = self.mixer.gain(i);
                 if drum {
-                    self.lowend.drum(i, l, r, from);
+                    self.lowend.drum(i, heard, l, r, from);
                 } else {
-                    self.lowend.tonal(i, l, r, from);
+                    self.lowend.tonal(i, heard, l, r, from);
                 }
                 let (src, amt) = (self.mixer.strips[i].duck_src, self.mixer.strips[i].duck_amt);
                 if src >= 0 && amt > 0.0 {

@@ -1,4 +1,4 @@
-//! The band's low end, worked out between the instruments (before their faders), so a kick, a bass, a guitar
+//! The band's low end, worked out between the instruments (on their sound before the fader, judged at the level you hear), so a kick, a bass, a guitar
 //! and a pad don't pile up under 150 Hz into mud. Automatic, as an engineer would mix it:
 //!
 //! 1. The kick ducks the rest: when a drum machine's low band hits, every other instrument's low band dips
@@ -180,15 +180,15 @@ impl LowEnd {
         self.drum_low[..n].fill(0.0);
     }
 
-    /// A drum machine's output (span `from..`): it is listened to, never changed.
-    pub fn drum(&mut self, slot: usize, l: &[f32], r: &[f32], from: usize) {
+    /// A drum machine's output (span `from..`): it is listened to, never changed. `heard`: its strip's gain now.
+    pub fn drum(&mut self, slot: usize, heard: f32, l: &[f32], r: &[f32], from: usize) {
         if !self.on {
             return;
         }
         let (a1, a2, a3) = self.a;
         let ln = &mut self.lanes[slot];
         for (k, (x, y)) in l.iter().zip(r.iter()).enumerate() {
-            let m = 0.5 * (x + y);
+            let m = 0.5 * heard * (x + y);
             let lo = ln.lp[0].tick(m, a1, a2, a3);
             self.drum_low[from + k] += lo;
             ln.slow_low += (lo * lo - ln.slow_low) * self.slow;
@@ -215,8 +215,9 @@ impl LowEnd {
         }
     }
 
-    /// Any other instrument's output (span `from..`), in place.
-    pub fn tonal(&mut self, slot: usize, l: &mut [f32], r: &mut [f32], from: usize) {
+    /// Any other instrument's output (span `from..`), in place. `heard`: its strip's gain now (the levels compared
+    /// are the ones in the mix; the sound itself is still before its fader).
+    pub fn tonal(&mut self, slot: usize, heard: f32, l: &mut [f32], r: &mut [f32], from: usize) {
         let (a1, a2, a3) = self.a;
         let owner = self.owner;
         let owner_low = owner.map_or(0.0, |o| self.lanes[o].slow_low);
@@ -230,7 +231,7 @@ impl LowEnd {
         let presence = ((10.0 * libm::log10f(owner_low.max(1e-12)) + 50.0) / 20.0).clamp(0.0, 1.0);
         let cut = if owner.is_some() && owner != Some(slot) { OWNER_CUT_DB * presence } else { 0.0 };
         for (k, (x, y)) in l.iter_mut().zip(r.iter_mut()).enumerate() {
-            let m = 0.5 * (*x + *y);
+            let m = 0.5 * heard * (*x + *y);
             let lo_m = ln.lp[0].tick(m, a1, a2, a3);
             let a = lo_m.abs();
             ln.fast += (a - ln.fast) * if a > ln.fast { self.att } else { self.rel };

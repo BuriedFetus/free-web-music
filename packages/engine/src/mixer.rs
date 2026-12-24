@@ -122,6 +122,11 @@ impl Mixer {
         s.update();
     }
 
+    /// How loud the strip is right now (its louder side; 0 = muted or faded out), gliding with the fader.
+    pub fn gain(&self, slot: usize) -> f32 {
+        self.strips.get(slot).map_or(0.0, |s| s.gl.value.max(s.gr.value))
+    }
+
     pub fn set_master(&mut self, param: u32, value: f32) {
         if param == MASTER_LEVEL && value.is_finite() {
             self.master_level = value.clamp(0.0, 1.0);
