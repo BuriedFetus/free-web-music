@@ -13,9 +13,9 @@ import { useDeviceTokens, usePrimitives } from '../../theme/Theme';
 import { ParamKnob, type DeviceProps, type ParamCtx } from '../basalt/Basalt';
 import { defaultsOf } from '../garnet/Garnet';
 import { ModRow, useAssign } from '../ModRow';
-import { PanelKeys } from '../PanelKeys';
+import { showRegionTip } from '../../studio/Tips';
 import { GEODE_FORMAT, GEODE_PRESETS, fmtOf } from './presets';
-import { readPalette, RoomPainter, tapePeaks, type Palette, type RoomInput } from './room';
+import { readPalette, RoomPainter, semisToSpeed, speedToSemis, tapePeaks, type Palette, type RoomInput, type RoomPart } from './room';
 import type { GeodeHost } from './types';
 import { pointerSpace } from '../../primitives/space';
 
@@ -37,6 +37,26 @@ const sstep01 = (a: number, b: number, x: number) => {
 };
 /** The door, fully open: the Reverb and Delay sends it sets (the Delay joins from a quarter open). */
 const DOOR_REV = 0.8, DOOR_DLY = 0.5;
+/** The note Mica sings when you hold her or play the film strip: the tape at its own pitch. */
+const HER_NOTE = 60;
+/** Where the engine tells how many notes are held now (the last of its numbers, see geode.rs `viz`). */
+const VIZ_HELD = 84;
+/** What each thing in the room does (its tooltip). */
+const TIPS: Record<string, [string, string]> = {
+  mica: ['Mica', 'Hold her and she sings; drag her around while she does. Her memory opens from the dock.'],
+  film: ['The tape', 'Drag along it to play it with your hand.'],
+  clock: ['Clock: tape speed', 'Turn the hand: one hour is one semitone, a full turn an octave. Shift: no steps. Click: half speed and back.'],
+  pendulum: ['Pendulum: tape wobble', 'Pull it sideways for a more worn tape, back to the middle for a steady one.'],
+  hourglass: ['Hourglass: freeze', 'Click to lay it down: the grains stand still and hold the sound. Drag up for longer grains, down for shorter ones.'],
+  plant: ['Plant: grains', 'Drag up to grow it: more grains. Drag sideways to let it sprawl: more spread.'],
+  jar: ['Fireflies: shimmer', 'Drag up to catch more: grains an octave up.'],
+  mirror: ['Mirror: width', 'Drag to turn it: narrower or wider. Click: the tape plays backwards.'],
+  door: ['Door: sends', 'Pull it open to let Mica out to the Reverb and Delay of the song.'],
+  rug: ['Rug', 'Drag its corner: a bigger rug soaks up the room.'],
+  lamp: ['Lamp: light', 'Drag down to dim the whole sound.'],
+  window: ['Window: air', 'Drag up to open it: brighter, with a breeze.'],
+  wall: ['Back wall: room size', 'Drag up to push it away.'],
+};
 const placeX = (v: number) => (clamp(v) * 2 - 1) * 0.85;
 const placeZ = (v: number) => 0.25 + clamp(v) * 1.95;
 
@@ -197,7 +217,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       host.sends.set('dly', sstep01(0.25, 1, d) * DOOR_DLY);
     } else setDoorLocal(d);
   };
-  const live$ = useRef({ params: state.params, zoom, rec, peaks, tape, door, drag: null as null | { x: number; z: number }, engine: live, slot, lastTick: null as unknown });
+  const live$ = useRef({ params: state.params, zoom, rec, peaks, tape, door, drag: null as null | { x: number; z: number }, tag: null as RoomInput['tag'], engine: live, slot, lastTick: null as unknown });
   live$.current = { ...live$.current, params: state.params, zoom, rec, peaks, tape, door, engine: live, slot };
   const hud = useRef<{ th: SVGRectElement | null; bulb: SVGCircleElement | null }>({ th: null, bulb: null });
   useEffect(() => {
@@ -224,6 +244,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       const dt = Math.min(0.05, (now - last) / 1000);
       last = now;
       if (++n % 120 === 0) pt.pal = pal.current = readPalette(el); // a look or skin may have changed
+      if (n % 30 === 0) pt.size(); // full size scales it without a resize
       const L = live$.current;
       const tick = L.engine?.last;
       const d = tick?.devices[L.slot];
@@ -254,6 +275,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         rec: L.rec ? { phase: L.rec.phase, secs: L.rec.secs } : null,
         zoom: L.zoom, reduceMotion: !!reduce?.matches,
         rug: val('rug'), width: val('width'), door: L.door, rev: Math.round(L.params.mode ?? 0) === 1,
+        speed: val('speed'), wow: val('wow'), freeze: Math.round(L.params.freeze ?? 0) === 1, gdens: val('gdens'), shim: val('shim'), tag: L.tag,
       };
       pt.frame(input, now / 1000, dt);
       // the thermometer follows the eased value
@@ -283,6 +305,81 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     };
   }, [m, IX]);
 
+  // ---- Mica sings under your hand: hold her, or play the film strip (no keys on this face) ----
+  const singing = useRef(false);
+  const io = useRef({ host, live, slot });
+  io.current = { host, live, slot };
+  const sing = (on: boolean) => {
+    if (on === singing.current || (on && !g.tape())) return;
+    singing.current = on;
+    const { host: h, live: e, slot: s } = io.current;
+    if (on) h ? h.noteOn(HER_NOTE, 0.85) : e?.noteOn(s, HER_NOTE, 0.85);
+    else h ? h.noteOff(HER_NOTE) : e?.noteOff(s, HER_NOTE);
+  };
+  useEffect(() => () => { // the panel goes away under a held hand: she must not sing forever
+    if (singing.current) sing(false);
+    showRegionTip(null);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  /** Follow one press on the room until it ends (also when the browser cancels it). */
+  const follow = (ev: RPointerEvent<HTMLCanvasElement>, move: (e: PointerEvent) => void, end: () => void) => {
+    capture(ev);
+    const c = ev.currentTarget;
+    const up = () => {
+      c.removeEventListener('pointermove', move);
+      c.removeEventListener('pointerup', up);
+      c.removeEventListener('pointercancel', up);
+      end();
+    };
+    c.addEventListener('pointermove', move);
+    c.addEventListener('pointerup', up);
+    c.addEventListener('pointercancel', up);
+  };
+  /** The clock, pendulum, hourglass, plant and jar. */
+  const grabPart = (ev: RPointerEvent<HTMLCanvasElement>, part: RoomPart, pt: RoomPainter) => {
+    const { x: X, y: Y } = pointerSpace(ev.currentTarget);
+    const x0 = X(ev), y0 = Y(ev), from = { ...store.getState().params };
+    const v0 = (id: string) => from[id] ?? spec(id).default;
+    let moved = false, angle = pt.clockAngle(x0, y0), turned = 0;
+    const main = { clock: 'speed', pendulum: 'wow', hourglass: 'gsize', plant: 'gdens', jar: 'shim' }[part];
+    touch(main);
+    const put = (id: string, v: number) => {
+      set(id, v);
+      live$.current.tag = { part, text: fmtOf(id, spec(id))(v) };
+    };
+    follow(ev, (e) => {
+      const dx = X(e) - x0, dy = y0 - Y(e);
+      if (part === 'clock') {
+        // count the turn step by step, so going past twelve goes on into the next octave
+        const a = pt.clockAngle(X(e), Y(e));
+        let d = a - angle;
+        if (d > Math.PI) d -= Math.PI * 2;
+        if (d < -Math.PI) d += Math.PI * 2;
+        angle = a;
+        turned += d;
+      }
+      if (!moved && Math.hypot(dx, dy) < 5) return;
+      moved = true;
+      if (part === 'clock') {
+        const st = speedToSemis(v0('speed')) + (turned / (Math.PI * 2)) * 12;
+        put('speed', semisToSpeed(e.shiftKey ? st : Math.round(st)));
+      } else if (part === 'pendulum') {
+        const side = x0 >= pt.boxes().clock.x + pt.boxes().clock.w / 2 ? 1 : -1; // away from the middle = more
+        put('wow', clamp(v0('wow') + (dx * side) / 140));
+      } else if (part === 'hourglass') put('gsize', clamp(v0('gsize') + dy / 180));
+      else if (part === 'jar') put('shim', clamp(v0('shim') + dy / 160));
+      else {
+        set('spread', clamp(v0('spread') + dx / 200));
+        put('gdens', clamp(v0('gdens') + dy / 180));
+      }
+    }, () => {
+      touch(null);
+      live$.current.tag = null;
+      if (moved) return;
+      if (part === 'hourglass') set('freeze', Math.round(v0('freeze')) === 1 ? 0 : 1);
+      if (part === 'clock') set('speed', semisToSpeed(Math.abs(speedToSemis(v0('speed'))) < 0.01 ? -12 : 0));
+    });
+  };
+
   // ---- pointer in the room: drag Mica (pan, distance), pick a place on the film strip ----
   // Every position and distance is in the room's own pixels (what it draws and hit-tests in), not the screen's: the
   // studio scales an instrument to its panel (Fit, ×0.5 … ×2), so screen pixels and room pixels differ. Before this,
@@ -293,8 +390,10 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     if (status !== 'on' && status !== 'loading') void start();
     const { x: X, y: Y } = pointerSpace(ev.currentTarget); // room pixels at any scale (primitives/space.ts)
     const px = X(ev), py = Y(ev);
+    showRegionTip(null);
     if (pt.hitMica(px, py)) {
-      capture(ev);
+      if (pop) setPop(null);
+      sing(true);
       ev.currentTarget.style.cursor = 'grabbing';
       touch('px');
       const x0 = X(ev), y0 = Y(ev);
@@ -306,7 +405,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         set('pz', clamp((f.z - 0.25) / 1.95));
       };
       const place = (e: PointerEvent) => {
-        if (!moved && Math.hypot(X(e) - x0, Y(e) - y0) < 5) return; // a click opens her memory; a drag moves her
+        if (!moved && Math.hypot(X(e) - x0, Y(e) - y0) < 5) return; // a press makes her sing; a drag also moves her
         moved = true;
         const f = pt.floorAt(X(e), Y(e));
         if (!f) return;
@@ -315,24 +414,18 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       };
       const c = ev.currentTarget;
       const up = () => {
-        c.removeEventListener('pointermove', place);
+        sing(false);
         c.style.cursor = '';
         if (moved && live$.current.drag) send(live$.current.drag);
         live$.current.drag = null;
         touch(null);
-        if (!moved) {
-          setPop(null);
-          setZoom(true);
-        }
+        if (!moved && !g.tape()) setZoom(true); // nothing to sing yet: her memory, to record or load something
       };
-      c.addEventListener('pointermove', place);
-      c.addEventListener('pointerup', up, { once: true });
-      c.addEventListener('pointercancel', up, { once: true });
+      follow(ev, place, up);
       return;
     }
     const u = pt.wallU(px, py);
     if (u != null) {
-      capture(ev);
       touch('pos');
       const seek = (uu: number) => {
         const s = pv('start'), e = Math.max(s + 0.02, pv('end'));
@@ -340,13 +433,18 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         live?.command(slot, 2);
       };
       seek(u);
-      const c = ev.currentTarget;
-      const mv = (e: PointerEvent) => {
+      // heard while you drag. Something already sounds (keys, a pattern): only its place on the tape moves
+      if (!(live?.last?.devices[slot]?.viz?.[VIZ_HELD] ?? 0)) sing(true);
+      follow(ev, (e) => {
         const uu = pt.wallU(X(e), Y(e));
         if (uu != null) seek(uu);
-      };
-      c.addEventListener('pointermove', mv);
-      c.addEventListener('pointerup', () => { c.removeEventListener('pointermove', mv); touch(null); }, { once: true });
+      }, () => { sing(false); touch(null); });
+      return;
+    }
+    const part = pt.hitRug(px, py) ? null : pt.partAt(px, py); // the rug's corner may lie in front of the hourglass
+    if (part) {
+      grabPart(ev, part, pt);
+      if (pop) setPop(null);
       return;
     }
     // the mirror: drag left / right to turn it (width); a click flips the tape (backwards / forwards)
@@ -421,12 +519,20 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     }
     if (pop) setPop(null);
   };
+  const tipOn = useRef<string | null>(null);
   const onHover = (ev: RPointerEvent<HTMLCanvasElement>) => {
     const pt = painter.current;
     if (!pt || ev.buttons) return;
     const { x: X, y: Y } = pointerSpace(ev.currentTarget); // room pixels at any scale (primitives/space.ts)
     const px = X(ev), py = Y(ev);
-    ev.currentTarget.style.cursor = pt.hitMica(px, py) ? 'grab' : pt.wallU(px, py) != null || pt.hitMirror(px, py) || pt.hitDoor(px, py) ? 'ew-resize' : pt.hitRug(px, py) ? 'nwse-resize' : pt.hitLamp(px, py) || pt.hitWindow(px, py) || pt.hitBackWall(px, py) ? 'ns-resize' : '';
+    ev.currentTarget.style.cursor = pt.hitMica(px, py) ? 'grab' : pt.wallU(px, py) != null ? 'ew-resize' : !pt.hitRug(px, py) && pt.partAt(px, py) ? 'grab' : pt.hitMirror(px, py) || pt.hitDoor(px, py) ? 'ew-resize' : pt.hitRug(px, py) ? 'nwse-resize' : pt.hitLamp(px, py) || pt.hitWindow(px, py) || pt.hitBackWall(px, py) ? 'ns-resize' : '';
+    const over = zoom ? null : pt.boxAt(px, py);
+    if (over?.part === tipOn.current) return;
+    tipOn.current = over?.part ?? null;
+    if (!over || host?.preview) return showRegionTip(null);
+    const el = ev.currentTarget, r = el.getBoundingClientRect(), k = r.width / el.clientWidth; // on screen, for the tooltip only
+    const [title, more] = TIPS[over.part];
+    showRegionTip({ title, more, rect: { left: r.left + over.box.x * k, top: r.top + over.box.y * k, width: over.box.w * k, height: over.box.h * k } });
   };
 
   // ---- dock icons: drag up / down sets the icon's main amount (0–100% over ~250 px, so small moves stay small) ----
@@ -559,7 +665,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       </>
     ),
     lamp: () => (<><h3>Light</h3>{row('light', 'Dimmer')}<p>Dim the lamp to calm the whole sound (a master low-pass). The room stays as it is.</p></>),
-    grains: () => (<><h3>Grains</h3>{row('grains', 'Dry / wet')}{row('gsize', 'Size')}{row('gdens', 'Density')}{row('spread', 'Spread', true)}<p>Tiny slices of the tape. Drag on the film strip (right wall) to choose where they come from.</p></>),
+    grains: () => (<><h3>Grains</h3>{row('grains', 'Dry / wet')}{row('gsize', 'Size')}{row('gdens', 'Density')}{row('spread', 'Spread', true)}{row('gshape', 'Shape')}{row('shim', 'Shimmer')}{seg('freeze', 'Hourglass', spec('freeze').options!)}</>),
     crunch: () => (<><h3>Crunch</h3>{row('crunch', 'Dry / wet')}<p>Bitcrush. The waves turn into steps.</p></>),
   };
 
@@ -573,7 +679,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       : st.state === 'loading' ? `Getting the tape from the session: ${Math.round(st.progress * 100)}%`
         : st.state === 'missing' ? 'Waiting for someone who has this tape to join…'
           : st.state === 'empty' ? (inputs.length ? 'Empty. REC waits for sound from the instrument you pick, then records up to 30 s.' : 'Empty. Add another instrument to record it, or try the demo tape.')
-            : `${st.meta.name}: play it with the keys.`;
+            : `${st.meta.name}: hold Mica, or play your keyboard.`;
   // the pill over the room: a word or a value on screen, the sentence in its tooltip (UI rule 2, contract N4)
   const recShort = rec
     ? rec.phase === 'armed' ? 'Waiting…' : rec.phase === 'rec' ? `● ${rec.secs.toFixed(1)} s` : 'Saving…'
@@ -606,7 +712,6 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     <Shell device="geode" className="fwm-geode" tokens={tokens as CSSProperties} store={store} host={host} user={user} rootRef={wrap}
       plate={host?.subtitle ? undefined : { name: <>GEOD<i>E</i></>, kind: "Sampler", alone: "Sampler · Mica's room" }}
       preset={{ factory: GEODE_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "preset", keep: ["px", "pz", "start", "end"] }} presetInFace noSendKnobs
-      keys={<PanelKeys host={host} slot={slot} />}
       alone={<p className="fwm-geode__foot">The tape stays in your browser and goes straight to the people in this session, never to a server. Mica is our own character.</p>}>
       {/* the plate: none in the studio (the badge says it) nor in the manual; the preset icon sits in the dock (the
           options zone); no SEND knobs: the door in the room is the sends */}
@@ -625,11 +730,11 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
             const f = [...e.dataTransfer.files].find((x) => x.type.startsWith('audio/') || /\.(wav|mp3|ogg|flac|m4a|aac|webm)$/i.test(x.name));
             if (f && !rec) void g.file(f);
           }}>
-          <canvas ref={cv} aria-label="Mica's room" onPointerDown={onDown} onPointerMove={onHover} />
+          <canvas ref={cv} aria-label="Mica's room" onPointerDown={onDown} onPointerMove={onHover} onPointerLeave={() => { tipOn.current = null; showRegionTip(null); }} />
           {/* no TEMPERATURE / ROOM readouts: the thermometer and the room's own size already show them (UI rule 3) */}
           {st.state !== 'ready' && !zoom && (
             <button type="button" className="fwm-geode__hint" onClick={() => setZoom(true)}
-              data-tip={recShort} data-tip-more={st.state === 'empty' && !rec ? 'Click Mica to record, or drop an audio file here.' : recNote}>
+              data-tip={recShort} data-tip-more={st.state === 'empty' && !rec ? 'Click to record, or drop an audio file here.' : recNote}>
               {recShort}
             </button>
           )}
@@ -669,6 +774,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
                 {Math.round(pv('mode')) !== 2 && seg('loop', 'Tape', spec('loop').options!)}
                 {Math.round(pv('mode')) !== 2 && Math.round(pv('loop')) === 1 && row('lfade', 'Fade in')}
                 {row('speed', 'Speed')}
+                {row('wow', 'Wobble')}
                 {row('pos', 'Position')}
               </div>
               {trimOpen && tape && (

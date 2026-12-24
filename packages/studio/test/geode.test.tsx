@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import manifestJson from '@fwm/engine/devices/geode.json';
 import type { DeviceManifest } from '@fwm/engine';
+import { RoomPainter, semisToSpeed, speedToSemis, type Palette, type RoomInput } from '../src/devices/geode/room';
+import { GEODE_FORMAT } from '../src/devices/geode/presets';
 import { EngineProvider, Geode, GEODE_PRESETS, ThemeRoot, createDeviceStore } from '../src';
 
 const m = manifestJson as unknown as DeviceManifest;
@@ -116,5 +118,55 @@ describe('<Geode> dock icons', () => {
     const d = screen.getByRole('dialog', { name: 'temp' });
     expect(d.querySelector('h3, p')).toBeNull();
     expect(d.className).toContain('is-bare');
+  });
+});
+
+describe("Mica's room", () => {
+  const rgb: [number, number, number] = [1, 2, 3], four = [rgb, rgb, rgb, rgb] as Palette['neon'];
+  const pal: Palette = { bg: rgb, neon: four, temp: four, night: rgb, frost: rgb, accent: rgb, lamp: rgb, mica: rgb, micaFill: rgb, ink: rgb, mute: rgb, rec: rgb, pitchSat: 90, pitchLight: 60, glow: 1, font: 'sans' };
+  const room = (w: number, h: number, over: Partial<RoomInput> = {}) => {
+    const c = new Proxy({} as Record<string, unknown>, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop: vi.fn() }) : (t[k as string] ?? (() => {}))), set: () => true });
+    const pt = new RoomPainter({ clientWidth: w, clientHeight: h, getContext: () => c } as unknown as HTMLCanvasElement, pal);
+    pt.size();
+    pt.frame({
+      eased: true, temp: 0.6, air: 0, room: 0.35, light: 1, grains: 0.8, gsize: 0.35, spread: 0.3, crunch: 0, drive: 0, sway: 0, decay: 0.3, wet: 0.3, echoWet: 0.3, fb: 0.4, echoSec: 0.3,
+      start: 0, end: 1, pos: 0, motion: 0, moving: false, x: 0, z: 0.55, voices: [], aud: -1, events: [], tape: { peaks: new Float32Array(40), name: 't', secs: 1 }, rec: null, zoom: false, reduceMotion: false,
+      rug: 0, door: 0, width: 0.5, rev: false, speed: 2 / 3, wow: 0.15, freeze: false, gdens: 0.5, shim: 0, tag: null, ...over,
+    }, 1, 0.016);
+    return pt;
+  };
+
+  it('every thing you can grab is inside the picture, big enough, and clear of the others, in any room', () => {
+    for (const [w, h] of [[980, 380], [980, 560], [1100, 700]]) for (const size of [0, 0.35, 0.7, 1]) for (const gdens of [0, 1]) {
+      const b = room(w, h, { room: size, gdens }).boxes(), at = `${w}x${h}, room ${size}, plant ${gdens}`;
+      const list = Object.entries(b);
+      for (const [k, r] of list) {
+        expect(r.x >= 0 && r.y >= 0 && r.x + r.w <= w && r.y + r.h <= h, `${k} sticks out at ${at}`).toBe(true);
+        expect(Math.min(r.w, r.h), `${k} is too small to grab at ${at}`).toBeGreaterThan(22);
+        for (const [k2, r2] of list) {
+          if (k === k2) continue;
+          const x = Math.min(r.x + r.w, r2.x + r2.w) - Math.max(r.x, r2.x), y = Math.min(r.y + r.h, r2.y + r2.h) - Math.max(r.y, r2.y);
+          expect(x > 1 && y > 1 && x * y > 0.35 * Math.min(r.w * r.h, r2.w * r2.h), `${k} covers ${k2} at ${at}`).toBe(false);
+        }
+      }
+    }
+  });
+
+  it('the clock: twelve is the tape itself, an hour a semitone, a turn an octave', () => {
+    expect(speedToSemis(2 / 3)).toBeCloseTo(0);
+    expect(semisToSpeed(-12)).toBeCloseTo(1 / 3);
+    expect(GEODE_FORMAT.speed(semisToSpeed(0))).toBe('1.00×');
+    expect(GEODE_FORMAT.speed(semisToSpeed(-12))).toBe('0.50× −12');
+    expect(GEODE_FORMAT.speed(semisToSpeed(7))).toBe('1.50× +7');
+  });
+
+  it('there are no piano keys on its face', () => {
+    mount();
+    expect(document.querySelector('.fwm-perf')).toBeNull();
+  });
+
+  it('every preset only sets things Geode has', () => {
+    const ids = new Set(m.params.map((p) => p.id));
+    for (const p of GEODE_PRESETS) for (const id of Object.keys(p.params)) expect(ids.has(id), `${p.name}: ${id}`).toBe(true);
   });
 });

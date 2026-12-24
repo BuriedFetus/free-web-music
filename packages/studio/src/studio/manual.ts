@@ -164,7 +164,7 @@ export const MANUAL: Chapter[] = [
           'Everything in the room is a control. You never need a knob: use the big icons at the bottom.',
         ],
         spots: [
-          { at: '.fwm-geode__screen@0.5,0.62', title: 'Mica', text: 'She makes the sound. Click her to open her memory; drag her around the room to move the sound left, right, near or far.' },
+          { at: '.fwm-geode__screen@0.5,0.62', title: 'Mica', text: 'She makes the sound. Hold her and she sings; drag her around the room to move the sound left, right, near or far. The computer keyboard and the Piano roll play her too.' },
           { at: '.fwm-geode__dock', title: 'The dock', text: 'Every control is one of these icons. Click one to open it, click again (or press Escape) to close it.' },
           { at: '[data-id="temp"]', title: 'Temperature', text: 'How warm the room is, from freezing to hot: the thermometer shows it. It changes the whole sound.' },
           SOUNDS,
@@ -174,8 +174,8 @@ export const MANUAL: Chapter[] = [
         title: 'Recording into her memory',
         body: ['Geode starts empty. Record any other instrument in the song (up to 30 s), drop an audio file on the room, or try the demo tape.'],
         spots: [
-          { at: '[data-id="mica"]', title: 'Her face', text: 'Opens her memory: REC, TRIM, REMOVE, PLAY, FILE. REC waits for the first sound. While it waits, your keys play the instrument you record, so just play.' },
-          { at: '.fwm-geode__screen@0.92,0.35', title: 'The film strip', text: 'The tape hangs on the right wall. Drag along it to choose where the grains come from. Little lights show which part is playing.' },
+          { at: '[data-id="mica"]', title: 'Her face', text: 'The first icon opens her memory: REC, TRIM, REMOVE, PLAY, FILE. REC waits for the first sound. While it waits, your keys play the instrument you record, so just play.' },
+          { at: '.fwm-geode__screen@0.92,0.35', title: 'The film strip', text: 'The tape hangs on the right wall. Drag along it to play the tape with your hand. Little lights show which part is playing.' },
           { at: '.fwm-geode__screen@0.5,0.45', title: 'Shared, not uploaded', text: 'The tape stays in your browser and goes straight to the people in the session. It is never sent to a server.' },
         ],
       },
@@ -205,6 +205,23 @@ export const MANUAL: Chapter[] = [
           { at: '.fwm-geode__screen@0.6,0.8', title: 'The rug', text: 'Drag its corner across the floor. A bigger rug soaks up the room: the reverb tail gets darker and shorter, the slap-backs softer, and every echo a little duller.' },
           { at: '.fwm-geode__screen@0.57,0.5', title: 'The door', text: 'Pull it left to open it into the room: Geode goes out to the rest of the song (its Reverb and Delay sends, the same as in the Mixer). Push it back to close it.' },
           { at: '.fwm-geode__screen@0.86,0.6', title: 'The mirror', text: 'Drag it right to turn it toward the room: a wider stereo sound; left: narrower. Click it to play the tape backwards: Mica\'s reflection turns her back.' },
+        ],
+      },
+      {
+        title: 'Clock and hourglass',
+        body: ['Time in the room: how fast the tape runs, how much it wobbles, and whether it stands still.'],
+        spots: [
+          { at: '.fwm-geode__screen@0.33,0.38', title: 'The clock', text: 'Turn its long hand to change the tape\'s speed and pitch. One hour is one semitone and a full turn is an octave, so it stays in tune (hold Shift for no steps). Click it for half speed, click again to go back.' },
+          { at: '.fwm-geode__screen@0.33,0.6', title: 'The pendulum', text: 'Pull it sideways: the tape wobbles like a worn cassette.' },
+          { at: '.fwm-geode__screen@0.79,0.75', title: 'The hourglass', text: 'Click it to lay it down: the grains stand still and hold the sound for as long as you hold the note. Drag it up for longer grains, down for shorter ones.' },
+        ],
+      },
+      {
+        title: 'Plant and fireflies',
+        body: ['The grains, as living things.'],
+        spots: [
+          { at: '.fwm-geode__screen@0.21,0.75', title: 'The plant', text: 'Drag up to grow it: more grains every second. Drag sideways and it sprawls: the grains spread wider over the tape and the room.' },
+          { at: '.fwm-geode__screen@0.65,0.28', title: 'The jar', text: 'Drag up to catch fireflies: more and more grains sing an octave higher.' },
         ],
       },
       {

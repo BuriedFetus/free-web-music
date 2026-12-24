@@ -106,8 +106,8 @@ are of the kind it should prevent (e.g. the Scope wave leaving its window: #31),
 ### Backlog (low priority, after the roadmap)
 - **Keys per instrument** (user, 2026-11-30: "there might be synths where we wouldn't have a keybed by default").
   The instrument contract (#32) declares `keys: shown | hidden | none`; the shell (#12) draws or hides the on-screen
-  keys in the same place on every instrument (UI rule 7), so no instrument places `PanelKeys` itself. Geode would
-  default to hidden (its room is the point), Opal / Quartz / Garnet shown. Where hidden keys are opened from is
+  keys in the same place on every instrument (UI rule 7), so no instrument places `PanelKeys` itself. Geode and
+  VA_BEER have none (their picture is the point), Opal / Quartz / Garnet show them. Where hidden keys are opened from is
   decided with the user first (a guess: a keys icon in the panel badge). The checker (#24) asks that an instrument
   without keys can still be played (its own pads, its picture, the Piano roll).
 
@@ -132,7 +132,7 @@ Finished checklists, with the details of each build: [HISTORY.md](HISTORY.md), p
 
 Questions waiting for the maintainer are in [HANDOFF.md](HANDOFF.md).
 
-### Geode: suggestions for later (mine, 2026-11-26; not started, pick any)
+### Geode: suggestions for later (mine, 2026-11-26; pick any; shimmer, freeze and reversed grains were built 2026-12-24)
 Quality of life
 - **Record the song**: an "arm with the song" option that starts recording on the next bar when Play starts, so a whole Opal phrase lands on the beat; and a count-in click.
 - **Tape snapping**: when recording during Play, trim the start to the nearest beat so Classic loops stay in time.
@@ -141,11 +141,8 @@ Quality of life
 - **Pop-up memory**: remember which pop-up was last open per person (workspace).
 - **Touch**: bigger hit area for Mica on small screens; long-press on the film strip to seek.
 Sound
-- **Shimmer** at FREEZING (an octave-up feed into the room's tail), in the plan but not built.
-- **Per-voice filter envelope** for Classic mode (pluckier tapes), and a **loop crossfade** so a Classic loop never clicks at its seam (now it wraps hard).
+- **Per-voice filter envelope** for Classic mode (pluckier tapes).
 - **Pitch-follow root**: detect the tape's pitch when recording and set the root note, so C plays the recorded note's pitch.
-- **Grain reverse chance** and **freeze** (hold the grain head while a key is held), from the original plan.
-- **Stereo width** knob on the back.
 Sharing
 - **Compression on the wire**: 16-bit PCM costs ~5.8 MB for 30 s of stereo at 48 kHz; mono detection already halves identical channels. Options: send at 24 kHz when the tape has little high end, or use the browser's Opus encoder (WebCodecs AudioEncoder) where it exists, keeping PCM as the fallback.
 - **IndexedDB clean-up**: forget tapes no song has used for 30 days (the store keeps a `saved` time already).

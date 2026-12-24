@@ -90,7 +90,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'swap') return runSwap(p, engineRef, ok, out);
   if (role === 'ga' || role === 'gb') return runGeode(role, p, s.doc, engineRef, ok, out);
   if (role === 'gp') return runGeodeKeep(p, engineRef, ok, out);
-  if (role === 'gobj') return runGeodeObjects(p, ok, out);
+  if (role === 'gobj') return runGeodeObjects(p, engineRef, ok, out);
   if (role === 'vabeer') return runVaBeer(p, engineRef, ok, out);
   if (role === 'manual') return runManual(ok, out);
   if (role === 'check') return runCheck(ok, out);
@@ -1994,7 +1994,7 @@ async function runVaBeer(p: Project, engineRef: { current: Engine | null }, ok: 
   await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
 }
 
-async function runGeodeObjects(p: Project, ok: (c: boolean, l: string) => void, out: string[]) {
+async function runGeodeObjects(p: Project, engineRef: { current: Engine | null }, ok: (c: boolean, l: string) => void, out: string[]) {
   const errs: string[] = [];
   window.addEventListener('error', (e) => errs.push(String(e.message)));
   try {
@@ -2003,14 +2003,22 @@ async function runGeodeObjects(p: Project, ok: (c: boolean, l: string) => void, 
     await sleep(600);
     const gid = p.tracks().find((t) => t.device === 'geode')!.id;
     const store = () => p.deviceStore(gid, deviceEntry('geode')!.manifest!)!.getState().params;
-    const cv = $('.fwm-devwrap canvas[aria-label="Mica\'s room"]') as HTMLCanvasElement & { fwmRoom?: { spots(): Record<string, [number, number]> } };
+    const cv = $('.fwm-devwrap canvas[aria-label="Mica\'s room"]') as HTMLCanvasElement & { fwmRoom?: { spots(): Record<string, [number, number]>; boxes(): Record<string, { x: number; y: number; w: number; h: number }>; mica: { x: number; y: number; u: number } | null; wall: { poly: [number, number][] } | null } };
     await until('the room', () => !!cv.fwmRoom && cv.clientWidth > 0, 3000);
+    const spot = (k: string): [number, number] => {
+      const R = cv.fwmRoom!, b = R.boxes()[k];
+      if (k === 'clock') return [b.x + b.w / 2, b.y + b.h * 0.16]; // the hand at twelve
+      if (k === 'pendulum') return [b.x + b.w * 0.6, b.y + b.h * 0.6];
+      if (k === 'mica') return [R.mica!.x, R.mica!.y - R.mica!.u * 0.6];
+      if (k === 'film') { const q = R.wall!.poly; return [q[0][0] * 0.7 + q[1][0] * 0.3, (q[0][1] + q[1][1] + q[2][1] + q[3][1]) / 4]; }
+      return b ? [b.x + b.w / 2, b.y + b.h / 2] : R.spots()[k];
+    };
     const at = (k: string) => {
       // spots are in the room's own pixels; the studio scales the instrument (Fit), so map them to the screen
-      const r = cv.getBoundingClientRect(), [x, y] = cv.fwmRoom!.spots()[k];
+      const r = cv.getBoundingClientRect(), [x, y] = spot(k);
       return [r.left + (x * r.width) / cv.clientWidth, r.top + (y * r.height) / cv.clientHeight];
     };
-    const drag = async (k: string, dx: number, dy: number) => { // dx, dy: in room pixels, like the spots
+    const drag = async (k: string, dx: number, dy: number, during?: () => Promise<void>) => { // dx, dy: in room pixels, like the spots
       const [x, y] = at(k);
       const z = cv.getBoundingClientRect().width / cv.clientWidth;
       dx *= z; dy *= z;
@@ -2020,10 +2028,24 @@ async function runGeodeObjects(p: Project, ok: (c: boolean, l: string) => void, 
         ev('pointermove', x + (dx * i) / 6, y + (dy * i) / 6);
         await sleep(20);
       }
+      await during?.();
       ev('pointerup', x + dx, y + dy);
       await sleep(150);
     };
     const dev = () => p.deviceStore(gid, deviceEntry('geode')!.manifest!)!;
+    // a tape in her memory, and the sound on: she sings while held
+    btn('Sound')?.click();
+    await until('engine', () => !!engineRef.current?.last, 12000);
+    ($('.fwm-devwrap .fwm-geode__dock [data-id="mica"]') as HTMLButtonElement).click();
+    await sleep(200);
+    ($('[aria-label="Load the demo tape"]') as HTMLButtonElement).click();
+    await until('tape', () => !!p.tape(gid), 3000);
+    ($('.fwm-devwrap .fwm-geode__dock [data-id="mica"]') as HTMLButtonElement).click();
+    await sleep(1500);
+    const notes = () => { // how many voices sing, in the engine
+      const d = Object.values(engineRef.current!.last!.devices).find((q) => q?.eff.length === deviceEntry('geode')!.manifest!.params.length);
+      return d?.viz ? [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => d.viz![3 + i * 2] >= 0 && d.viz![4 + i * 2] > 0.01).length : -1;
+    };
     // twice: in its panel, then full size. The studio scales the instrument (Fit), so the room's pixels and the
     // screen's differ; at full size on a big screen by ×1.7. Drags must still land on the objects.
     for (const where of ['in its panel', 'full size'] as const) {
@@ -2050,6 +2072,46 @@ async function runGeodeObjects(p: Project, ok: (c: boolean, l: string) => void, 
     ok(mix.rev > 0.7 && mix.dly > 0.4, `pulling the door left opens it: the SEND knobs go up (reverb ${mix.rev.toFixed(2)}, delay ${mix.dly.toFixed(2)})`);
     await drag('door', 400, 0);
     ok(p.mix(gid).rev < 0.05, `pushing it back closes it (reverb ${p.mix(gid).rev.toFixed(2)})`);
+    ok(!$('.fwm-devwrap .fwm-perf'), `${where}: no piano keys`);
+    for (const [id, v] of [['breath', 0.5], ['speed', 2 / 3], ['wow', 0.15], ['freeze', 0], ['gsize', 0.35], ['gdens', 0.4], ['spread', 0.3], ['shim', 0]] as const) dev().setParam(id, v);
+    await sleep(300);
+    const val = (id: string) => store()[id];
+    { const b = cv.fwmRoom!.boxes().clock, r = b.h * 0.34;
+      await drag('clock', r, r);
+      const st = val('speed') * 36 - 24;
+      ok(Math.abs(st - 3) < 0.01, `turning the clock's hand from 12 to 3 = three semitones faster (${st.toFixed(2)})`); }
+    await drag('clock', 0, 0);
+    ok(Math.abs(val('speed') - 2 / 3) < 0.001, 'a click on the clock: the tape\'s own speed again');
+    await drag('clock', 0, 0);
+    ok(Math.abs(val('speed') - 1 / 3) < 0.001, 'and another: half speed');
+    dev().setParam('speed', 2 / 3);
+    await drag('pendulum', 70, 0);
+    ok(val('wow') > 0.5, `pulling the pendulum aside = more wobble (${val('wow').toFixed(2)})`);
+    await drag('hourglass', 0, -60);
+    ok(val('gsize') > 0.6 && Math.round(val('freeze')) === 0, `dragging the hourglass up = longer grains (${val('gsize').toFixed(2)}), not frozen`);
+    await drag('hourglass', 0, 0);
+    ok(Math.round(val('freeze')) === 1, 'a click lays it down: frozen');
+    await sleep(500);
+    await drag('hourglass', 0, 0);
+    ok(Math.round(val('freeze')) === 0, 'another click: it flows again');
+    await drag('plant', 60, -60);
+    ok(val('gdens') > 0.65 && val('spread') > 0.5, `growing the plant up and sideways = more grains, more spread (${val('gdens').toFixed(2)}, ${val('spread').toFixed(2)})`);
+    await drag('jar', 0, -80);
+    ok(val('shim') > 0.4, `more fireflies in the jar = more shimmer (${val('shim').toFixed(2)})`);
+    let held = 0;
+    await drag('mica', 0, 0, async () => { await sleep(500); held = notes(); });
+    ok(held === 1, `she sings while you hold her (${held} voice)`);
+    ok(!$('.fwm-geode__menu'), 'and her memory stays closed');
+    dev().setParam('breath', 0.05);
+    await until('she is quiet again', () => notes() === 0, 8000);
+    dev().setParam('breath', 0.5);
+    const pos0 = val('pos') ?? 0;
+    await drag('film', -30, 0, async () => { await sleep(400); held = notes(); });
+    ok(held === 1 && Math.abs((val('pos') ?? 0) - pos0) > 0.02, `the film strip plays under your hand (${held} voice, position ${pos0.toFixed(2)} → ${(val('pos') ?? 0).toFixed(2)})`);
+    dev().setParam('breath', 0.05);
+    await until('it stops with your hand', () => notes() === 0, 8000);
+    ok(true, 'and it stops when you let go');
+    dev().setParam('pos', 0);
     }
   } catch (e) {
     out.push(`FAIL gobj: ${String(e)}`);

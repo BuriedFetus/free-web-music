@@ -3,8 +3,10 @@
 //! It starts empty. The page records a few seconds of any instrument in the session (up to 30 s) and
 //! loads it into this device's tape (`attach_bank` + `set_sample`). Eight voices play the tape:
 //!   Classic (pitched by the key, looping the trimmed part), Reverse, or Slices (eight slices, one per
-//!   scale degree, at the tape's own pitch), blended with Grains (tiny Hann-windowed slices read
-//!   around a moving head: size, density, spread, pitch).
+//!   scale degree, at the tape's own pitch), blended with Grains (tiny slices read around a moving
+//!   head: size, density, spread, shape; some an octave up or down, never out of tune).
+//!   The clock sets the tape's speed (a heavy reel: it glides there) and its pendulum the tape's wobble;
+//!   the hourglass freezes the grain head; the jar adds octave-up grains (shimmer).
 //! Then: Crunch (bit / rate crush) → Drive (tape saturation) → Body (low shelf) → Thin (high-pass) →
 //!   Tone (low-pass) → the Window filter (a resonant low-pass that sways with the blinds, plus wind
 //!   noise coloured by the temperature) → Chorus → Echo (tempo-synced) → Room (its own plate reverb
@@ -38,8 +40,8 @@ pub const SLICES: usize = 8;
 const CTL: usize = 32;
 const HANN_N: usize = 512;
 const EVENTS: usize = 32;
-/// The panel's numbers (see `viz`): 3 + 8 voices × 2 + 1 + EVENTS × 2.
-pub const VIZ_LEN: usize = 3 + VOICES * 2 + 1 + EVENTS * 2;
+/// The panel's numbers (see `viz`): 3 + 8 voices × 2 + 1 + EVENTS × 2 + 1 (notes held now).
+pub const VIZ_LEN: usize = 3 + VOICES * 2 + 1 + EVENTS * 2 + 1;
 
 pub mod p {
     // front: the dock's controls
@@ -103,7 +105,15 @@ pub mod p {
     pub const RUG: usize = 61;
     /// The mirror: stereo width (0 = narrow, 0.5 = as it is, 1 = 180% wide).
     pub const WIDTH: usize = 62;
-    pub const COUNT: usize = 63;
+    /// The hourglass: the grain head stands still and the grains carry the note for as long as it is held.
+    pub const FREEZE: usize = 63;
+    /// The jar of fireflies: the share of grains an octave (sometimes two) up.
+    pub const SHIM: usize = 64;
+    /// The pendulum: tape wobble (wow, a little flutter).
+    pub const WOW: usize = 65;
+    /// Grain shape: 0 = a pluck, 0.5 = a bell (Hann), 1 = a swell.
+    pub const GSHAPE: usize = 66;
+    pub const COUNT: usize = 67;
 }
 
 /// Parameter ids, in index order (they match `devices/geode.json`).
@@ -112,7 +122,7 @@ pub const IDS: [&str; p::COUNT] = [
     "start", "end", "lvl", "px", "pz", "walk", "wbars", "mshape", "mrate", "mdepth", "mto", "drive", "tone", "body", "thin", "gpitch",
     "gspeed", "spread", "chorus", "damp", "cut", "res", "sway", "airn", "atk", "dec", "sus", "rel", "decay", "pre", "er", "s_drive",
     "s_tone", "s_body", "s_thin", "s_gpitch", "s_gspeed", "s_spread", "s_chorus", "s_damp", "cth", "cratio", "cmake", "loop",
-    "lfade", "rug", "width",
+    "lfade", "rug", "width", "freeze", "shim", "wow", "gshape",
 ];
 
 pub fn defaults() -> [f32; p::COUNT] {
@@ -120,7 +130,8 @@ pub fn defaults() -> [f32; p::COUNT] {
         0.62, 0.15, 0.35, 0.35, 2.0, 0.45, 0.3, 0.4, 1.0, 0.8, 0.35, 0.5, 0.0, 0.0, 2.0 / 3.0, 0.0, //
         0.0, 1.0, 0.7, 0.5, 0.154, 0.0, 1.0, 0.0, 3.0, 0.0, 1.0, 0.15, 0.7, 0.5, 0.05, 0.5, //
         0.5, 0.3, 0.3, 0.5, 0.35, 0.15, 0.0, 0.0, 0.15, 0.4, 0.75, 0.4, 0.3, 0.2, 0.5, 1.0, //
-        1.0, 1.0, 1.0, 1.0, 0.7, 1.0, 1.0, 1.0, 0.5, 3.0 / 19.0, 5.0 / 18.0, 0.0, 0.18, 0.0, 0.5,
+        1.0, 1.0, 1.0, 1.0, 0.7, 1.0, 1.0, 1.0, 0.5, 3.0 / 19.0, 5.0 / 18.0, 0.0, 0.18, 0.0, 0.5, //
+        0.0, 0.0, 0.15, 0.5,
     ]
 }
 
@@ -147,7 +158,7 @@ pub const TEMP_WISH: [[f32; 4]; 9] = [
     [0.95, 0.85, 0.55, 0.8],  // tone (low-pass)
     [0.2, 0.42, 0.75, 0.6],   // body
     [0.55, 0.25, 0.02, 0.0],  // thin (high-pass)
-    [0.85, 0.62, 0.5, 0.25],  // grain pitch: up when frozen, down when hot
+    [0.85, 0.62, 0.5, 0.25],  // grain octaves: up when frozen, down when hot
     [0.05, 0.35, 0.5, 0.3],   // grain speed: near still when frozen, heavier when hot
     [0.05, 0.15, 0.35, 0.75], // grain spread
     [0.85, 0.65, 0.4, 0.15],  // chorus: a wide shiver when cold
@@ -158,7 +169,7 @@ fn discrete_max(i: usize) -> Option<f32> {
     match i {
         p::DIV => Some(4.0),
         p::MODE => Some(2.0),
-        p::LOOP => Some(1.0),
+        p::LOOP | p::FREEZE => Some(1.0),
         p::WALK => Some(4.0),
         p::WBARS | p::MSHAPE => Some(3.0),
         p::MRATE => Some(5.0),
@@ -200,6 +211,15 @@ pub fn macro_mix(base: f32, wishes: &[(f32, f32)]) -> f32 {
 /// Tape speed: 0.25× … 2× (exp), 1× at 2/3.
 pub fn speed_x(v: f32) -> f32 {
     0.25 * exp2(clamp01(v) * 3.0)
+}
+/// Tape wobble at `v`, cents each way at most.
+pub fn wow_cents(v: f32) -> f32 {
+    clamp01(v) * clamp01(v) * 70.0
+}
+/// The share of grains an octave up (> 0) or down (< 0) for the grain-octave knob: none in the middle.
+/// Whole octaves only: a cloud a few semitones off the key made every chord sour (it was +1 at rest).
+pub fn octave_pull(v: f32) -> f32 {
+    clamp01(v) * 2.0 - 1.0
 }
 /// Fade-in of each new loop pass, seconds: 5 … 250 ms.
 pub fn loop_fade_s(v: f32) -> f32 {
@@ -301,11 +321,16 @@ struct Voice {
     gt: f32,
     slice: u8,
     level: f32,
+    /// The tape's last output, and what is left of a jump (a note played again, a stolen voice, a new mode):
+    /// the jump is added back and fades out in a few ms, so it never clicks.
+    out: [f32; 2],
+    fix: [f32; 2],
+    jumped: bool,
 }
 
 impl Voice {
     const fn new() -> Voice {
-        Voice { note: 0, vel: 0.0, held: false, live: false, age: 0, amp: Adsr::new(), pos: 0.0, head: 0.0, gt: 0.0, slice: 0, level: 0.0 }
+        Voice { note: 0, vel: 0.0, held: false, live: false, age: 0, amp: Adsr::new(), pos: 0.0, head: 0.0, gt: 0.0, slice: 0, level: 0.0, out: [0.0; 2], fix: [0.0; 2], jumped: false }
     }
 }
 
@@ -332,6 +357,16 @@ impl Grain {
 struct Ctl {
     mix_dry: f32,
     mix_gr: f32,
+    /// Grain window: where its peak is (0.06..0.94 of the grain).
+    peak: f32,
+    /// Share of grains an octave up / down.
+    up: f32,
+    down: f32,
+    /// How far grains spread left and right.
+    gpan: f32,
+    /// Onset jitter: 0 = a steady stream, 1 = anywhere within its turn.
+    scatter: f32,
+    fix_k: f32,
     rate: f32, // tape samples per output sample at 1× speed
     spd: f32,
     bend: f32,
@@ -342,7 +377,6 @@ struct Ctl {
     dens_t: f32,
     glen: f32,
     spray: f32,
-    gp: f32,
     jit: f32,
     /// 1 / the fade-in of each new loop pass, and 1 / the end-of-pass de-click, in samples.
     fadein: f32,
@@ -394,6 +428,15 @@ pub struct Geode {
     bank: &'static mut [f32],
     len: usize,
     chans: usize,
+    /// Brings any tape to about the same loudness (set when it is loaded).
+    tape_gain: f32,
+    // the reel: its speed glides (a heavy motor), its wobble, and how fast the grain head moves
+    reel: f32,
+    head_sp: f32,
+    froze: f32,
+    wow_ph: [f32; 3],
+    mode: u32,
+    drv: [f32; 2],
     // springs (the thermometer and the window ease toward where they were set)
     temp: f32,
     temp_v: f32,
@@ -496,6 +539,13 @@ impl Geode {
             bank: &mut [],
             len: 0,
             chans: 1,
+            tape_gain: 1.0,
+            reel: d[p::SPEED],
+            head_sp: 0.0,
+            froze: 0.0,
+            wow_ph: [0.0; 3],
+            mode: 0,
+            drv: [0.0; 2],
             temp: d[p::TEMP],
             temp_v: 0.0,
             air: d[p::AIR],
@@ -572,7 +622,27 @@ impl Geode {
         if frames * chans <= self.bank.len() && frames >= 2 {
             self.len = frames;
             self.chans = chans;
+            self.tape_gain = self.level_match();
         }
+    }
+
+    /// The gain that brings the tape's loudest moment to about -14 dBFS RMS, so a quiet recording is as loud as
+    /// the other instruments. Every 4th sample is plenty (and quick: this runs between two blocks of sound).
+    fn level_match(&self) -> f32 {
+        let mut top = 0.0f32;
+        for ch in 0..self.chans {
+            for b in self.bank[ch * self.len..(ch + 1) * self.len].chunks(4096) {
+                let (mut e, mut n) = (0.0f32, 0.0f32);
+                for x in b.iter().step_by(4) {
+                    e += x * x;
+                    n += 1.0;
+                }
+                if n >= 64.0 {
+                    top = top.max(e / n);
+                }
+            }
+        }
+        (0.2 / libm::sqrtf(top + 1e-9)).clamp(0.5, 4.0)
     }
 
     /// Write a tape directly (tests, native hosts).
@@ -632,6 +702,42 @@ impl Geode {
         oldest(false).or_else(|| oldest(true)).unwrap_or(0)
     }
 
+    /// Both channels at `x`, read at `rate`. Faster than the tape's own rate, everything above the new limit would
+    /// fold back as false tones, so the read widens into an average over the samples it passes (a triangle).
+    #[inline]
+    fn read_at(&self, x: f32, rate: f32) -> (f32, f32) {
+        let rate = libm::fabsf(rate);
+        if rate <= 1.02 {
+            return self.read2(x);
+        }
+        let s0 = self.c.s0 as usize;
+        let span = (self.c.span as usize).max(4);
+        let w = 1.5 * rate.min(8.0);
+        let first = libm::ceilf(x - w);
+        let n = (libm::floorf(x + w) - first) as usize + 1;
+        let mut j = (first as i64).rem_euclid(span as i64) as usize;
+        let (mut l, mut r, mut sum) = (0.0f32, 0.0f32, 0.0f32);
+        let off = if self.chans == 2 { self.len } else { 0 };
+        for k in 0..n {
+            let g = (w - libm::fabsf(first + k as f32 - x)).max(0.0);
+            l += self.bank[s0 + j] * g;
+            r += self.bank[off + s0 + j] * g;
+            sum += g;
+            j += 1;
+            if j == span {
+                j = 0;
+            }
+        }
+        let (l, r) = (l / sum, r / sum);
+        // just above 1× the two reads blend, so a bend does not switch tone
+        let t = ((rate - 1.02) * 4.0).min(1.0);
+        if t >= 1.0 {
+            return (l, r);
+        }
+        let (a, b) = self.read2(x);
+        (a + (l - a) * t, b + (r - b) * t)
+    }
+
     /// Both channels at `x` samples into the trimmed part (4-point Hermite, wrapping at its ends).
     #[inline]
     fn read2(&self, x: f32) -> (f32, f32) {
@@ -661,7 +767,10 @@ impl Geode {
     }
 
     #[inline]
-    fn hann_at(&self, t: f32) -> f32 {
+    fn window(&self, t: f32) -> f32 {
+        // a bell whose peak moves: early = a pluck, late = a swell. Its energy stays the same.
+        let pk = self.c.peak;
+        let t = if t < pk { 0.5 * t / pk } else { 0.5 + 0.5 * (t - pk) / (1.0 - pk) };
         let x = t.clamp(0.0, 1.0) * HANN_N as f32;
         let i = (x as usize).min(HANN_N - 1);
         let f = x - i as f32;
@@ -778,6 +887,25 @@ impl Geode {
         self.eff[p::TEMP] = t;
         self.eff[p::AIR] = a;
         self.eff[p::ROOM] = room;
+        // the reel: speed changes glide like a motor pulling a heavy spool (what the clock shows is what you hear)
+        if self.primed {
+            self.reel += (self.eff[p::SPEED] - self.reel) * (dt / 0.14).min(1.0);
+        } else {
+            self.reel = self.eff[p::SPEED];
+        }
+        self.eff[p::SPEED] = self.reel;
+        let frozen = self.params[p::FREEZE] >= 0.5;
+        self.froze += (if frozen { 1.0 } else { 0.0 } - self.froze) * (dt / 0.12).min(1.0);
+        for (ph, hz) in self.wow_ph.iter_mut().zip([0.47, 1.13, 6.7]) {
+            *ph = wrap(*ph + hz * dt, 1.0);
+        }
+        let mode = self.params[p::MODE] as u32;
+        if mode != self.mode {
+            self.mode = mode;
+            for v in self.v.iter_mut() {
+                v.jumped = true;
+            }
+        }
 
         // Mica walks around where she was put
         let wcyc = WBARS[self.params[p::WBARS] as usize] as f64 * 4.0;
@@ -823,22 +951,37 @@ impl Geode {
             let s1 = libm::floorf(e[p::END] * len).max(s0 + 64.0).min(len).max(s0 + 4.0);
             (c.s0, c.span) = (s0, s1 - s0);
         }
-        c.mix_gr = e[p::GRAINS];
+        // frozen, only the grains can hold the sound, so they take over
+        c.mix_gr = lerp(e[p::GRAINS], e[p::GRAINS].max(0.92), self.froze);
         c.mix_dry = 1.0 - c.mix_gr;
         c.rate = 1.0; // the tape is always at the engine's rate (the page resamples it)
         c.spd = speed_x(e[p::SPEED]);
-        c.bend = if on(mt::PITCH) { m * 2.0 } else { 0.0 };
+        let [w0, w1, w2] = self.wow_ph;
+        let wob = 0.62 * sinf(w0 * TAU) + 0.28 * sinf(w1 * TAU) + 0.1 * sinf(w2 * TAU);
+        c.fix_k = libm::expf(-1.0 / (0.003 * fs));
+        c.peak = lerp(0.06, 0.94, e[p::GSHAPE]);
+        c.bend = if on(mt::PITCH) { m * 2.0 } else { 0.0 } + wob * wow_cents(e[p::WOW]) / 100.0;
         let pos = if on(mt::POS) { wrap(e[p::POS] + m * 0.25, 1.0) } else { e[p::POS] };
         c.pos0 = pos * c.span;
         c.glen = (grain_s(e[p::GSIZE]) * fs).max(64.0);
-        c.dens_t = fs / density(e[p::GDENS]);
-        c.spray = lerp(0.01, 0.5, e[p::SPREAD]);
-        c.jit = lerp(0.02, 0.4, e[p::SPREAD]);
+        // more grains than the pool holds: every voice sends them a little less often (dropping them at random
+        // made dense chords stutter), and their level follows
+        let singing = self.v.iter().filter(|v| v.live).count().max(1) as f32;
+        c.dens_t = (fs / density(e[p::GDENS])).max(c.glen * singing / (GRAINS as f32 * 0.85));
+        let sp = e[p::SPREAD];
+        // frozen, the grains still need a little ground to stand on, or they buzz at the density's rate
+        c.spray = lerp(0.01, 0.5, sp).max(self.froze * (0.04 * fs / c.span).min(0.5));
+        c.jit = lerp(0.02, 0.25, sp * sp); // semitones: a warm blur, not a wrong note
+        c.gpan = lerp(0.35, 0.95, sp);
+        c.scatter = lerp(0.35, 1.0, sp);
         c.looping = self.params[p::LOOP] >= 0.5;
         c.fadein = 1.0 / (loop_fade_s(e[p::LFADE]) * fs).min(c.span * 0.5).max(1.0);
         c.declick = 1.0 / (0.0015 * fs).min(c.span * 0.1).max(1.0);
-        c.gp = lerp(-7.0, 9.0, e[p::GPITCH]);
-        c.gsp = lerp(0.0, 2.0, e[p::GSPEED]);
+        let oct = octave_pull(e[p::GPITCH]);
+        c.up = 1.0 - (1.0 - oct.max(0.0)) * (1.0 - e[p::SHIM] * 0.65);
+        c.down = (-oct).max(0.0);
+        self.head_sp = lerp(0.0, 2.0, e[p::GSPEED]) * (1.0 - self.froze);
+        c.gsp = self.head_sp;
         c.crush = if on(mt::CRUNCH) { clamp01(e[p::CRUNCH] + (raw * 0.5 + 0.5) * depth * 0.7) } else { e[p::CRUNCH] };
         c.drive = e[p::DRIVE];
         let dr = e[p::DRIVE] * e[p::DRIVE] * 12.0 + 0.01;
@@ -948,7 +1091,7 @@ impl Geode {
                 if !has {
                     continue;
                 }
-                let mode = self.params[p::MODE] as u32;
+                let mode = self.mode;
                 let key = if mode == 2 { 1.0 } else { exp2((v.note as f32 - 60.0) / 12.0) };
                 let rate = key * exp2(c.bend / 12.0) * c.rate * c.spd;
                 if c.mix_dry > 0.001 {
@@ -960,7 +1103,8 @@ impl Geode {
                             self.v[vi].held = false;
                             self.v[vi].amp.gate_off();
                         }
-                        (v.slice as f32 * w + v.pos.min(w - 1.0), 1.0)
+                        let left = w - 1.0 - v.pos; // the slice ends in silence, never on a held sample
+                        (v.slice as f32 * w + v.pos.min(w - 1.0), (left * c.declick * 2.0).clamp(0.0, 1.0))
                     } else {
                         let rev = mode == 1;
                         let start = if rev { if c.pos0 > 0.5 { c.pos0 } else { c.span } } else { c.pos0 };
@@ -983,34 +1127,52 @@ impl Geode {
                             (0.0, 0.0)
                         }
                     };
-                    if gain > 0.0 {
-                        let g = amp * c.mix_dry * gain;
-                        let (a, b) = self.read2(x);
-                        l += a * g;
-                        r += b * g;
+                    let g = amp * c.mix_dry * gain;
+                    let (a, b) = if gain > 0.0 { self.read_at(x, rate) } else { (0.0, 0.0) };
+                    let vv = &mut self.v[vi];
+                    let now = [a * g, b * g];
+                    if vv.jumped {
+                        vv.jumped = false;
+                        vv.fix = [vv.out[0] - now[0], vv.out[1] - now[1]];
                     }
-                    self.v[vi].pos += rate;
+                    vv.out = [now[0] + vv.fix[0], now[1] + vv.fix[1]];
+                    vv.fix = [flush(vv.fix[0] * c.fix_k), flush(vv.fix[1] * c.fix_k)];
+                    l += vv.out[0];
+                    r += vv.out[1];
+                    vv.pos += rate;
                 }
                 if c.mix_gr > 0.001 {
                     let span = c.span;
                     let vv = &mut self.v[vi];
-                    vv.head = wrap(vv.head + c.gsp * c.rate * c.spd, span);
+                    let back = mode == 1; // Reverse: the grains and their head run backwards too
+                    let dir = if back { -1.0 } else { 1.0 };
+                    vv.head = wrap(vv.head + dir * c.gsp * c.rate * c.spd, span);
                     vv.gt -= 1.0;
                     if vv.gt <= 0.0 {
-                        vv.gt += c.dens_t;
-                        let head = vv.head;
-                        let note = vv.note as f32;
-                        let st = self.rng.bipolar();
-                        let pr = exp2((c.gp + self.rng.bipolar() * c.jit * 3.0) / 12.0) * key * exp2(c.bend / 12.0) * c.rate;
-                        let x = wrap(c.pos0 + head + st * c.spray * span, span);
-                        let pan = (self.rng.bipolar() * 0.5 + 0.5) * 0.8 + 0.1;
+                        let (head, note) = (vv.head, vv.note as f32);
+                        // each grain a little early or late (the average stays): a steady stream buzzes at its own rate
+                        vv.gt += (c.dens_t * (1.0 + self.rng.bipolar() * c.scatter * 0.9)).max(1.0);
+                        let dice = self.rng.bipolar() * 0.5 + 0.5;
+                        let oct = if dice < c.up {
+                            if dice < c.up * 0.15 { 24.0 } else { 12.0 }
+                        } else if dice > 1.0 - c.down {
+                            -12.0
+                        } else {
+                            0.0
+                        };
+                        let pr = exp2((oct + self.rng.bipolar() * c.jit) / 12.0) * key * exp2(c.bend / 12.0) * c.rate;
+                        // it stays inside the trimmed part: crossing the end jumped to the start, a click in the grain
+                        let need = (pr * c.glen + 4.0).min(span);
+                        let x = wrap(c.pos0 + head + self.rng.bipolar() * c.spray * span, span);
+                        let x = if back { x.max(need) } else { x.min(span - need) };
+                        let pan = (self.rng.bipolar() * c.gpan + 1.0) * core::f32::consts::FRAC_PI_4;
                         if let Some(g) = self.g.iter_mut().find(|g| !g.live) {
-                            // louder grains when they overlap less, so size and density keep the level
+                            // louder grains when they overlap less, so size and density keep the level; high ones softer
                             let overlap = (c.glen / c.dens_t).max(1.0);
-                            let a = amp * 0.77 / libm::sqrtf(overlap);
-                            *g = Grain { live: true, x, rate: pr, t: 0, len: c.glen as u32, gl: (1.0 - pan) * a * 1.4, gr: pan * a * 1.4 };
+                            let a = amp * 1.6 / libm::sqrtf(overlap) * if oct > 0.0 { 0.7 } else { 1.0 };
+                            *g = Grain { live: true, x, rate: pr * dir, t: 0, len: c.glen as u32, gl: libm::cosf(pan) * a, gr: sinf(pan) * a };
+                            self.push_event(x / span, note + oct);
                         }
-                        self.push_event(x / span, note + c.gp);
                     }
                 }
             }
@@ -1021,8 +1183,8 @@ impl Geode {
                     if !g.live {
                         continue;
                     }
-                    let w = self.hann_at(g.t as f32 / g.len as f32) * gw;
-                    let (a, b) = self.read2(g.x);
+                    let w = self.window(g.t as f32 / g.len as f32) * gw;
+                    let (a, b) = self.read_at(g.x, g.rate);
                     l += a * w * g.gl;
                     r += b * w * g.gr;
                     let gg = &mut self.g[gi];
@@ -1036,7 +1198,7 @@ impl Geode {
             if let Some(ap) = self.aud {
                 if has {
                     let x = ap;
-                    let (a, b) = self.read2(x);
+                    let (a, b) = self.read_at(x, c.spd);
                     l += a * 0.8;
                     r += b * 0.8;
                     let nx = ap + c.spd * c.rate;
@@ -1045,6 +1207,8 @@ impl Geode {
                     self.aud = None;
                 }
             }
+            l *= self.tape_gain;
+            r *= self.tape_gain;
             // crunch: fewer bits and a held (lower) sample rate
             if c.crush > 0.01 {
                 let bits = exp2(libm::roundf(16.0 - c.crush * 13.0));
@@ -1059,8 +1223,11 @@ impl Geode {
             }
             // tape drive
             if c.drive > 0.003 {
-                l = libm::tanhf(l * c.drive_n) * c.drive_out;
-                r = libm::tanhf(r * c.drive_n) * c.drive_out;
+                // twice per sample (the point halfway, then this one): half the harsh fold-back of a hot tape
+                let sat = |x: f32, was: f32| 0.5 * (libm::tanhf(0.5 * (x + was) * c.drive_n) + libm::tanhf(x * c.drive_n)) * c.drive_out;
+                (l, r, self.drv) = (sat(l, self.drv[0]), sat(r, self.drv[1]), [l, r]);
+            } else {
+                self.drv = [l, r];
             }
             // body, thin, tone
             l = self.body[0].process(l);
@@ -1168,6 +1335,7 @@ impl Device for Geode {
         if fresh {
             *v = Voice::new();
         }
+        v.jumped = !fresh;
         v.note = note;
         v.vel = 0.3 + 0.7 * velocity.min(1.0);
         v.held = true;
@@ -1223,6 +1391,7 @@ impl Device for Geode {
             z[b + 2 + k * 2] = m;
         }
         self.ev_n = 0;
+        z[VIZ_LEN - 1] = self.v.iter().filter(|v| v.live && v.held).count() as f32;
         &self.vz
     }
     fn viz_len(&self) -> usize {
@@ -1300,12 +1469,12 @@ impl Device for Geode {
                 let want = if over <= -5.0 { 0.0 } else if over < 5.0 { slope * (over + 5.0) * (over + 5.0) / 20.0 } else { slope * over };
                 let ck = if want < self.comp_env { ca } else { cr };
                 self.comp_env = flush(self.comp_env + (want - self.comp_env) * ck);
-                let g = exp2((self.comp_env + c.c_make) / 6.0206);
+                let g = 1.9 * exp2((self.comp_env + c.c_make) / 6.0206); // 1.9: as loud as the other instruments
                 l *= g;
                 r *= g;
                 let pk = libm::fabsf(l).max(libm::fabsf(r));
                 self.lim_env = if pk > self.lim_env { pk } else { flush(self.lim_env + (pk - self.lim_env) * lk) };
-                const CEIL: f32 = 0.794;
+                const CEIL: f32 = 0.61; // × the loudest Level (1.63) stays under full scale
                 if self.lim_env > CEIL {
                     let lg = CEIL / self.lim_env;
                     l *= lg;
