@@ -668,10 +668,12 @@ function TrackEngine({ project, track, slot, held, audible, tapes, slotOfTrack }
   }, [engine, store]);
   useEffect(() => {
     if (!engine) return;
-    const k = JSON.stringify(track.seq);
+    // Muted, but another strip ducks under it: its notes still play (its strip is silent), so the pump goes on.
+    const seq = { ...track.seq, mute: track.seq.mute && !project.isDuckSource(track.id) };
+    const k = JSON.stringify(seq);
     if (k !== seqKey.current) {
       seqKey.current = k;
-      engine.setTrack(slot, track.seq);
+      engine.setTrack(slot, seq);
     }
     const mix = project.mix(track.id);
     const duckSlot = mix.duck && mix.duck !== track.id ? slotOfTrack(mix.duck) : undefined;

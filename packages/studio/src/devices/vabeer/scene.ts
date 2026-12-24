@@ -750,7 +750,7 @@ function tileIcon(c, id) {
 }
 const spotsOut = spots;
 let raf = 0, alive = true;
-const loop = (now) => { if (!alive) return; raf = requestAnimationFrame(loop); if (io.still() && now - (anim.lastDraw || 0) < 500) return; anim.lastDraw = now; size(); draw(now); };
+const loop = (now) => { if (!alive) return; raf = requestAnimationFrame(loop); if (io.still() && now - (anim.lastDraw || 0) < 500) return; anim.lastDraw = now; if (!ctx) return; /* no 2D canvas (jsdom, a lost context): nothing to draw on */ size(); draw(now); };
 /** The canvas's own resolution follows its size on screen (drawing only: the layout stays in bar pixels). */
 function size() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
 readPal();

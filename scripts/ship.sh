@@ -71,8 +71,10 @@ if ((REMOTE)); then run git push -q origin --delete "$HEAD"; did "deleted '$HEAD
 CUR=$(git branch --show-current)
 if [[ "$CUR" == "$HEAD" ]]; then run git checkout -q main; CUR=main; fi
 if git rev-parse -q --verify "refs/heads/$HEAD" >/dev/null; then
-  if run git branch -q -d "$HEAD" 2>/dev/null; then did "deleted '$HEAD' here"
-  else say "   kept '$HEAD' here: another work folder has it open (git worktree list)"; fi
+  # -D, not -d: -d compares with this folder's HEAD (an old main, or another branch) and refuses merged work.
+  # Step 2 already proved every commit is in origin/main. git still refuses a branch another work folder has open.
+  if ERR=$(run git branch -q -D "$HEAD" 2>&1); then [[ -n "$ERR" ]] && say "$ERR"; did "deleted '$HEAD' here"
+  else say "   kept '$HEAD' here: $ERR"; fi
 fi
 if [[ "$CUR" == "main" ]]; then run git pull -q --ff-only; did "updated main here"
 else say "   this folder is on '$CUR'; run 'git checkout main && git pull' when you want main"; fi
