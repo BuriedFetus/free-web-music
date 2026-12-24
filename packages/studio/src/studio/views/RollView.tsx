@@ -33,7 +33,7 @@ const isBlack = (m: number) => [1, 3, 6, 8, 10].includes(m % 12);
 
 /** Notes copied with Ctrl+C: starts relative to the first one, and where they came from (one clipboard for every
  *  pattern and instrument in this tab). */
-let clip: { notes: Note[]; at: number; span: number; from: string } | null = null;
+let clip: { notes: Note[]; at: number; span: number; from: string; /** The last paste, and where the next one goes while it is still there. */ last?: { ids: string[]; next: number } } | null = null;
 
 interface Drag {
   id: string;
@@ -64,7 +64,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
   const [boxTool, setBoxTool] = useState(false); // ⬚: dragging on empty space draws a box (touch screens: no Ctrl)
   const [box, setBox] = useState<{ x0: number; r0: number; x1: number; r1: number } | null>(null);
   const [adding, setAdding] = useState<string | null>(null); // a knob picked in + Automate, its lane still empty
-  const prw = useRef<HTMLDivElement>(null);
+  const [prw, setPrw] = useState<HTMLDivElement | null>(null); // the roll's table on screen now (state, so a new one is always measured)
   const lanesRef = useRef<HTMLDivElement>(null); // velocity + automation scroll sideways with the notes
   const rollSc = useRef<HTMLDivElement>(null);
   const keyHeld = useRef<number | null>(null); // piano key being pressed
@@ -120,7 +120,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
     }
   };
   useEffect(() => {
-    const el = prw.current;
+    const el = prw;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => {
       setFitH(el.clientHeight);
@@ -129,21 +129,21 @@ export function RollView({ peers }: { peers: Peer[] }) {
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, [t?.id, !!entry?.manifest]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [prw]);
   const pat = t ? project.cell(ws.row, t.id) : null;
   useEffect(() => setPicked([]), [t?.id, pat]); // a selection belongs to one pattern
   // Open centred on the pattern's notes (or the device's root note) when the pattern changes.
   useEffect(() => {
-    if (!t || !entry || !prw.current) return;
+    if (!t || !entry || !prw) return;
     const ns = pat ? project.notes(t.id, pat).map(([, n]) => n.m) : [];
     const centre = ns.length ? (Math.min(...ns) + Math.max(...ns)) / 2 : entry.rootNote;
     const k = project.key;
     const fold = ws.fold && k.scale !== 'chromatic';
     let row = 0;
     for (let m = entry.roll.high; m > centre; m--) if (!fold || inKey(m, k)) row++;
-    const rh = rowH(prw.current.clientHeight, entry.roll.high - entry.roll.low + 1, zoom);
-    prw.current.scrollTop = row * rh - prw.current.clientHeight / 2;
-  }, [t?.id, pat, ws.fold, fitH > 0, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
+    const rh = rowH(prw.clientHeight, entry.roll.high - entry.roll.low + 1, zoom);
+    prw.scrollTop = row * rh - prw.clientHeight / 2;
+  }, [prw, t?.id, pat, ws.fold, fitH > 0, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!t || !entry?.manifest) return <p className="fwm-empty">No instrument selected. Add one from the Library.</p>;
   const rowIds = project.rows().map((r) => r.id);
@@ -244,7 +244,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
       <button type="button" className="fwm-tb fwm-tb--xs fwm-tb--ok" disabled={L * 2 > maxLen}
         title={L * 2 > maxLen ? `Already longer than half the longest pattern (${lenLabel(maxLen)})` : `Twice as long: ${lenLabel(L)} → ${lenLabel(L * 2)}, the notes and automation repeated`}
         onClick={() => {
-          if (project.duplicatePattern(t.id, pat)) st.toast(`Duplicated ${info.name}: now ${lenLabel(L * 2)}`, { label: 'Undo', run: () => project.undo() });
+          if (project.duplicatePattern(t.id, pat, drums)) st.toast(`Duplicated ${info.name}: now ${lenLabel(L * 2)}`, { label: 'Undo', run: () => project.undo() });
         }}>
         Double length
       </button>
@@ -275,6 +275,9 @@ export function RollView({ peers }: { peers: Peer[] }) {
   const rowOf = (m: number) => pitches.indexOf(m);
   const RH = rowH(fitH, rows, zoom);
   const notes = project.notes(t.id, pat);
+  // What you can see and so select: not the notes past the pattern's end, nor those folded away.
+  const seen = notes.filter(([, n]) => n.s < L && rowOf(n.m) >= 0);
+  const chosen = seen.filter(([k]) => picked.includes(k));
   const hidden = folded ? notes.filter(([, n]) => n.m >= low && n.m <= high && !inKey(n.m, key)).length : 0;
   // Only the lanes that hold something are shown (plus the one just picked in + Automate)
   const autoLanes = auto.lanes;
@@ -285,6 +288,16 @@ export function RollView({ peers }: { peers: Peer[] }) {
     const x = Math.max(0, Math.min(L, ((e.clientX - r.left) / r.width) * L));
     const row = Math.max(0, Math.min(rows - 1, Math.floor((e.clientY - r.top) / RH)));
     return { x, row, m: pitches[row] };
+  };
+  /** Move notes as one shape by dx steps and dr rows, stopping at the pattern's edges (a note already past one stays). */
+  const shift = (from: Iterable<[string, Note]>, dx: number, dr: number) => {
+    const ns = [...from].filter(([, v]) => rowOf(v.m) >= 0);
+    if (!ns.length) return 0;
+    const at = ns.map(([, v]) => rowOf(v.m));
+    const x = Math.max(-Math.min(...ns.map(([, v]) => v.s)), Math.min(Math.max(0, L - Math.max(...ns.map(([, v]) => v.s + v.l))), dx));
+    const r = Math.max(-Math.min(...at), Math.min(rows - 1 - Math.max(...at), dr));
+    project.transact(() => ns.forEach(([k, v], i) => project.updateNote(t.id, pat, k, { s: v.s + x, m: pitches[at[i] + r] })));
+    return r;
   };
   const touch = (id: string | null) => st.presence.set({ touch: id ? { track: t.id, control: 'note:' + id } : null });
 
@@ -301,12 +314,13 @@ export function RollView({ peers }: { peers: Peer[] }) {
       const n = notes.find(([k]) => k === id)?.[1];
       if (!n) return;
       if (mod) { // Ctrl+click: add it to the selection, or take it out
+        setSel(null);
         setPicked(picked.includes(id) ? picked.filter((k) => k !== id) : [...picked, id]);
         e.preventDefault();
         return;
       }
-      if (picked.length > 1 && picked.includes(id) && !e.shiftKey) { // drag one picked note: they all move
-        const orig = new Map(notes.filter(([k]) => picked.includes(k)).map(([k, v]) => [k, v] as [string, Note]));
+      if (chosen.length > 1 && chosen.some(([k]) => k === id) && !e.shiftKey) { // drag one picked note: they all move
+        const orig = new Map(chosen);
         drag.current = { id, mode: 'group', orig, x0: c.x, s0: n.s, m0: n.m, row0: c.row, pitch: n.m };
         setSel(id);
         st.audition(t.id, n.m, true);
@@ -327,6 +341,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
       drag.current = { id: '', mode: 'box', x0: c.x, s0: 0, m0: 0, row0: c.row, pitch: -1 };
       setBox({ x0: c.x, r0: c.row, x1: c.x, r1: c.row });
       setPicked([]);
+      setSel(null);
       e.preventDefault();
       return;
     } else {
@@ -349,23 +364,12 @@ export function RollView({ peers }: { peers: Peer[] }) {
       const b = { x0: d.x0, r0: d.row0, x1: c.x, r1: c.row };
       setBox(b);
       const [xa, xb] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1)], [ra, rb] = [Math.min(b.r0, b.r1), Math.max(b.r0, b.r1)];
-      setPicked(notes.filter(([, v]) => { const r = rowOf(v.m); return r >= ra && r <= rb && v.s < xb && v.s + v.l > xa; }).map(([k]) => k));
+      setPicked(seen.filter(([, v]) => { const r = rowOf(v.m); return r >= ra && r <= rb && v.s < xb && v.s + v.l > xa; }).map(([k]) => k));
       return;
     }
     if (d.mode === 'group' && d.orig) {
-      // the whole group moves as one shape, and stops at the pattern's edges (no note is squeezed or dropped)
-      const os = [...d.orig.values()].filter((v) => rowOf(v.m) >= 0);
-      const minS = Math.min(...os.map((v) => v.s)), maxE = Math.max(...os.map((v) => v.s + v.l));
-      const minR = Math.min(...os.map((v) => rowOf(v.m))), maxR = Math.max(...os.map((v) => rowOf(v.m)));
       const raw = c.x - d.x0;
-      const dx = Math.max(-minS, Math.min(L - maxE, q ? Math.round(raw / q) * q : raw));
-      const dr = Math.max(-minR, Math.min(rows - 1 - maxR, c.row - d.row0));
-      project.transact(() => {
-        for (const [k, v] of d.orig!) {
-          const r = rowOf(v.m);
-          if (r >= 0) project.updateNote(t.id, pat, k, { s: v.s + dx, m: pitches[r + dr] });
-        }
-      });
+      const dr = shift(d.orig, q ? Math.round(raw / q) * q : raw, c.row - d.row0);
       const m = pitches[rowOf(d.m0) + dr] ?? d.pitch;
       if (m !== d.pitch) {
         st.audition(t.id, d.pitch, false);
@@ -381,7 +385,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
       project.updateNote(t.id, pat, d.id, { l: Math.max(q || 1 / 16, end - n.s) });
     } else {
       const dx = c.x - d.x0;
-      const s = Math.max(0, Math.min(L - n.l, d.s0 + (q ? Math.round(dx / q) * q : dx)));
+      const s = Math.max(0, Math.min(Math.max(d.s0, L - n.l), d.s0 + (q ? Math.round(dx / q) * q : dx)));
       const m = pitches[Math.max(0, Math.min(rows - 1, rowOf(d.m0) + (c.row - d.row0)))];
       project.updateNote(t.id, pat, d.id, { s, m });
       if (m !== d.pitch) {
@@ -413,17 +417,19 @@ export function RollView({ peers }: { peers: Peer[] }) {
     if (sel === id) setSel(null);
   };
   const copy = () => {
-    const ns = notes.filter(([k]) => picked.includes(k) || (!picked.length && k === sel)).map(([, v]) => v);
+    const ns = (chosen.length ? chosen : notes.filter(([k]) => k === sel)).map(([, v]) => v);
     if (!ns.length) return;
     const at = Math.min(...ns.map((v) => v.s));
     clip = { notes: ns.map((v) => ({ ...v, s: v.s - at })), at, span: Math.max(...ns.map((v) => v.s + v.l)) - at, from: pat };
   };
-  /** Paste: right after the copied notes when it is the same pattern, else at the same place; the pasted notes are
-   *  then the selection, ready to drag. Notes past the pattern's end are left out. One undo step. */
+  /** Paste: right after the copied notes when it is the same pattern (again: after the last paste), else at the same
+   *  place; the pasted notes are then the selection, ready to drag. Notes past the pattern's end are left out. One undo step. */
   const paste = () => {
     if (!clip) return;
     const g = q || 1 / 16;
-    const start = clip.from === pat ? Math.ceil((clip.at + clip.span) / g - 1e-6) * g : clip.at;
+    const again = clip.last && notes.some(([k]) => clip!.last!.ids.includes(k)); // not after an undo
+    const start = clip.from !== pat ? clip.at : again ? clip.last!.next : Math.ceil((clip.at + clip.span) / g - 1e-6) * g;
+    if (start >= L) return st.toast('No room after these notes: make the pattern longer');
     project.undoManager.stopCapturing();
     const ids: string[] = [];
     project.transact(() => {
@@ -437,13 +443,15 @@ export function RollView({ peers }: { peers: Peer[] }) {
     for (const id of ids) project.resolveOverlaps(t.id, pat, id);
     project.undoManager.stopCapturing();
     setPicked(ids);
+    setSel(null);
+    if (clip.from === pat) clip.last = { ids, next: Math.ceil((start + clip.span) / g - 1e-6) * g };
   };
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const mod = e.ctrlKey || e.metaKey;
     const k = e.key.toLowerCase();
     if (mod && (k === 'a' || k === 'c' || k === 'v')) {
       e.preventDefault();
-      if (k === 'a') setPicked(notes.map(([id]) => id));
+      if (k === 'a') { setSel(null); setPicked(seen.map(([id]) => id)); }
       else if (k === 'c') copy();
       else paste();
       return;
@@ -454,24 +462,25 @@ export function RollView({ peers }: { peers: Peer[] }) {
       setPicked([]);
       return;
     }
-    const n = sel ? notes.find(([k]) => k === sel)?.[1] : null;
-    if (!sel || !n) return;
-    const g = q || 1 / 16;
-    const patch: Partial<Note> | null =
-      e.key === 'ArrowLeft' ? (e.shiftKey ? { l: Math.max(g, n.l - g) } : { s: Math.max(0, n.s - g) })
-      : e.key === 'ArrowRight' ? (e.shiftKey ? { l: n.l + g } : { s: Math.min(L - n.l, n.s + g) })
-      : e.key === 'ArrowUp' ? { m: pitches[Math.max(0, rowOf(n.m) - 1)] ?? n.m }
-      : e.key === 'ArrowDown' ? { m: pitches[Math.min(rows - 1, rowOf(n.m) + 1)] ?? n.m }
-      : null;
+    // the selection, else the note clicked last
+    const on = chosen.length ? chosen : notes.filter(([k]) => k === sel);
+    if (!on.length) return;
+    const ids = on.map(([k]) => k);
     if (e.key === 'Delete' || e.key === 'Backspace') {
-      remove(sel);
       e.preventDefault();
+      project.deleteNotes(t.id, pat, ids);
+      setPicked([]);
+      setSel(null);
       return;
     }
-    if (!patch) return;
+    const g = q || 1 / 16;
+    const dx = e.key === 'ArrowLeft' ? -g : e.key === 'ArrowRight' ? g : 0;
+    const dr = e.key === 'ArrowUp' ? -1 : e.key === 'ArrowDown' ? 1 : 0;
+    if (!dx && !dr) return;
     e.preventDefault();
-    project.updateNote(t.id, pat, sel, patch);
-    project.resolveOverlaps(t.id, pat, sel);
+    if (dx && e.shiftKey) project.transact(() => on.forEach(([k, v]) => project.updateNote(t.id, pat, k, { l: Math.max(g, v.l + dx) })));
+    else shift(on, dx, dr);
+    for (const k of ids) project.resolveOverlaps(t.id, pat, k);
   };
 
   // Piano keys: press to hear the note, slide to play the next ones.
@@ -556,7 +565,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
       {patMenu}
       <div className="fwm-rsc fwm-rsc--roll" ref={rollSc} onScroll={(e) => { if (lanesRef.current) lanesRef.current.scrollLeft = e.currentTarget.scrollLeft; }}>
       <div className="fwm-rsc__in" style={minW}>
-      <div ref={prw} className="fwm-prw" style={{ gridTemplateColumns: `${KEYW}px minmax(0,1fr)` }}>
+      <div ref={setPrw} className="fwm-prw" style={{ gridTemplateColumns: `${KEYW}px minmax(0,1fr)` }}>
         {/* the ruler is the table's first row (it stays on top while the rows scroll): same width as the grid */}
         <div className="fwm-ruler__corner" />
         <div className="fwm-ruler" aria-hidden>
@@ -578,7 +587,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
         </div>
         <div ref={grid} className="fwm-grid" style={{ height: rows * RH }} tabIndex={0} aria-label={`Piano roll, ${t.name}`}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={onKey}
-          onDoubleClick={(e) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-note]'); if (el) remove(el.dataset.note!); }}
+          onDoubleClick={(e) => { if (e.ctrlKey || e.metaKey) return; /* two quick Ctrl+clicks: pick, unpick */ const el = (e.target as HTMLElement).closest<HTMLElement>('[data-note]'); if (el) remove(el.dataset.note!); }}
           onContextMenu={(e) => { const el = (e.target as HTMLElement).closest<HTMLElement>('[data-note]'); if (el) { e.preventDefault(); if (!e.ctrlKey) remove(el.dataset.note!); } }}>
           {pitches.map((m) => {
             const cls = (isBlack(m) ? ' is-b' : '') + (m % 12 === 0 ? ' is-c' : '') + (keyed && !inKey(m, key) ? ' is-out' : '') + (isRoot(m, key) ? ' is-root' : '');

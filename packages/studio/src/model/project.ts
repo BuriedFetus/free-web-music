@@ -258,6 +258,14 @@ export class Project {
   }
 
   // ---- mixer (shared like everything in the song) ----
+  /** Does another strip duck under this track? Then it keeps playing for them while muted (a "ghost" kick). */
+  isDuckSource(track: string): boolean {
+    return this.trackIds().some((id) => {
+      if (id === track) return false;
+      const x = this.mix(id);
+      return x.duck === track && x.duckAmt > 0;
+    });
+  }
   mix(track: string): MixSettings {
     const t = this.tracksMap.get(track);
     const out = { ...DEFAULT_MIX };
@@ -757,6 +765,11 @@ export class Project {
     const m = this.notesMap(track, pat);
     if (m?.has(id)) this.transact(() => m.delete(id));
   }
+  /** Delete these notes: one undo step. */
+  deleteNotes(track: string, pat: string, ids: string[]) {
+    const m = this.notesMap(track, pat);
+    if (m && ids.length) this.action(() => ids.forEach((id) => m.delete(id)));
+  }
   /**
    * One note per pitch at a time: notes on the same pitch never overlap. The note `keep` (the one just drawn,
    * moved or resized) wins: a note that starts before it is cut short where it begins, a note that starts
@@ -800,30 +813,38 @@ export class Project {
       a?.clear();
     });
   }
-  /** Duplicate: the pattern plays twice as long, its notes and automation copied into the new half.
-   *  False when twice as long would pass MAX_LEN. One undo step. */
-  duplicatePattern(track: string, pat: string): boolean {
+  /** Duplicate: the pattern plays twice as long, its notes and automation copied into the new half. What was silent
+   *  there (left over from a longer length) goes: the new half repeats what you hear. `pads`: a drum pattern, whose
+   *  rows double each on their own. False when twice as long would pass MAX_LEN (pads: MAX_ROW). One undo step. */
+  duplicatePattern(track: string, pat: string, pads = false): boolean {
     const p = this.patMap(track, pat);
     const m = this.notesMap(track, pat);
     const a = this.autoMap(track, pat);
     const len = this.patternInfo(track, pat)?.len;
     if (!p || !m || len == null || len * 2 > MAX_LEN) return false;
     // Drum rows with their own lengths: each row doubles on its own (its hits copied one row-length later).
-    const lens = p.get('lens') as Y.Map<number> | undefined;
-    const rows = lens ? this.rowLens(track, pat) : null;
+    // (Every pattern has a `lens` map, a synth's too: only `pads` says whether it means anything.)
+    const lens = this.lensMap(track, pat);
+    const rows = pads ? this.rowLens(track, pat) : null;
     if (rows && rows.some((l) => l * 2 > MAX_ROW)) return false;
     this.action(() => {
-      for (const n of [...m.values()]) {
+      for (const [id, n] of [...m.entries()]) {
         const i = n.m - PAD_NOTE;
         const L = rows && i >= 0 && i < PADS ? rows[i] : len;
-        if (n.s < L) m.set(uid('n'), clampNote({ ...n, s: n.s + L }));
+        if (n.s >= L && n.s < 2 * L) m.delete(id);
+        else if (n.s < L) m.set(uid('n'), clampNote({ ...n, s: n.s + L }));
       }
-      rows?.forEach((l, i) => lens!.set(String(i), l * 2));
-      if (a)
+      if (rows && lens?.size) rows.forEach((l, i) => lens.set(String(i), l * 2)); // rows without their own length follow the pattern's
+      if (a) {
+        for (const k of [...a.keys()]) {
+          const step = Number(k.split('@')[1]);
+          if (step >= len && step < 2 * len) a.delete(k);
+        }
         for (const [k, v] of [...a.entries()]) {
           const [param, step] = k.split('@');
           if (Number(step) < len) a.set(`${param}@${Number(step) + len}`, v);
         }
+      }
       p.set('len', clampLen(len * 2));
     });
     return true;

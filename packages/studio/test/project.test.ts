@@ -132,17 +132,55 @@ describe('Project (shared)', () => {
     const P = you.patternList(id)[0].id;
     you.setPatternLen(id, P, 16);
     you.addNote(id, P, { s: 2, l: 1, m: 40, v: 0.8 });
-    you.addNote(id, P, { s: 20, l: 1, m: 41, v: 0.8 }); // past the end: silent, not copied
+    you.addNote(id, P, { s: 20, l: 1, m: 41, v: 0.8 }); // past the end: silent, so it doesn't come back in the new half
     you.setAutomation(id, P, 'cut', 3, 0.5);
     expect(you.duplicatePattern(id, P)).toBe(true);
     expect(you.patternInfo(id, P)!.len).toBe(32);
-    expect(you.notes(id, P).map(([, n]) => n.s).sort((a, b) => a - b)).toEqual([2, 18, 20]);
+    expect(you.notes(id, P).map(([, n]) => n.s).sort((a, b) => a - b)).toEqual([2, 18]);
     expect(you.automation(id, P, 'cut')[19]).toBe(0.5);
     you.undo();
     expect(you.patternInfo(id, P)!.len).toBe(16);
     expect(you.notes(id, P).length).toBe(2);
     you.setPatternLen(id, P, 300);
     expect(you.duplicatePattern(id, P)).toBe(false);
+  });
+
+  it('duplicate: a synth pattern of 4 bars doubles too (the 64-step row limit is for drum pads only)', () => {
+    const [you] = pair();
+    const id = you.addTrack(m);
+    const P = you.patternList(id)[0].id;
+    you.setPatternLen(id, P, 64);
+    you.addNote(id, P, { s: 1, l: 1, m: 36, v: 0.8 });
+    expect(you.duplicatePattern(id, P)).toBe(true);
+    expect(you.patternInfo(id, P)!.len).toBe(128);
+    expect(you.notes(id, P).map(([, n]) => n.s).sort((a, b) => a - b)).toEqual([1, 65]);
+    expect(you.duplicatePattern(id, P, true)).toBe(false); // as pads: a row can't pass 64
+  });
+
+  it('duplicate: a shortened drum row repeats what plays, its old silent hits do not come back', () => {
+    const [you] = pair();
+    const id = you.addTrack(m);
+    const P = you.patternList(id)[0].id;
+    you.setPatternLen(id, P, 16);
+    you.addNote(id, P, { s: 0, l: 1, m: 36, v: 0.8 });
+    you.addNote(id, P, { s: 8, l: 1, m: 36, v: 0.8 });
+    you.setRowLen(id, P, 0, 8);
+    expect(you.duplicatePattern(id, P, true)).toBe(true);
+    expect(you.rowLens(id, P)[0]).toBe(16);
+    expect(you.notes(id, P).map(([, n]) => n.s).sort((a, b) => a - b)).toEqual([0, 8]);
+    you.undo();
+    expect(you.rowLens(id, P)[0]).toBe(8);
+  });
+
+  it('sidechain: a track someone ducks under is a duck source (muted, it keeps playing for them)', () => {
+    const [you] = pair();
+    const kick = you.addTrack(m), bass = you.addTrack(m);
+    expect(you.isDuckSource(kick)).toBe(false);
+    you.setMix(bass, { duck: kick });
+    expect(you.isDuckSource(kick)).toBe(true);
+    expect(you.isDuckSource(bass)).toBe(false);
+    you.setMix(bass, { duckAmt: 0 });
+    expect(you.isDuckSource(kick)).toBe(false);
   });
 
   it('notes keep micro-timing and are clamped to the pattern', () => {
