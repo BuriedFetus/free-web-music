@@ -29,7 +29,7 @@ fn sine(fs: f32, hz: f32, secs: f32) -> Vec<f32> {
 /// Plain playback: no grains, no echo, no room, no motion, macros at rest, quick envelope.
 fn plain(g: &mut Geode) {
     for (i, v) in [(p::GRAINS, 0.0), (p::EWET, 0.0), (p::WET, 0.0), (p::TEMP, 0.5), (p::AIR, 0.0), (p::BREATH, 0.5), (p::DRIVE, 0.0),
-        (p::CHORUS, 0.0), (p::CUT, 1.0), (p::RES, 0.0), (p::TONE, 1.0), (p::THIN, 0.0), (p::ATK, 0.0), (p::SUS, 1.0), (p::CRUNCH, 0.0)] {
+        (p::CHORUS, 0.0), (p::CUT, 1.0), (p::RES, 0.0), (p::TONE, 1.0), (p::THIN, 0.0), (p::ATK, 0.0), (p::SUS, 1.0), (p::CRUNCH, 0.0), (p::WOW, 0.0)] {
         g.set_param(i, v);
     }
 }
@@ -161,6 +161,7 @@ fn bounded_everywhere_and_silent_after() {
             for i in 0..p::COUNT {
                 let v = match i {
                     p::DIV => (rnd() * 4.99).floor(),
+                    p::FREEZE => (round % 2) as f32,
                     p::MODE => (round % 3) as f32,
                     p::WALK => (rnd() * 4.99).floor(),
                     p::WBARS | p::MSHAPE => (rnd() * 3.99).floor(),
@@ -322,6 +323,10 @@ fn grains_and_tape_show_on_the_panel() {
     assert_eq!(z[3], 60.0, "voice 1 plays note 60");
     assert!(z[4] > 0.1, "and is sounding");
     assert!(z[3 + 16] > 0.0, "grain events");
+    assert_eq!(z[VIZ_LEN - 1], 1.0, "one note held");
+    g.note_off(60);
+    render(&mut g, 128);
+    assert_eq!(g.viz()[VIZ_LEN - 1], 0.0, "let go: still fading, not held");
     g.command(1, 1.0);
     render(&mut g, 4800);
     let z = g.viz().to_vec();
@@ -465,4 +470,202 @@ fn the_mirror_sets_the_stereo_width() {
     let (narrow, normal, wide) = (side(0.0), side(0.5), side(1.0));
     println!("side / mid: narrow {narrow:.3}, as is {normal:.3}, wide {wide:.3}");
     assert!(narrow < normal * 0.4 && wide > normal * 1.4, "narrow < as it is < wide");
+}
+
+/// How much of a pure tone at `hz` is in `x` (amplitude).
+fn tone(x: &[f32], hz: f32, fs: f32) -> f32 {
+    let (mut a, mut b) = (0.0f64, 0.0f64);
+    for (i, v) in x.iter().enumerate() {
+        let w = 0.5 - 0.5 * (std::f64::consts::TAU * i as f64 / x.len() as f64).cos();
+        let ph = std::f64::consts::TAU * hz as f64 * i as f64 / fs as f64;
+        a += *v as f64 * w * ph.cos();
+        b += *v as f64 * w * ph.sin();
+    }
+    ((a * a + b * b).sqrt() * 4.0 / x.len() as f64) as f32
+}
+/// The energy within ± `cents` of `hz`.
+fn near(x: &[f32], hz: f32, cents: i32, fs: f32) -> f32 {
+    (-cents..=cents).step_by(3).map(|c| tone(x, hz * 2f32.powf(c as f32 / 1200.0), fs).powi(2)).sum::<f32>().sqrt()
+}
+/// Only grains, nothing after them.
+fn cloud(g: &mut Geode) {
+    plain(g);
+    g.set_param(p::GRAINS, 1.0);
+}
+
+#[test]
+fn grains_play_the_note_at_any_temperature() {
+    // found 2026-12-24: at rest the cloud was a semitone sharp of the key, and at FREEZING a tritone
+    let fs = 48_000.0;
+    for temp in [0.0, 0.25, 0.5, 0.62, 0.8, 1.0] {
+        let mut g = geode(fs);
+        cloud(&mut g);
+        g.set_param(p::TEMP, temp);
+        g.set_param(p::GSIZE, 1.0); // long grains: a short one is wider than a semitone by nature
+        g.load(&sine(fs, 261.63, 4.0), None);
+        g.note_on(60, 1.0);
+        render(&mut g, 24_000);
+        let (l, _) = render(&mut g, 96_000);
+        let at = |st: f32| near(&l, 261.63 * 2f32.powf(st / 12.0), 40, fs);
+        let good = (at(0.0).powi(2) + at(12.0).powi(2) + at(-12.0).powi(2) + at(24.0).powi(2)).sqrt();
+        let bad = [1.0, 2.0, 6.0, 7.0, -2.0, -3.0].iter().map(|s| at(*s)).fold(0.0, f32::max);
+        println!("temp {temp}: the note and its octaves {good:.4}, the worst other note {bad:.4}");
+        assert!(good > bad * 3.0, "temp {temp}: the cloud is off the key");
+    }
+}
+
+#[test]
+fn high_notes_do_not_fold_back() {
+    let fs = 48_000.0;
+    let mut g = geode(fs);
+    plain(&mut g);
+    g.load(&sine(fs, 9000.0, 4.0), None);
+    g.note_on(84, 1.0); // 4×: 36 kHz would come back as a false 12 kHz
+    let (l, _) = render(&mut g, 20_000);
+    let f = tone(&l[6000..], 12_000.0, fs);
+    assert!(f < 0.012, "a false tone: {f}");
+}
+
+#[test]
+fn a_note_played_again_never_clicks_and_a_slice_ends_in_silence() {
+    let fs = 48_000.0;
+    let step = |x: &[f32]| x.windows(2).map(|w| (w[1] - w[0]).abs()).fold(0.0f32, f32::max);
+    let mut g = geode(fs);
+    plain(&mut g);
+    g.load(&sine(fs, 203.0, 4.0), None);
+    g.note_on(60, 1.0);
+    let (a, _) = render(&mut g, 12_032);
+    g.note_on(60, 1.0);
+    let (b, _) = render(&mut g, 2000);
+    g.set_param(p::MODE, 1.0); // backwards while it sounds
+    let (c, _) = render(&mut g, 2000);
+    println!("steps: steady {:.4}, again {:.4}, turned round {:.4}", step(&a[8000..]), step(&b), step(&c));
+    assert!(step(&b) < step(&a[8000..]) * 2.5 && step(&c) < step(&a[8000..]) * 2.5);
+    let mut g = geode(fs);
+    plain(&mut g);
+    g.set_param(p::MODE, 2.0);
+    g.set_param(p::REL, 0.6);
+    g.load(&sine(fs, 203.0, 2.0), None);
+    g.note_on(62, 1.0);
+    render(&mut g, 12_800); // the slice is 12 000 samples
+    let (l, _) = render(&mut g, 2000);
+    let m = l.iter().sum::<f32>() / 2000.0;
+    assert!(m.abs() < 2e-3, "the slice holds its last sample: {m}");
+}
+
+#[test]
+fn the_hourglass_holds_the_sound() {
+    // a tape that climbs: frozen, a held note stays where it was; flowing, it moves on. Frozen, it never runs out.
+    let fs = 48_000.0;
+    let mut ph = 0.0f32;
+    let tape: Vec<f32> = (0..96_000).map(|i| { ph += (200.0 + 800.0 * i as f32 / 96_000.0) / fs; (ph * std::f32::consts::TAU).sin() * 0.5 }).collect();
+    let places = |frozen: f32| {
+        let mut g = geode(fs);
+        plain(&mut g);
+        g.set_param(p::SPREAD, 0.0);
+        g.set_param(p::FREEZE, frozen);
+        g.set_param(p::GRAINS, 0.5);
+        g.load(&tape, None);
+        g.note_on(60, 1.0);
+        render(&mut g, 24_000);
+        g.viz();
+        let (mut lo, mut hi, mut last) = (9.0f32, -9.0f32, vec![]);
+        for _ in 0..375 {
+            last = render(&mut g, 128).0;
+            let z = g.viz();
+            for k in 0..z[19] as usize {
+                (lo, hi) = (lo.min(z[20 + k * 2]), hi.max(z[20 + k * 2]));
+            }
+        }
+        render(&mut g, 48_000 * 5);
+        (hi - lo, rms(&last), rms(&render(&mut g, 9600).0))
+    };
+    let (moved, _, _) = places(0.0);
+    let (held, now, later) = places(1.0);
+    println!("grains cover {moved:.3} of the tape flowing, {held:.3} frozen; level {now:.3}, 5 s later {later:.3}");
+    assert!(moved > 0.3 && held < 0.08, "frozen stays put");
+    assert!(later > 0.02, "and keeps sounding while the key is held");
+}
+
+#[test]
+fn the_jar_adds_an_octave_and_the_pendulum_wobbles() {
+    let fs = 48_000.0;
+    let oct = |shim: f32| {
+        let mut g = geode(fs);
+        cloud(&mut g);
+        g.set_param(p::SHIM, shim);
+        g.load(&sine(fs, 261.63, 4.0), None);
+        g.note_on(60, 1.0);
+        render(&mut g, 24_000);
+        let (l, _) = render(&mut g, 48_000);
+        near(&l, 523.25, 40, fs) / near(&l, 261.63, 40, fs)
+    };
+    let (none, full) = (oct(0.0), oct(1.0));
+    println!("octave up / the note: empty jar {none:.4}, full jar {full:.3}");
+    assert!(none < 0.03 && full > 0.3);
+    let drift = |wow: f32| {
+        let mut g = geode(fs);
+        plain(&mut g);
+        g.set_param(p::WOW, wow);
+        g.load(&sine(fs, 400.0, 8.0), None);
+        g.note_on(60, 1.0);
+        render(&mut g, 4800);
+        let f: Vec<f32> = (0..30).map(|_| 1200.0 * (freq(&render(&mut g, 9600).0, fs) / 400.0).log2()).collect();
+        f.iter().fold(-999.0f32, |a, b| a.max(*b)) - f.iter().fold(999.0f32, |a, b| a.min(*b))
+    };
+    let (still, rest, wild) = (drift(0.0), drift(0.15), drift(1.0));
+    println!("pitch drift: {still:.1} / {rest:.1} / {wild:.1} cents");
+    assert!(still < 1.0 && rest < 6.0 && wild > 40.0, "still, barely alive, seasick");
+}
+
+#[test]
+fn the_clock_glides_like_a_reel() {
+    let fs = 48_000.0;
+    let mut g = geode(fs);
+    plain(&mut g);
+    g.load(&sine(fs, 400.0, 8.0), None);
+    g.note_on(60, 1.0);
+    render(&mut g, 9600);
+    g.set_param(p::SPEED, 1.0 / 3.0); // one turn of the clock back: half speed
+    let early = freq(&render(&mut g, 2400).0, fs);
+    render(&mut g, 48_000);
+    let late = freq(&render(&mut g, 9600).0, fs);
+    println!("half speed: {early:.0} Hz in the first 50 ms, {late:.1} Hz after a second");
+    assert!(early > 280.0 && (late - 200.0).abs() < 1.5);
+}
+
+#[test]
+fn quiet_and_loud_tapes_come_out_alike() {
+    let fs = 48_000.0;
+    let level = |a: f32| {
+        let mut g = geode(fs);
+        plain(&mut g);
+        g.load(&sine(fs, 300.0, 2.0).iter().map(|x| x * a).collect::<Vec<_>>(), None);
+        g.note_on(60, 1.0);
+        render(&mut g, 9600);
+        rms(&render(&mut g, 24_000).0)
+    };
+    let (quiet, loud) = (level(0.2), level(2.0));
+    println!("a quiet tape {quiet:.3}, a loud one {loud:.3}");
+    assert!(quiet > loud * 0.6);
+}
+
+#[test]
+fn dense_chords_keep_every_grain() {
+    let fs = 48_000.0;
+    let mut g = geode(fs);
+    cloud(&mut g);
+    for i in [p::GSIZE, p::GDENS] {
+        g.set_param(i, 1.0);
+    }
+    g.load(&sine(fs, 220.0, 3.0), None);
+    for n in [48u8, 52, 55, 60, 64, 67, 71, 72] {
+        g.note_on(n, 1.0);
+    }
+    render(&mut g, 48_000);
+    // the quietest 50 ms of a second stays close to the loudest: no holes
+    let l: Vec<f32> = (0..20).map(|_| rms(&render(&mut g, 2400).0)).collect();
+    let (lo, hi) = l.iter().fold((9.0f32, 0.0f32), |(a, b), x| (a.min(*x), b.max(*x)));
+    println!("a dense chord: {lo:.3} .. {hi:.3}");
+    assert!(lo > hi * 0.3, "it stutters");
 }

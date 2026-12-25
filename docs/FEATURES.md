@@ -55,7 +55,7 @@ than one place (see [Duplicates](#duplicates)).
 | Swing | Top bar "SW" readout beside the tempo, click for the slider | `project.setSwing` (SwingField in TopBar.tsx) |
 | Song key and scale | Top bar "KEY" readout after Swing ("KEY C min", "KEY –" = none), click for the scale and the 12 roots (reuses Swing's pop-up; replaced the two dropdowns that were cut off, #22) | `project.setKey` (KeyField in TopBar.tsx) |
 | Play notes from the computer keyboard | A W S E D... (pads: A S D F G H J K), **Z / X** octave; the keys are drawn in ☰ → **Keys ›** ([?] tile) | `hooks/useComputerKeys.ts`, wired in Studio.tsx; `playNote` |
-| On-screen keys | Opal, Quartz, Garnet, Geode panels (not VA_BEER: the bar is its whole face, round 13; play it from the computer keyboard or the Piano roll) | `devices/PanelKeys.tsx` → `playNote` |
+| On-screen keys | Opal, Quartz, Garnet panels (not VA_BEER or Geode: the picture is the whole face; play them from the computer keyboard or the Piano roll, Geode also by hand in its room) | `devices/PanelKeys.tsx` → `playNote` |
 | Sound on / off | Top bar speaker icon (right end) | TopBar.tsx → `engine/EngineProvider.tsx` |
 | Undo / redo (your own changes) | Top bar ↶ ↷; **Ctrl+Z**, **Ctrl+Shift+Z** / **Ctrl+Y**; Undo in toasts | `project.undo` / `redo` |
 
@@ -79,6 +79,11 @@ than one place (see [Duplicates](#duplicates)).
 | Modulation in VA_BEER (3 ENV + 3 LFO boxes) | VA_BEER: hold a box on the counter and drop it on anything you drag; the link's icon next to that thing's label (drag it = depth, double-click = remove); click a box = its settings on the board | the store's routes (same as ModRow: `store.addRoute` / `setRouteDepth` / `removeRoute`, 24 slots), drawn by `devices/vabeer/scene.ts`; engine sources e1–e3, l1–l3 (`devices/vabeer.rs`) |
 | VA_BEER's bar (drinkers, glasses, sunglasses, organs, lamp, board, meters, merge) | VA_BEER panel: every object is a control (hover = tip, drag = its value, click = its tiles) | `devices/vabeer/scene.ts` (the mock-up's drawing), `VaBeer.tsx` (store, tiles, dock); tooltips through `showRegionTip` (studio/Tips.tsx) |
 | Who drinks (Poly / Mono / Unison), Slide | VA_BEER dock | `VaBeer.tsx` → params `vmode`, `glide` |
+| Geode: play by hand | Its room: hold Mica (she sings the tape's own pitch, a drag also moves her), or drag along the film strip (scrubs with sound; if notes are already held it only moves their place) | `devices/geode/Geode.tsx` `sing`, `onDown` |
+| Geode: tape speed and wobble | Its room: the clock (an hour = a semitone, a turn = an octave, click = half speed and back) and its pendulum. Exact values: Mica's memory, Speed / Wobble | params `speed`, `wow`; `room.ts` `clockGeo`, `Geode.tsx` `grabPart` |
+| Geode: freeze, grain size | Its room: the hourglass (click = freeze, drag = size). Also in the Grains pop-up | params `freeze`, `gsize` |
+| Geode: grain density, spread, shimmer, shape | Its room: the plant (up = density, sideways = spread) and the jar (shimmer). Also in the Grains pop-up, with Shape | params `gdens`, `spread`, `shim`, `gshape` |
+| Geode: rug, door, mirror, lamp, window, back wall | Its room, drag (hover = tip) | `room.ts` `boxAt`, `Geode.tsx` `onDown` |
 | Geode tapes (record, file, demo, clear) | Geode panel | `studio/useTapes.ts`, `model/sampleStore.ts`; host side via DeviceView `host.geode` |
 
 ## Song arrangement (rows, cells, patterns)

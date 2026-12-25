@@ -49,12 +49,12 @@ function memorySongs() {
 describe('<Studio>', () => {
   it("one octave: the panel's keys start where the computer keyboard's A key plays, and both move together", () => {
     mount();
-    addInst(screen, 'Geode');
+    addInst(screen, 'Opal');
     // the keys are shown at full size (the shell leaves them out of a small panel)
     act(() => { dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } })); });
     const dev = () => within(document.querySelector<HTMLElement>('.fwm-devwrap')!);
     const readout = () => dev().getByRole('button', { name: 'Octave up' }).parentElement!.textContent!;
-    expect(readout()).toContain('C4'); // A plays C4 (the tape's own pitch): the keys on screen start at C4
+    expect(readout()).toContain('C4'); // A plays C4: the keys on screen start at C4
     fireEvent.keyDown(document.body, { key: 'z' });
     expect(readout()).toContain('C3');
     fireEvent.click(dev().getByRole('button', { name: 'Octave up' }));

@@ -4,7 +4,10 @@
 //   the window opens with Air and its blinds sway with the filter's LFO, the room stretches into the
 //   distance as Room grows, waves leave Mica for every voice (spiky with drive, stepped with crunch,
 //   dotted with grains), echoes bounce off the back wall once per repeat, grains crack out of her edge,
-//   the tape hangs on the right wall as a film strip, the lamp dims the whole room.
+//   the tape hangs on the right wall as a film strip, the lamp dims the whole room,
+//   the grandfather clock is the tape's speed (an hour is a semitone, a full turn an octave) and its pendulum the
+//   tape's wobble, the hourglass freezes the grains (its sand is their size), the plant grows with their density and
+//   leans with their spread, and the jar of fireflies adds grains an octave up.
 // Colours come from --dev-geode-* tokens (read from the page, so a skin or a look can change them).
 // Plain canvas drawing, no React: the panel calls `frame` from requestAnimationFrame.
 
@@ -74,6 +77,18 @@ export interface RoomInput {
   width: number;
   /** The tape plays backwards (the mirror flipped it). */
   rev: boolean;
+  /** The tape's speed, 0..1 (three octaves; 1× at 2/3): the clock. */
+  speed: number;
+  /** Tape wobble: the pendulum. */
+  wow: number;
+  /** The hourglass is on its side: the grains stand still. */
+  freeze: boolean;
+  /** Grains per second (0..1): the plant. */
+  gdens: number;
+  /** Shimmer: the jar of fireflies. */
+  shim: number;
+  /** A value to show beside the object being dragged. */
+  tag: { part: RoomPart; text: string } | null;
 }
 
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -129,6 +144,13 @@ export function readPalette(el: HTMLElement): Palette {
   return p;
 }
 
+/** The things on the floor and ceiling you can grab (the older ones have their own hit tests). */
+export type RoomPart = 'clock' | 'pendulum' | 'hourglass' | 'plant' | 'jar';
+export interface Box { x: number; y: number; w: number; h: number }
+/** The clock: an hour is a semitone, a full turn an octave, twelve o'clock the tape's own speed (or an octave of it). */
+export const speedToSemis = (v: number) => v * 36 - 24;
+export const semisToSpeed = (st: number) => clamp((st + 24) / 36);
+
 const MICA_SHAPE: [number, number][] = [[0, -1.25], [0.42, -1.05], [0.48, -0.45], [0.3, -0.18], [-0.3, -0.18], [-0.48, -0.45], [-0.42, -1.05]];
 
 interface Ring { n: number; a: number; r: number; t: number; x: number; z: number }
@@ -140,7 +162,8 @@ export class RoomPainter {
   private H = 0;
   private dpr = 1;
   private G = { vx: 0, vy: 0, hw: 1, top: 1, bot: 1, L: 2, D: 1.5, zoom: 1 };
-  private S = { temp: 0.6, tv: 0, air: 0, av: 0, room: 0.35, z: 0, zv: 0, x: 0, z0: 0.55, rug: 0, door: 0, width: 0.5 };
+  private S = { temp: 0.6, tv: 0, air: 0, av: 0, room: 0.35, z: 0, zv: 0, x: 0, z0: 0.55, rug: 0, door: 0, width: 0.5, hand: 0, tip: 0, gdens: 0.5, lean: 0.3, shim: 0, wow: 0, sand: 0.35 };
+  private tick = { hand: 0, swing: 0, sand: 0 };
   private vis = {
     rings: [] as Ring[], echoes: [] as Echo[], sparks: [] as Spark[], grains: [] as { x: number; t: number }[],
     drops: [] as { x: number; y: number; v: number }[],
@@ -157,7 +180,12 @@ export class RoomPainter {
     // hidden (a panel at full size elsewhere): keep the last size. Shrinking the canvas to 1×1 changed its layout
     // inside the ResizeObserver that called this ("ResizeObserver loop" errors on every zoom).
     if (this.W && (!this.cv.clientWidth || !this.cv.clientHeight)) return;
-    this.dpr = Math.min(2, devicePixelRatio || 1);
+    // as many pixels as it takes on screen: the studio scales the instrument (Fit), and a room drawn small and then
+    // enlarged is soft on a big monitor. At most 2 per room pixel.
+    const shown = this.cv.getBoundingClientRect?.().width || this.cv.clientWidth;
+    const dpr = Math.min(2, Math.max(1, (devicePixelRatio || 1) * (shown / (this.cv.clientWidth || 1))));
+    if (this.W === this.cv.clientWidth && this.H === this.cv.clientHeight && Math.abs(dpr - this.dpr) < 0.02) return;
+    this.dpr = dpr;
     this.W = this.cv.clientWidth;
     this.H = this.cv.clientHeight;
     this.cv.width = Math.max(1, Math.round(this.W * this.dpr));
@@ -260,6 +288,74 @@ export class RoomPainter {
   hitMirror(px: number, py: number) {
     return !!this.W && this.bbox(this.mirrorPts(), px, py, 6);
   }
+  // ---- the clock, the hourglass, the plant and the jar: flat pictures standing at a depth in the room ----
+  /** A thing standing at (x, Z): its foot on screen and the size of one room unit there (px across and down). */
+  private stand(x: number, y: number, Z: number) {
+    const p = this.P(x, y, Z), s = this.sc(Z);
+    return { x: p[0], y: p[1], u: Math.min(this.G.hw * 0.62, this.G.bot) * s };
+  }
+  private clockGeo() {
+    const a = this.stand(-0.7, 1, Math.min(1.05, this.G.L - 0.25)), h = a.u * 1.62, r = a.u * 0.235;
+    return { ...a, h, r, cy: a.y - h + r * 1.25, w: r * 2.5 };
+  }
+  private glassGeo() {
+    const a = this.stand(0.79, 1, 0.3), h = a.u * 0.42;
+    return { ...a, h, w: h * 0.62 };
+  }
+  private plantGeo() {
+    const a = this.stand(-0.8, 1, 0.3), pot = a.u * 0.2;
+    return { ...a, pot, h: pot + a.u * lerp(0.14, 0.62, this.S.gdens) };
+  }
+  private jarGeo() {
+    const a = this.stand(0.46, -1, 0.55), r = Math.max(15, a.u * 0.15), cord = Math.abs(this.G.top) * this.sc(0.55) * 0.3;
+    return { x: a.x, top: a.y, y: a.y + cord, w: r * 1.7, h: r * 2.2 };
+  }
+  /** Where each of them is, in room pixels: hit tests, tooltips and tests all read this. */
+  boxes(): Record<RoomPart, Box> {
+    const c = this.clockGeo(), g = this.glassGeo(), p = this.plantGeo(), j = this.jarGeo();
+    const ph = Math.max(p.h, p.pot + 40);
+    return {
+      clock: { x: c.x - c.w / 2, y: c.cy - c.r * 1.25, w: c.w, h: c.r * 2.5 },
+      pendulum: { x: c.x - c.w / 2, y: c.cy + c.r * 1.25, w: c.w, h: c.y - c.cy - c.r * 1.25 },
+      hourglass: { x: g.x - g.w / 2 - 6, y: g.y - g.h - 4, w: g.w + 12, h: g.h + 8 },
+      plant: { x: p.x - p.pot * 1.1, y: p.y - ph, w: p.pot * 2.2, h: ph },
+      jar: { x: j.x - j.w / 2 - 6, y: j.y - 10, w: j.w + 12, h: j.h + 16 },
+    };
+  }
+  /** Which of them is under the pointer. */
+  partAt(px: number, py: number): RoomPart | null {
+    if (!this.W) return null;
+    const b = this.boxes();
+    for (const k of ['hourglass', 'plant', 'jar', 'clock', 'pendulum'] as const) {
+      const r = b[k];
+      if (px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h) return k;
+    }
+    return null;
+  }
+  /** The angle of the pointer around the clock's face (radians, clockwise), for turning its hand. */
+  clockAngle(px: number, py: number) {
+    const c = this.clockGeo();
+    return Math.atan2(px - c.x, c.cy - py);
+  }
+  /** Where the older things are, for their tooltips. */
+  boxAt(px: number, py: number): { part: string; box: Box } | null {
+    const of = (part: string, pts: [number, number][]) => {
+      const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), x = Math.min(...xs), y = Math.min(...ys);
+      return { part, box: { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y } };
+    };
+    const L = this.G.L, P = this.P.bind(this);
+    if (this.hitMica(px, py)) return { part: 'mica', box: { x: this.mica!.x - this.mica!.u * 0.5, y: this.mica!.y - this.mica!.u * 1.3, w: this.mica!.u, h: this.mica!.u * 1.3 } };
+    if (this.wallU(px, py) != null) return of('film', this.wall!.poly);
+    if (this.hitRug(px, py)) { const h = this.spots().rug; return { part: 'rug', box: { x: h[0] - 8, y: h[1] - 8, w: 16, h: 16 } }; }
+    const k = this.partAt(px, py);
+    if (k) return { part: k, box: this.boxes()[k] };
+    if (this.hitMirror(px, py)) return of('mirror', this.mirrorPts());
+    if (this.hitDoor(px, py)) return of('door', this.doorPts().frame);
+    if (this.hitLamp(px, py)) return of('lamp', [P(-0.2, -1, 0.75), P(0.2, -0.86, 0.75)]);
+    if (this.hitWindow(px, py)) return of('window', [P(-1, -0.62, 0.12), P(-1, 0.02, Math.min(0.75, L - 0.1))]);
+    if (this.hitBackWall(px, py)) return of('wall', [P(-1, -1, L), P(1, 1, L)]);
+    return null;
+  }
   /** Where the rug's corner, the door's edge and the mirror are on screen (CSS px), for tests and the manual. */
   spots() {
     const r = this.rugBox(), d = this.doorPts(), m = this.mirrorPts();
@@ -307,6 +403,20 @@ export class RoomPainter {
     S.rug += (I.rug - S.rug) * q;
     S.door += (I.door - S.door) * q;
     S.width += (I.width - S.width) * q;
+    S.hand += (speedToSemis(I.speed) - S.hand) * q;
+    S.gdens += (I.gdens - S.gdens) * q;
+    S.lean += (I.spread - S.lean) * q;
+    S.shim += (I.shim - S.shim) * q;
+    S.wow += (I.wow - S.wow) * q;
+    S.sand += (I.gsize - S.sand) * q;
+    S.tip += ((I.freeze ? 1 : 0) - S.tip) * (q === 1 ? 1 : Math.min(1, dt * 9));
+    // the second hand and the sand run at the tape's speed, the pendulum at its own beat
+    const run = 2 ** (S.hand / 12);
+    if (!I.reduceMotion) {
+      this.tick.hand += dt * run;
+      this.tick.swing += dt * Math.PI * 2 * 0.47;
+      this.tick.sand += dt * run * (1 - S.tip);
+    }
     if (!this.primed || I.reduceMotion) {
       S.temp = I.temp;
       S.air = I.air;
@@ -431,6 +541,10 @@ export class RoomPainter {
     this.drawDoor(c, I, t, nc, fade);
     this.drawMirror(c, I, t, nc);
     this.drawRug(c, nc);
+    this.drawClock(c, nc);
+    this.drawJar(c, I, t, nc);
+    this.drawPlant(c, I, t, nc);
+    this.drawHourglass(c, nc);
     c.save();
     {
       const f = corners(0);
@@ -443,6 +557,13 @@ export class RoomPainter {
     c.restore();
     this.drawMica(c, I, t, dt, msz, mh, lit);
     this.drawSparks(c, dt, lit);
+    if (I.tag && !I.zoom) {
+      const b = this.boxes()[I.tag.part];
+      c.font = `500 15px ${pal.font}`;
+      c.textAlign = 'center';
+      c.fillStyle = rgba(pal.accent);
+      c.fillText(I.tag.text, b.x + b.w / 2, b.y - (I.tag.part === 'clock' ? b.h * 0.18 + 8 : 8)); // above the clock's roof
+    }
     c.restore();
     if (z > 0.02) this.drawBrain(c, I, z, t);
   }
@@ -557,6 +678,174 @@ export class RoomPainter {
     c.beginPath();
     c.arc(h[0], h[1], 6, 0, Math.PI * 2);
     c.stroke();
+    c.lineWidth = 1.3;
+  }
+
+  private path(c: CanvasRenderingContext2D, pts: [number, number][]) {
+    c.beginPath();
+    pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath();
+  }
+
+  private drawClock(c: CanvasRenderingContext2D, nc: RGB) {
+    // a grandfather clock: long hand = semitones away from the tape's own speed, short hand = which octave,
+    // the thin one runs at the tape's speed. The pendulum swings as far as the tape wobbles.
+    const pal = this.pal, S = this.S, g = this.clockGeo(), { x, cy, r } = g, w = g.w / 2, top = cy - r * 1.25;
+    c.fillStyle = rgba(pal.bg, 0.9);
+    c.strokeStyle = rgba(nc, 0.8);
+    c.lineWidth = 1.5;
+    this.path(c, [[x - w, top], [x, top - r * 0.45], [x + w, top], [x + w, cy + r * 1.25], [x + w * 0.78, cy + r * 1.4], [x + w * 0.78, g.y - r * 0.4], [x + w, g.y - r * 0.3], [x + w, g.y], [x - w, g.y], [x - w, g.y - r * 0.3], [x - w * 0.78, g.y - r * 0.4], [x - w * 0.78, cy + r * 1.4], [x - w, cy + r * 1.25]]);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.arc(x, cy, r, 0, Math.PI * 2);
+    c.fillStyle = rgba(pal.night, 0.4);
+    c.fill();
+    c.stroke();
+    const at = (a: number, d: number): [number, number] => [x + Math.sin(a) * r * d, cy - Math.cos(a) * r * d];
+    for (let i = 0; i < 12; i++) {
+      c.strokeStyle = rgba(i ? nc : pal.accent, i % 3 ? 0.4 : 0.9);
+      const a = (i / 12) * Math.PI * 2;
+      this.line(c, [at(a, i % 3 ? 0.86 : 0.78), at(a, 0.94)]);
+    }
+    const turn = (S.hand / 12) * Math.PI * 2;
+    c.lineCap = 'round';
+    c.strokeStyle = rgba(pal.ink, 0.35);
+    c.lineWidth = 1;
+    this.line(c, [at(0, 0), at(this.tick.hand * Math.PI * 2 / 8, 0.84)]);
+    c.strokeStyle = rgba(pal.ink, 0.9);
+    c.lineWidth = Math.max(2, r * 0.09);
+    this.line(c, [at(0, 0), at(turn / 12, 0.45)]);
+    c.strokeStyle = rgba(pal.accent);
+    c.lineWidth = Math.max(1.6, r * 0.06);
+    this.line(c, [at(0, 0), at(turn, 0.76)]);
+    c.lineCap = 'butt';
+    // the pendulum behind its little window
+    const y0 = cy + r * 1.5, y1 = g.y - r * 0.6, len = (y1 - y0) * 0.86;
+    const sw = (0.05 + S.wow * 0.3) * Math.sin(this.tick.swing), bx = x + Math.sin(sw) * len, by = y0 + Math.cos(sw) * len;
+    c.strokeStyle = rgba(nc, 0.45);
+    c.lineWidth = 1;
+    this.line(c, [[x - w * 0.6, y0], [x + w * 0.6, y0], [x + w * 0.6, y1 + r * 0.1], [x - w * 0.6, y1 + r * 0.1]], true);
+    c.strokeStyle = rgba(pal.lamp, 0.85);
+    c.lineWidth = 1.4;
+    this.line(c, [[x, y0], [bx, by]]);
+    c.beginPath();
+    c.arc(bx, by, r * 0.2, 0, Math.PI * 2);
+    c.fillStyle = rgba(pal.lamp, 0.25 + 0.6 * S.wow);
+    c.fill();
+    c.stroke();
+    c.lineWidth = 1.3;
+  }
+
+  private drawHourglass(c: CanvasRenderingContext2D, nc: RGB) {
+    // upright, the sand runs with the tape; on its side it is frozen. Coarse sand = long grains.
+    const pal = this.pal, S = this.S, g = this.glassGeo(), h = g.h / 2, w = g.w / 2, f = S.tip;
+    const ice = pal.temp[0], col = mix(nc, ice, f);
+    c.save();
+    c.translate(g.x, g.y - lerp(h, w, f));
+    c.rotate((f * Math.PI) / 2);
+    if (f > 0.02) {
+      c.fillStyle = rgba(ice, 0.12 * f);
+      c.beginPath();
+      c.arc(0, 0, h * 1.15, 0, Math.PI * 2);
+      c.fill();
+    }
+    const bulb: [number, number][] = [[-w * 0.8, -h * 0.86], [w * 0.8, -h * 0.86], [w * 0.62, -h * 0.36], [w * 0.08, 0], [w * 0.62, h * 0.36], [w * 0.8, h * 0.86], [-w * 0.8, h * 0.86], [-w * 0.62, h * 0.36], [-w * 0.08, 0], [-w * 0.62, -h * 0.36]];
+    c.fillStyle = rgba(pal.bg, 0.85);
+    this.path(c, bulb);
+    c.fill();
+    c.save();
+    c.clip();
+    const lvl = 0.5 - 0.36 * Math.cos(((this.tick.sand / 9) % 1) * Math.PI); // the top empties, then it starts over
+    const size = lerp(1.1, 3.6, S.sand), n = Math.round(lerp(150, 34, S.sand));
+    c.fillStyle = rgba(mix(pal.accent, ice, f * 0.7), 0.9);
+    for (let i = 0; i < n; i++) {
+      const ra = Math.sin(i * 12.9898) * 43758.5453, rb = Math.sin(i * 78.233) * 24634.6345, a = ra - Math.floor(ra), b = rb - Math.floor(rb), inTop = i / n > lvl;
+      const y = inTop ? lerp(-0.62 + 0.5 * lvl, -0.06, b) * h : lerp(0.84 - 0.62 * lvl, 0.84, b) * h;
+      c.fillRect((a - 0.5) * w * 1.7 - size / 2, y - size / 2, size, size);
+    }
+    if (f < 0.5) for (let i = 0; i < 5; i++) c.fillRect(-size / 2, (((this.tick.sand * 1.6 + i / 5) % 1) * 0.8) * h, size, size);
+    c.restore();
+    c.strokeStyle = rgba(col, 0.85);
+    c.lineWidth = 1.5;
+    this.path(c, bulb);
+    c.stroke();
+    c.lineWidth = 3;
+    this.line(c, [[-w, -h * 0.93], [w, -h * 0.93]]);
+    this.line(c, [[-w, h * 0.93], [w, h * 0.93]]);
+    c.restore();
+    c.lineWidth = 1.3;
+  }
+
+  private drawPlant(c: CanvasRenderingContext2D, I: RoomInput, t: number, nc: RGB) {
+    // more grains a second = taller and leafier; more spread = it sprawls; its leaves light up as grains sound
+    const pal = this.pal, S = this.S, g = this.plantGeo(), p = g.pot, y0 = g.y - p, tall = g.h - p;
+    const busy = Math.min(1, this.vis.sparks.length / 14), n = Math.round(lerp(3, 15, S.gdens)), green = mix(pal.temp[1], pal.accent, 0.35);
+    c.lineWidth = 1.3;
+    for (let k = 0; k < 3; k++) {
+      const side = k - 1, sway = I.reduceMotion ? 0 : Math.sin(t * 1.1 + k * 2) * 0.05 * (1 + S.air * 3);
+      const lean = (side * lerp(0.12, 0.95, S.lean) + sway) * tall, h = tall * (side ? 0.82 : 1);
+      const at = (f: number): [number, number] => [g.x + lean * f * f, y0 - h * f];
+      c.strokeStyle = rgba(green, 0.6);
+      this.line(c, [0, 0.25, 0.5, 0.75, 1].map(at));
+      const m = Math.ceil(n / 3);
+      for (let i = 0; i < m; i++) {
+        const f = (i + 1) / m, [x, y] = at(f), d = (i + k) % 2 ? 1 : -1, l = p * lerp(0.62, 0.4, f);
+        const lit = busy * (0.5 + 0.5 * Math.sin(t * 13 + i * 2.4 + k * 4));
+        c.beginPath();
+        c.moveTo(x, y);
+        c.quadraticCurveTo(x + d * l * 0.45, y - l * 0.75, x + d * l, y - l * 0.35);
+        c.quadraticCurveTo(x + d * l * 0.5, y + l * 0.12, x, y);
+        c.fillStyle = rgba(mix(green, pal.accent, lit), 0.18 + 0.6 * lit);
+        c.fill();
+        c.strokeStyle = rgba(green, 0.85);
+        c.stroke();
+      }
+    }
+    c.fillStyle = rgba(pal.bg, 0.95);
+    c.strokeStyle = rgba(nc, 0.85);
+    this.path(c, [[g.x - p * 0.55, y0], [g.x + p * 0.55, y0], [g.x + p * 0.38, g.y], [g.x - p * 0.38, g.y]]);
+    c.fill();
+    c.stroke();
+    this.line(c, [[g.x - p * 0.5, y0 + p * 0.24], [g.x + p * 0.5, y0 + p * 0.24]]);
+  }
+
+  private drawJar(c: CanvasRenderingContext2D, I: RoomInput, t: number, nc: RGB) {
+    // fireflies = grains an octave up; they flare while Mica sings
+    const pal = this.pal, S = this.S, g = this.jarGeo(), w = g.w / 2, lvl = Math.min(1, I.voices.reduce((m, [n, e]) => (n >= 0 ? Math.max(m, e) : m), 0));
+    c.strokeStyle = rgba(nc, 0.5);
+    c.lineWidth = 1;
+    this.line(c, [[g.x, g.top], [g.x, g.y - 6]]);
+    if (S.shim > 0.01) {
+      const r = g.h * 1.1, cy = g.y + g.h * 0.55, gr = c.createRadialGradient(g.x, cy, 0, g.x, cy, r);
+      gr.addColorStop(0, rgba(pal.lamp, S.shim * (0.16 + 0.24 * lvl) * Math.min(1, pal.glow)));
+      gr.addColorStop(1, rgba(pal.lamp, 0));
+      c.fillStyle = gr;
+      c.fillRect(g.x - r, cy - r, r * 2, r * 2);
+    }
+    const body: [number, number][] = [[g.x - w * 0.62, g.y], [g.x + w * 0.62, g.y], [g.x + w, g.y + g.h * 0.2], [g.x + w, g.y + g.h * 0.92], [g.x + w * 0.8, g.y + g.h], [g.x - w * 0.8, g.y + g.h], [g.x - w, g.y + g.h * 0.92], [g.x - w, g.y + g.h * 0.2]];
+    c.fillStyle = rgba(pal.night, 0.22);
+    this.path(c, body);
+    c.fill();
+    c.strokeStyle = rgba(pal.frost, 0.75);
+    c.lineWidth = 1.4;
+    c.stroke();
+    c.strokeStyle = rgba(nc, 0.9);
+    c.lineWidth = 4;
+    this.line(c, [[g.x - w * 0.66, g.y - 3], [g.x + w * 0.66, g.y - 3]]);
+    const n = Math.ceil(S.shim * 14), tt = I.reduceMotion ? 0 : t;
+    for (let i = 0; i < n; i++) {
+      const x = g.x + Math.sin(tt * (0.5 + (i % 4) * 0.17) + i * 2.1) * w * 0.74, y = g.y + g.h * (0.58 + 0.32 * Math.sin(tt * (0.4 + (i % 3) * 0.2) + i * 3.7));
+      const b = 0.35 + 0.65 * Math.max(lvl, 0.5 + 0.5 * Math.sin(tt * 2.2 + i * 1.7));
+      c.fillStyle = rgba(pal.lamp, b * 0.25);
+      c.beginPath();
+      c.arc(x, y, 4.5, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = rgba(pal.lamp, b);
+      c.beginPath();
+      c.arc(x, y, 1.6, 0, Math.PI * 2);
+      c.fill();
+    }
     c.lineWidth = 1.3;
   }
 
