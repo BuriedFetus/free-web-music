@@ -3,6 +3,7 @@ import type { Peer } from '../collab/presence';
 import { useEngine } from '../engine/EngineProvider';
 import { keyLabel, NOTE_NAMES, SCALES } from '../model/scales';
 import { deviceEntry } from '../devices/registry';
+import { MidiMenu } from '../midi/MidiMenu';
 import { useStudio } from './context';
 import { Icon } from './icons';
 import { LookPanel } from './LookPanel';
@@ -59,10 +60,10 @@ function useLinks() {
 const FACES = 3;
 
 export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octave: number; hostMenu?: { label: string; tip?: string; body: ReactNode } | null }) {
-  const { project, ws, setWs, playing, setPlaying, alone, setAlone, setLoop, rec, setRec, recMode, user, look } = useStudio();
+  const { project, ws, setWs, playing, setPlaying, alone, setAlone, setLoop, rec, setRec, recMode, user, look, midi } = useStudio();
   const [lookOpen, setLookOpen] = useState(false);
   const menu = usePop();
-  const [sub, setSub] = useState<null | 'host' | 'keys'>(null); // a sub-menu open inside the ☰ menu
+  const [sub, setSub] = useState<null | 'host' | 'keys' | 'midi'>(null); // a sub-menu open inside the ☰ menu
   useEffect(() => {
     if (!menu.open) setSub(null);
   }, [menu.open]);
@@ -96,7 +97,7 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
     <div className="fwm-topbar" ref={bar}>
       <div className="fwm-pop" ref={menu.box}>
         <button type="button" className="fwm-ib fwm-ib--bar" aria-label="Menu" aria-haspopup="menu" aria-expanded={menu.open}
-          data-tip="Menu" data-tip-more={`My look, reset the panels, key binds${hostMenu ? ', ' + hostMenu.label.toLowerCase() : ''}`} onClick={() => menu.setOpen(!menu.open)}>
+          data-tip="Menu" data-tip-more={`My look, reset the panels, key binds, MIDI${hostMenu ? ', ' + hostMenu.label.toLowerCase() : ''}`} onClick={() => menu.setOpen(!menu.open)}>
           <Icon id="menu" />
         </button>
         {menu.open && sub === 'host' && hostMenu && (
@@ -126,6 +127,15 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
             </div>
           </div>
         )}
+        {menu.open && sub === 'midi' && (
+          <div className="fwm-popbox fwm-menu fwm-menu--sub" role="dialog" aria-label="MIDI">
+            <div className="fwm-menu__head">
+              <button type="button" className="fwm-ib" aria-label="Back to the menu" data-tip="Back" onClick={() => setSub(null)}><Icon id="back" /></button>
+              <b>MIDI</b>
+            </div>
+            <MidiMenu />
+          </div>
+        )}
         {menu.open && !sub && (
           <div className="fwm-popbox fwm-menu" role="menu" aria-label="Menu">
             <div className="fwm-menu__tiles">
@@ -142,6 +152,10 @@ export function TopBar({ peers, octave, hostMenu = null }: { peers: Peer[]; octa
               <button type="button" role="menuitem" aria-haspopup="true" aria-label="Key binds"
                 data-tip="Key binds" data-tip-more="The computer keyboard: notes, play, record, undo…" onClick={() => setSub('keys')}>
                 <Icon id="help" /><span>Key binds ›</span>
+              </button>
+              <button type="button" role="menuitem" aria-haspopup="true" aria-label="MIDI"
+                data-tip="MIDI" data-tip-more="Play and turn knobs from a controller; it shows the studio's values" onClick={() => setSub('midi')}>
+                <Icon id="midi" /><span>MIDI ›{midi.status === 'on' && midi.devices.length ? ' ●' : ''}</span>
               </button>
               {hostMenu && (
                 <button type="button" role="menuitem" aria-haspopup="true" aria-label={hostMenu.label}

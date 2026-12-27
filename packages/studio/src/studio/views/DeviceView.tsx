@@ -3,13 +3,11 @@ import { Fit } from '../Fit';
 import type { Peer } from '../../collab/presence';
 import type { DeviceHost } from '../../devices/basalt/Basalt';
 import { deviceEntry, FACE_WIDTH } from '../../devices/registry';
-import { useEngine } from '../../engine/EngineProvider';
 import { useStudio } from '../context';
 import { toPresence } from './common';
 
 export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boolean }) {
   const st = useStudio();
-  const { engine } = useEngine();
   const t = st.ws.track ? st.project.track(st.ws.track) : null;
   const entry = t ? deviceEntry(t.device) : null;
   const store = t && entry?.manifest ? st.project.deviceStore(t.id, entry.manifest) : null;
@@ -26,18 +24,12 @@ export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boole
       myHeld: st.myHeld[t.id] ?? [],
       people: [{ userId: 'me', name: st.user.name, color: st.user.color }, ...here.map(toPresence)],
       touch: (control) => st.presence.set({ touch: control ? { track: t.id, control } : null }),
-      paramChanged: (id, v) => {
-        // Rec + Play: knob moves are written as automation on the step that is playing.
-        if (!st.rec || !st.playing || slot == null) return;
-        const step = engine?.last?.devices[slot]?.step ?? -1;
-        const pat = st.project.cell(engine?.last?.transport.row, t.id); // the TRACK that is playing
-        if (step >= 0 && pat) st.project.setAutomation(t.id, pat, id, step, v);
-      },
+      paramChanged: (id, v) => st.recordParam(t.id, id, v),
       subtitle: t.name,
       songKey: st.project.key,
       myPresets: st.myPresets,
     };
-  }, [t?.id, t?.name, peers, st, engine, slot]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t?.id, t?.name, peers, st, slot]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (host && t) {
     const mix = st.project.mix(t.id);

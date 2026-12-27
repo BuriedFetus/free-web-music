@@ -110,6 +110,7 @@ marks the box that holds it `data-star` and keeps the shape inside it (`.fwm-vab
 - studio: `devices/<id>/`; `registry.ts`; `skins/<id>.css`, its tokens in `skins/device-base.css`, the import in
   `styles/studio.css`, their names in `model/look.ts` (a test makes sure); `index.ts` exports; `studio/manual.ts`
   (a chapter; the manual test shows every instrument).
+- MIDI numbers: add the id at the end of `DEVICES` in `tools/midi/build.mjs`, run it (a test fails until it is done).
 - harness: `main.tsx` (`?<id>` alone), `e2e.ts` (its role).
 
 Today (#12 and #31 done): the face goes inside `<Shell>` (`devices/Shell.tsx`; Opal is the simplest example), drawn
