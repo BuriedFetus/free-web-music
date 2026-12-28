@@ -2,6 +2,7 @@
 node_modules/
 dist/
 apps/desktop/out/
+apps/desktop/native/
 *.log
 .vite/
 

@@ -5,6 +5,7 @@ import type { DeviceManifest } from '@fwm/engine';
 import basaltManifest from '@fwm/engine/devices/basalt.json';
 import { BASALT_PRESETS, Project, Studio } from '@fwm/studio';
 import './bridge';
+import { nativeMidi } from './nativeMidi';
 import './desktop.css';
 
 const app = window.fwmApp;
@@ -41,10 +42,11 @@ addEventListener('pagehide', () => keep && app.session.saveNow(Y.encodeStateAsUp
 const midiKey = `fwm.midi.${app.user.id}`;
 if (localStorage.getItem(midiKey) == null) localStorage.setItem(midiKey, JSON.stringify({ on: true, devices: {} }));
 
+const midi = nativeMidi(app.midi);
 const user = { ...app.user, color: '#4fc3ff' };
 createRoot(document.getElementById('root')!).render(
   <div className="d-studio">
-    <Studio doc={doc} user={user} songs={app.songs} presets={app.presets}
+    <Studio doc={doc} user={user} songs={app.songs} presets={app.presets} midi={midi}
       hostMenu={{ label: 'Window', tip: 'Full screen (F11)', body: <span className="fwm-seg"><button type="button" onClick={() => app.fullScreen()}>Full screen</button></span> }} />
   </div>,
 );

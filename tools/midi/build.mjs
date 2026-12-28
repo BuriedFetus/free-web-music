@@ -1,24 +1,29 @@
 // node tools/midi/build.mjs: writes packages/studio/src/midi/map.json (docs/midi-map.json links to it) and docs/MIDI.md from the instruments' manifests.
 // Numbers already in midi-map.json are kept for good; a new parameter gets the next free one.
 import { rolldown } from 'rolldown';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
 const bundle = await rolldown({
-  input: join(here, 'presets.ts'), platform: 'node', logLevel: 'warn',
-  resolve: { alias: { '@fwm/engine': join(root, 'packages/engine') } },
+  input: join(here, 'presets.ts'), platform: 'node', logLevel: 'silent',
 });
-const { output } = await bundle.generate({ format: 'esm' });
-const { presets } = await import('data:text/javascript;base64,' + Buffer.from(output[0].code).toString('base64'));
+const tmp = mkdtempSync(join(tmpdir(), 'fwm-midi-'));
+await bundle.write({ file: join(tmp, 'presets.mjs'), format: 'esm', codeSplitting: false });
+const { presets, available } = await import(pathToFileURL(join(tmp, 'presets.mjs')).href);
+rmSync(tmp, { recursive: true, force: true });
 
 const mapFile = join(root, 'packages/studio/src/midi/map.json');
 const old = existsSync(mapFile) ? JSON.parse(readFileSync(mapFile, 'utf8')) : null;
 
-// Order = the instrument's number in the "who is on this channel" message: only ever add at the end.
-const DEVICES = ['basalt', 'garnet', 'quartz', 'opal', 'geode', 'vabeer', 'flint'];
+// Order = the instrument's number in the "who is on this channel" message. It never changes: the instruments already
+// in the map keep their place, a new one in the studio's registry is added at the end by itself.
+const known = old?.instruments.map((d) => d.id) ?? [];
+for (const id of known) if (!available.includes(id)) throw Error(`${id} is in the map but not in the registry: its number must not move`);
+const DEVICES = [...known, ...available.filter((id) => !known.includes(id))];
 // The usual synth numbers mean the same thing on every instrument.
 const SHARED = {
   cut: 74, cut1: 74, res: 71, res1: 71, lvl: 3, level: 3, glide: 5,

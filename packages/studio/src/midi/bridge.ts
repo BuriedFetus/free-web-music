@@ -1,11 +1,12 @@
 // The studio's side of docs/MIDI.md: instrument n ↔ MIDI channel, both ways. Knows nothing about browsers or
-// devices (useMidi.ts does that): bytes come in through `receive`, and go out through `send`.
+// devices (useMidi.ts does that): messages come in through `receive`, and go out through `send`. A bridge speaks
+// MIDI 1.0 bytes, or (`midi2`) MIDI 2.0: 32-bit values, one message per value. SysEx is bytes in both.
 import { deviceEntry } from '../devices/registry';
 import { noteMineLoaded, presetName } from '../devices/soundEdited';
 import type { MixSettings, Project } from '../model/project';
 import { CiResponder, REPORTED } from './ci';
 import map from './map.json';
-import { decode, encode, type MidiType } from './values';
+import { decode, encode, type Bits, type MidiMessage, type MidiType } from './values';
 
 interface Slot {
   key: string;
@@ -53,9 +54,9 @@ const BIG_CHANGE = 4;
 export interface BridgeHost {
   project: Project;
   /** To every device that gets the studio's values. */
-  send(message: number[]): void;
+  send(message: MidiMessage): void;
   /** An answer, to one device. */
-  sendTo?(device: string, message: number[]): void;
+  sendTo?(device: string, message: MidiMessage): void;
   noteOn(track: string, note: number, velocity: number): void;
   noteOff(track: string, note: number): void;
   /** A knob was turned from a device (Rec + Play writes it as automation). */
@@ -79,7 +80,7 @@ export class MidiBridge {
   /** MIDI-CI: a controller asks, the studio answers. */
   readonly ci: CiResponder;
 
-  constructor(private host: BridgeHost, muid?: number) {
+  constructor(private host: BridgeHost, muid?: number, private midi2 = false) {
     this.ci = new CiResponder({
       channels: () => this.channelList(),
       controls: (ch) => this.controls(ch),
@@ -108,6 +109,14 @@ export class MidiBridge {
     this.releaseAll();
   }
 
+  /** How finely this bridge tells a parameter. */
+  private bits(s?: Slot): Bits {
+    return this.midi2 ? 32 : s && s.cc == null ? 14 : 7;
+  }
+  private program(ch: number, n: number): MidiMessage {
+    return this.midi2 ? Uint32Array.of(0x40c00000 | (ch << 16), (n & 127) << 24) : [0xc0 | ch, n & 127];
+  }
+
   // ---- studio → device ----
   /** What every channel should show now. */
   private read(): Map<number, Known> {
@@ -120,9 +129,9 @@ export class MidiBridge {
       if (!t || !inst || !store) continue;
       const sent = new Map<string, number>();
       const { params } = store.getState();
-      for (const s of inst.slots) sent.set(s.key, encode(s.type, params[s.key] ?? 0, s.cc == null ? 14 : 7, s.count));
+      for (const s of inst.slots) sent.set(s.key, encode(s.type, params[s.key] ?? 0, this.bits(s), s.count));
       const mix = project.mix(track);
-      for (const m of MIX) sent.set(m.key, encode('float', m.mix === 'pan' ? (mix.pan + 1) / 2 : mix[m.mix], 7));
+      for (const m of MIX) sent.set(m.key, encode('float', m.mix === 'pan' ? (mix.pan + 1) / 2 : mix[m.mix], this.bits()));
       out.set(ch, { who: `${t.device}|${t.name}`, track, preset: store.getState().preset, sent });
     }
     return out;
@@ -130,13 +139,15 @@ export class MidiBridge {
   private value(ch: number, key: string, n: number) {
     for (const m of this.message(ch, key, n)) this.host.send(m);
   }
-  private message(ch: number, key: string, n: number): number[][] {
+  private message(ch: number, key: string, n: number): MidiMessage[] {
+    const cc = (num: number): MidiMessage => (this.midi2 ? Uint32Array.of(0x40b00000 | (ch << 16) | (num << 8), n) : [0xb0 | ch, num, n]);
     const mix = MIX.find((m) => m.key === key);
-    if (mix) return [[0xb0 | ch, mix.cc, n]];
+    if (mix) return [cc(mix.cc)];
     const t = this.host.project.track(this.known.get(ch)!.track);
     const s = t && INSTRUMENTS.get(t.device)?.slots.find((x) => x.key === key);
     if (!s) return [];
-    if (s.cc != null) return [[0xb0 | ch, s.cc, n]];
+    if (s.cc != null) return [cc(s.cc)];
+    if (this.midi2) return [Uint32Array.of(0x40300000 | (ch << 16) | ((s.nrpn! >> 7) << 8) | (s.nrpn! & 127), n)];
     return [[99, s.nrpn! >> 7], [98, s.nrpn! & 127], [6, n >> 7], [38, n & 127]].map(([cc, v]) => [0xb0 | ch, cc, v]);
   }
 
@@ -167,7 +178,7 @@ export class MidiBridge {
       ctrlType: s.cc == null ? 'nrpn' : 'cc',
       ctrlIndex: s.cc == null ? [s.nrpn! >> 7, s.nrpn! & 127] : [s.cc],
       default: wide(encode(s.type, s.about.default, 7, s.count)),
-      numSigBits: s.cc == null ? 14 : 7,
+      numSigBits: this.bits(s),
       paramPath: s.about.path,
       ...(s.type === 'list' ? { typeHint: 'valueSelect', stepCount: s.count, ctrlMapId: `${c.device}_${s.nrpn}` } : { typeHint: 'continuous' }),
       'x-id': s.key,
@@ -175,20 +186,20 @@ export class MidiBridge {
       ...(s.about.options ? { 'x-options': s.about.options } : { 'x-min': s.about.min, 'x-max': s.about.max, 'x-unit': s.about.unit, 'x-curve': s.about.curve }),
     }));
     const mixer = MIX.map((m) => ({
-      title: m.title, priority: 2, ctrlType: 'cc', ctrlIndex: [m.cc], default: wide(encode('float', m.default, 7)), numSigBits: 7, paramPath: `/mixer/${m.title}`, typeHint: 'continuous',
+      title: m.title, priority: 2, ctrlType: 'cc', ctrlIndex: [m.cc], default: wide(encode('float', m.default, 7)), numSigBits: this.bits(), paramPath: `/mixer/${m.title}`, typeHint: 'continuous',
       'x-id': m.key, 'x-value': c.sent.get(m.key)!, 'x-min': m.mix === 'pan' ? -100 : 0, 'x-max': 100, 'x-unit': '%', 'x-curve': 'lin',
     }));
     return [...knobs, ...mixer].sort((a, b) => a.priority - b.priority);
   }
-  private report(ch: number, bits: number, changedOnly: boolean): number[][] {
+  private report(ch: number, bits: number, changedOnly: boolean): MidiMessage[] {
     const c = this.slotsOf(ch);
     if (!c) return [];
-    const moved = (key: string, s?: Slot) => !changedOnly || c.sent.get(key) !== (s ? encode(s.type, s.about.default, s.cc == null ? 14 : 7, s.count) : encode('float', MIX.find((m) => m.key === key)!.default, 7));
+    const moved = (key: string, s?: Slot) => !changedOnly || c.sent.get(key) !== (s ? encode(s.type, s.about.default, this.bits(s), s.count) : encode('float', MIX.find((m) => m.key === key)!.default, this.bits()));
     const ccs = [...c.slots.filter((s) => s.cc != null && moved(s.key, s)).map((s) => ({ cc: s.cc!, key: s.key })), ...MIX.filter((m) => moved(m.key))].sort((a, b) => a.cc - b.cc);
     return [
       ...(bits & REPORTED.cc ? ccs.flatMap((x) => this.message(ch, x.key, c.sent.get(x.key)!)) : []),
       ...(bits & REPORTED.nrpn ? c.slots.filter((s) => s.cc == null && moved(s.key, s)).flatMap((s) => this.message(ch, s.key, c.sent.get(s.key)!)) : []),
-      ...(bits & REPORTED.program ? [[0xc0 | ch, this.read().get(ch)!.preset & 127]] : []),
+      ...(bits & REPORTED.program ? [this.program(ch, this.read().get(ch)!.preset)] : []),
     ];
   }
   private who(ch: number) {
@@ -201,7 +212,7 @@ export class MidiBridge {
   private sendChannel(ch: number) {
     this.who(ch);
     const k = this.known.get(ch);
-    if (k) this.host.send([0xc0 | ch, k.preset & 127]);
+    if (k) this.host.send(this.program(ch, k.preset));
     for (const [key, n] of this.known.get(ch)?.sent ?? []) this.value(ch, key, n);
   }
   /** Everything, for a device that just arrived or asked: who is on each channel and all values. */
@@ -231,6 +242,7 @@ export class MidiBridge {
   // ---- device → studio ----
   /** One whole MIDI message from the device `from`. 'ask' = it wants the values; 'values' = it read them by MIDI-CI and wants to stay up to date; 'loop' = it is our own output coming back. */
   receive(d: ArrayLike<number>, from = ''): 'ask' | 'values' | 'loop' | null {
+    if (d instanceof Uint32Array) return this.receiveWide(d[0], d[1], from);
     if (d[0] === 0xf0) {
       if (d[1] === 0x7e) return this.ci.receive(d, from);
       if (HEAD.some((b, i) => d[i] !== b)) return null;
@@ -239,20 +251,50 @@ export class MidiBridge {
     if (d[0] < 0x80 || d[0] >= 0xf0) return null; // clock and other system messages
     const ch = d[0] & 15;
     const kind = d[0] & 0xf0;
-    const id = `${from}|${ch}|${d[1]}`;
     if (kind === 0x80 || (kind === 0x90 && d[2] === 0)) {
-      this.release(id);
+      this.release(`${from}|${ch}|${d[1]}`);
       return null;
     }
-    const track = [...this.host.project.channels()].find(([, c]) => c === ch)?.[0];
+    const track = this.trackOn(ch);
     if (!track) return null;
-    if (kind === 0x90) {
-      this.release(id);
-      this.held.set(id, { track, note: d[1] });
-      this.host.noteOn(track, d[1], d[2] / 127);
-    } else if (kind === 0xc0) this.preset(track, d[1]);
+    if (kind === 0x90) this.press(track, ch, d[1], d[2] / 127, from);
+    else if (kind === 0xc0) this.preset(track, d[1]);
     else if (kind === 0xb0) this.control(track, ch, d[1], d[2], from);
     return null;
+  }
+  /** One MIDI 2.0 message (M2-104, "Universal MIDI Packet"). */
+  private receiveWide(w: number, v: number, from: string): 'ask' | 'values' | 'loop' | null {
+    const type = w >>> 28;
+    if (type === 2) return this.receive([(w >>> 16) & 255, (w >>> 8) & 127, w & 127], from); // MIDI 1.0 in a packet
+    if (type !== 4) return null; // clock, and what the system handles itself
+    const ch = (w >>> 16) & 15, a = (w >>> 8) & 127, b = w & 127;
+    const kind = (w >>> 20) & 15;
+    if (kind === 0x8) {
+      this.release(`${from}|${ch}|${a}`);
+      return null;
+    }
+    const track = this.trackOn(ch);
+    if (!track) return null;
+    if (kind === 0x9) this.press(track, ch, a, Math.max(1, v >>> 16) / 65535, from); // velocity 0 is a (very soft) note in MIDI 2.0
+    else if (kind === 0xc) this.preset(track, v >>> 24);
+    else if (kind === 0xb) {
+      if (a === 120 || a === 123) this.releaseAll(`${from}|${ch}|`);
+      else this.byNumber(track, ch, a, v, 32);
+    } else if (kind === 0x3 || kind === 0x5) {
+      const s = INSTRUMENTS.get(this.device(track))?.byNRPN.get(a * 128 + b);
+      if (kind === 0x3) this.set(track, ch, s, v, 32);
+      else if (s?.type === 'float') this.nudge(track, ch, s, (v | 0) / 2 ** 32);
+    }
+    return null;
+  }
+  private trackOn(ch: number): string | undefined {
+    return [...this.host.project.channels()].find(([, c]) => c === ch)?.[0];
+  }
+  private press(track: string, ch: number, note: number, velocity: number, from: string) {
+    const id = `${from}|${ch}|${note}`;
+    this.release(id);
+    this.held.set(id, { track, note });
+    this.host.noteOn(track, note, velocity);
   }
   /** The value asked for by one device over a channel: 0..15, or all of them. */
   static askedFor(d: ArrayLike<number>): number {
@@ -278,22 +320,32 @@ export class MidiBridge {
     if (cc === 100 || cc === 101) return void (sel.msb = sel.lsb = ALL); // an RPN: not ours
     if (cc === 6) return void (sel.hi = n);
     if (cc === 38) return this.set(track, ch, INSTRUMENTS.get(this.device(track))?.byNRPN.get(sel.msb * 128 + sel.lsb), (sel.hi << 7) | n, 14);
+    this.byNumber(track, ch, cc, n, 7);
+  }
+  private byNumber(track: string, ch: number, cc: number, n: number, bits: Bits) {
     const mix = MIX.find((m) => m.cc === cc);
     if (mix) {
-      const v = decode('float', n, 7);
-      this.known.get(ch)?.sent.set(mix.key, n);
+      const v = decode('float', n, bits);
+      this.known.get(ch)?.sent.set(mix.key, encode('float', v, this.bits()));
       this.host.project.setMix(track, { [mix.mix]: mix.mix === 'pan' ? v * 2 - 1 : v } as Partial<MixSettings>);
-    } else this.set(track, ch, INSTRUMENTS.get(this.device(track))?.byCC.get(cc), n, 7);
+    } else this.set(track, ch, INSTRUMENTS.get(this.device(track))?.byCC.get(cc), n, bits);
   }
   private device(track: string): string {
     return this.host.project.track(track)?.device ?? '';
   }
-  private set(track: string, ch: number, s: Slot | undefined, n: number, bits: 7 | 14) {
+  private set(track: string, ch: number, s: Slot | undefined, n: number, bits: Bits) {
+    if (s) this.put(track, ch, s, decode(s.type, n, bits, s.count));
+  }
+  /** A turn, not a position (MIDI 2.0's relative controller): what a gyro or an endless knob sends. */
+  private nudge(track: string, ch: number, s: Slot, by: number) {
+    const now = this.host.project.deviceStore(track, deviceEntry(this.device(track))!.manifest!)?.getState().params[s.key] ?? 0;
+    this.put(track, ch, s, Math.max(0, Math.min(1, now + by)));
+  }
+  private put(track: string, ch: number, s: Slot, v: number) {
     const store = this.host.project.deviceStore(track, deviceEntry(this.device(track))!.manifest!);
-    if (!s || !store) return;
-    const v = decode(s.type, n, bits, s.count);
+    if (!store) return;
     // noted as sent, so a device's own move is not echoed back to it
-    this.known.get(ch)?.sent.set(s.key, encode(s.type, v, s.cc == null ? 14 : 7, s.count));
+    this.known.get(ch)?.sent.set(s.key, encode(s.type, v, this.bits(s), s.count));
     store.setParam(s.key, v);
     this.host.paramChanged(track, s.key, v);
   }

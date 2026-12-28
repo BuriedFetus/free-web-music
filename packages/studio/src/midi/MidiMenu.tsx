@@ -19,7 +19,7 @@ export function MidiMenu() {
       </div>
       {midi.devices.map((d) => (
         <div key={d.name} className="fwm-midi__row" role="group" aria-label={d.name}>
-          <b>{d.name}</b>
+          <b data-tip={d.name} data-tip-more={d.midi2 ? 'MIDI 2.0' : 'MIDI 1.0'}>{d.name}</b>
           <span className="fwm-seg">
             <button type="button" aria-pressed={d.listen && d.canListen} disabled={!d.canListen} data-tip="In" data-tip-more="Its keys and knobs play the studio"
               onClick={() => midi.setDevice(d.name, { listen: !d.listen })}>In</button>

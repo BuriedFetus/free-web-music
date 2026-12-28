@@ -25,6 +25,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **P6** | **Its preferred shape**: the width it is designed at and, optionally, the least height of its star part (the element marked `data-star`, like Geode's room, 380 px). Never a size in screen pixels: the core scales it (`G1`). | ✅ registry `shape: { width, starMin }` (default width `FACE_WIDTH` = 980); `DeviceView` hands them to `Fit` and the `--fwm-star-min` rule (2026-12-15, for #33) |
 | **P7** | **What it shows when small** (optional): which parts of the face are hidden in a small panel (Garnet's neck is its keys). By default nothing is hidden: the whole face is scaled down. | ✅ the shell's `keys` slot is left out in a small panel (`host.small`); the face itself is scaled, never cut |
 | **P8** | **A skin** (`packages/studio/src/skins/<id>.css`): only the `--dev-*` tokens that differ from `device-base.css`, inside `:where(...)`. | ✅ |
+| **P9** | **Its MIDI map**: every parameter has a CC and an NRPN number, and works at MIDI 2.0's full 32 bits. The usual knobs keep the usual numbers (cutoff 74, resonance 71, attack 73, decay 75, sustain 79, release 72, glide 5, level 3): use the ids listed in `SHARED` (`tools/midi/build.mjs`) or add yours there. More than about 95 parameters: the least played ones may have only an NRPN. The factory presets load by Program Change. Numbers never change once given. | ✅ after the registry entry, run `node tools/midi/build.mjs`: it finds the instrument, gives the numbers and writes `docs/MIDI.md`. A test named **P9** fails for an instrument without a complete map. The MIDI code itself is the core's: an instrument writes none (maintainer, 2026-12-28) |
 
 ## The core guarantees
 
@@ -91,7 +92,8 @@ Found while porting VA_BEER (2026-12-15, the first case of #33):
 2. The face component, built from the building blocks only (`P4`, `G6`), with its options zone and shape
    (`P5`–`P7`).
 3. The registry entry (`P2`).
-4. Run the checker (`?e2e=check`, at 1024×768 and 1920×1080) and the tests (#25). They report by clause code. When they pass, the instrument keeps
+4. Its MIDI map (`P9`): `node tools/midi/build.mjs`, then look at its table in `docs/MIDI.md`: do the main knobs have the usual numbers?
+5. Run the checker (`?e2e=check`, at 1024×768 and 1920×1080) and the tests (#25). They report by clause code. When they pass, the instrument keeps
    every promise above, with no review round needed for them; the review is for taste (does it sound and look
    good), not for "does it fit".
 
@@ -110,7 +112,7 @@ marks the box that holds it `data-star` and keeps the shape inside it (`.fwm-vab
 - studio: `devices/<id>/`; `registry.ts`; `skins/<id>.css`, its tokens in `skins/device-base.css`, the import in
   `styles/studio.css`, their names in `model/look.ts` (a test makes sure); `index.ts` exports; `studio/manual.ts`
   (a chapter; the manual test shows every instrument).
-- MIDI numbers: add the id at the end of `DEVICES` in `tools/midi/build.mjs`, run it (a test fails until it is done).
+- MIDI (`P9`): run `node tools/midi/build.mjs`; nothing to edit, unless its main knobs have ids that are not in `SHARED`.
 - harness: `main.tsx` (`?<id>` alone), `e2e.ts` (its role).
 
 Today (#12 and #31 done): the face goes inside `<Shell>` (`devices/Shell.tsx`; Opal is the simplest example), drawn

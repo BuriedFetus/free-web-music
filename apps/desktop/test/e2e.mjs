@@ -2,55 +2,19 @@
 // FWM_APP=<the packaged program>: tests that one instead.
 // Starts the real application in a folder of its own, without a window or sound, and checks what a page test cannot:
 // it opens isolated, sound and MIDI start by themselves, and the song survives the power being cut.
-import { spawn } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { application, sleep } from './app.mjs';
 
-const electron = createRequire(import.meta.url)('electron');
-const root = resolve(import.meta.dirname, '..');
 const home = mkdtempSync(join(tmpdir(), 'fwm-app-'));
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
-let child = null;
 const check = (ok, what, more = '') => {
   if (!ok) bad++;
   console.log(ok ? 'PASS' : 'FAIL', what, more);
 };
-async function start() {
-  child = spawn(process.env.FWM_APP || electron, [...(process.env.FWM_APP ? [] : [root]), `--home=${home}`, '--ozone-platform=headless', '--disable-gpu', '--mute-audio', '--remote-debugging-port=0'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined } });
-  let log = '';
-  const port = await new Promise((done, fail) => {
-    child.stderr.on('data', (d) => {
-      log += d;
-      const m = log.match(/ws:\/\/127\.0\.0\.1:(\d+)/);
-      if (m) done(m[1]);
-    });
-    child.on('exit', (c) => fail(new Error(`the application ended (${c})\n${log}`)));
-  });
-  let page;
-  for (let i = 0; i < 60 && !page; i++, await sleep(200)) page = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((t) => t.url.startsWith('app://'));
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
-  await new Promise((r) => (ws.onopen = r));
-  let n = 0;
-  const wait = new Map();
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-    if (m.id) wait.get(m.id)(m.result);
-    else if (m.method === 'Runtime.exceptionThrown') check(false, 'no error in the page', m.params.exceptionDetails.exception?.description);
-  };
-  const call = (method, params = {}) => new Promise((r) => (wait.set(++n, r), ws.send(JSON.stringify({ id: n, method, params }))));
-  await call('Runtime.enable');
-  const run = async (expression) => {
-    const r = await call('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-    return r.exceptionDetails ? r.exceptionDetails.exception?.description : r.result.value;
-  };
-  for (let i = 0; i < 80 && !(await run(`!!document.querySelector('[aria-label=Menu]')`)); i++) await sleep(150);
-  return { run, call };
-}
-const cut = () => new Promise((r) => (child.removeAllListeners('exit'), child.on('exit', r), child.kill('SIGKILL')));
-const guard = setTimeout(() => (console.log('FAIL timed out'), child?.kill('SIGKILL'), process.exit(2)), 55000);
+const { start, cut } = application(home, `fwm-e2e-${process.pid}`, (what) => check(false, 'no error in the page', what));
+const guard = setTimeout(() => (console.log('FAIL timed out'), cut().then(() => process.exit(2))), 55000);
 
 try {
   const t0 = Date.now();

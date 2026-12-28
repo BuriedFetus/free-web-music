@@ -4,7 +4,8 @@ import * as Y from 'yjs';
 import { deviceEntry, LIBRARY, Project, Studio } from '../src';
 import { MidiBridge } from '../src/midi/bridge';
 import map from '../src/midi/map.json';
-import { decode, encode } from '../src/midi/values';
+import { decode, encode, type MidiMessage } from '../src/midi/values';
+import type { MidiDriver, MidiPort } from '../src/midi/driver';
 
 const add = (p: Project, id: string) => p.addTrack(deviceEntry(id)!.manifest!, deviceEntry(id)!.presets?.[0]);
 const store = (p: Project, t: string) => p.deviceStore(t, deviceEntry(p.track(t)!.device)!.manifest!)!;
@@ -19,7 +20,7 @@ function rig(...devices: string[]) {
   const notes: string[] = [];
   const auto: string[] = [];
   const bridge = new MidiBridge({
-    project, send: (m) => out.push(m),
+    project, send: (m) => out.push(m as number[]),
     noteOn: (t, n, v) => notes.push(`on ${ids.indexOf(t)} ${n} ${v.toFixed(2)}`),
     noteOff: (t, n) => notes.push(`off ${ids.indexOf(t)} ${n}`),
     paramChanged: (t, id) => auto.push(`${ids.indexOf(t)} ${id}`),
@@ -42,12 +43,110 @@ describe('MIDI map', () => {
     }
   });
   it('every number survives the trip, and the centre is exactly the centre', () => {
+    // a 7- or 14-bit value widened to 32 bits and back (what the system does between old and new devices) is the same value
+    for (const bits of [7, 14] as const) for (let n = 0; n < 2 ** bits; n++) expect(Math.floor(encode('float', decode('float', n, bits), 32) / 2 ** (32 - bits))).toBe(n);
+    for (const n of [0, 1, 2 ** 31 - 1, 2 ** 31, 2 ** 31 + 1, 2 ** 32 - 1, 123456789, 3456789012]) expect(encode('float', decode('float', n, 32), 32)).toBe(n);
+    for (let n = 0; n < 128; n++) expect(decode('flags', encode('flags', n, 32), 32)).toBe(n);
+    for (let count = 1; count <= 40; count++) for (let i = 0; i < count; i++) expect(decode('list', encode('list', i, 32, count), 32, count)).toBe(i);
     for (const bits of [7, 14] as const) {
       for (let n = 0; n < 2 ** bits; n++) expect(encode('float', decode('float', n, bits), bits)).toBe(n);
       expect(decode('float', 2 ** (bits - 1), bits)).toBe(0.5);
       expect(decode('float', 2 ** bits - 1, bits)).toBe(1);
       for (let count = 1; count <= 9; count++) for (let i = 0; i < count; i++) expect(decode('list', encode('list', i, bits, count), bits, count)).toBe(i);
     }
+  });
+});
+
+describe('contract P9: every instrument has its whole MIDI map (docs/INSTRUMENT-CONTRACT.md)', () => {
+  const RESERVED = [0, 1, 6, 7, 10, 11, 32, 38, 64, 91, 94, 96, 97, 98, 99, 100, 101];
+  it.each(LIBRARY.filter((d) => d.available).map((d) => d.id))('P9 %s', (id) => {
+    const d = map.instruments.find((x) => x.id === id);
+    expect(d, `${id}: run node tools/midi/build.mjs`).toBeTruthy();
+    const label = (re: RegExp) => d!.params.some((p) => re.test(p.label));
+    const has = (n: number) => d!.params.some((p) => p.cc === n);
+    // every parameter has a full-resolution number; every one has a CC too while there are CCs left
+    expect(new Set(d!.params.map((p) => p.nrpn)).size).toBe(d!.params.length);
+    if (d!.params.length <= 95) expect(d!.params.filter((p) => p.cc == null).map((p) => p.id)).toEqual([]);
+    const ccs = d!.params.flatMap((p) => p.cc ?? []);
+    expect(new Set(ccs).size).toBe(ccs.length);
+    expect(ccs.filter((n) => n > 119 || RESERVED.includes(n))).toEqual([]);
+    // the usual synth numbers mean the usual thing (tools/midi/build.mjs SHARED)
+    if (label(/cutoff$/i)) expect(has(74), 'cutoff is CC 74').toBe(true);
+    if ([/attack$/i, /decay$/i, /sustain$/i, /release$/i].every(label)) expect([73, 75, 79, 72].every(has), 'attack 73, decay 75, sustain 79, release 72').toBe(true);
+    // a controller can load its sounds, and read every knob with its name and value now
+    expect(d!.presets.length).toBeGreaterThan(0);
+    // MIDI 2.0: every parameter takes a 32-bit value, and gives the same one back
+    const { project, ids, out, bridge } = rig2(id);
+    const s = store(project, ids[0]);
+    d!.params.forEach((p, i) => {
+      const count = 'options' in p ? p.options!.length : 1;
+      const type = p.type as 'float' | 'list' | 'flags';
+      const n = type === 'float' ? (i * 40503001 + 7) % 2 ** 32 : encode(type, type === 'list' ? count - 1 : 5, 32, count);
+      bridge.receive(Uint32Array.of(0x40300000 | (p.nrpn >> 7 << 8) | (p.nrpn & 127), n));
+      expect(s.getState().params[p.id], p.id).toBeCloseTo(decode(type, n, 32, count), 12);
+      if (p.cc != null) bridge.receive(Uint32Array.of(0x40b00000 | (p.cc << 8), 0)), bridge.receive(Uint32Array.of(0x40b00000 | (p.cc << 8), n));
+      out.length = 0;
+      bridge.sendAll(0);
+      const back = out.filter((m): m is Uint32Array => m instanceof Uint32Array).find((m) => m[0] === (p.cc != null ? 0x40b00000 | (p.cc << 8) : 0x40300000 | (p.nrpn >> 7 << 8) | (p.nrpn & 127)));
+      expect(back?.[1], p.id).toBe(n);
+    });
+  });
+});
+
+function rig2(...devices: string[]) {
+  const project = new Project(new Y.Doc(), {});
+  const ids = devices.map((d) => add(project, d));
+  const out: MidiMessage[] = [];
+  const notes: string[] = [];
+  const bridge = new MidiBridge({
+    project, send: (m) => out.push(m),
+    noteOn: (t, n, v) => notes.push(`on ${ids.indexOf(t)} ${n} ${v.toFixed(5)}`),
+    noteOff: (t, n) => notes.push(`off ${ids.indexOf(t)} ${n}`),
+    paramChanged: () => {},
+  }, undefined, true);
+  return { project, ids, out, notes, bridge };
+}
+
+describe('MIDI 2.0', () => {
+  it('fine values go in, are not echoed, and a tiny move on screen goes out', () => {
+    const { project, ids, out, bridge } = rig2('basalt', 'opal');
+    const s = store(project, ids[1]);
+    bridge.receive(Uint32Array.of(0x40b14a00, 0x40000001));
+    expect(s.getState().params.cut).toBe(0x40000001 / 2 ** 32);
+    bridge.receive(Uint32Array.of(0x40b10a00, 0x9abcdef0)); // pan
+    bridge.receive(Uint32Array.of(0x40b10700, 0x12345678)); // volume
+    bridge.flush();
+    expect(out).toEqual([]);
+    s.setParam('cut', 0.25 + 1e-6); // far less than one 7-bit step
+    bridge.flush();
+    expect(out).toEqual([Uint32Array.of(0x40b14a00, encode('float', 0.25 + 1e-6, 32))]);
+  });
+  it('a turn (relative controller) moves the knob from where it is, and stops at the ends', () => {
+    const { project, ids, bridge } = rig2('opal');
+    const s = store(project, ids[0]);
+    const turn = (by: number) => bridge.receive(Uint32Array.of(0x40500000 | nrpn('opal', 'cut'), by));
+    s.setParam('cut', 0.5);
+    turn(2 ** 30);
+    expect(s.getState().params.cut).toBe(0.75);
+    turn(-(2 ** 29));
+    expect(s.getState().params.cut).toBe(0.625);
+    turn(2 ** 31 - 1);
+    expect(s.getState().params.cut).toBe(1);
+  });
+  it('notes with fine velocity, presets, and MIDI 1.0 in a packet', () => {
+    const { project, ids, notes, out, bridge } = rig2('opal');
+    bridge.receive(Uint32Array.of(0x40903c00, 0x80000000), 'k');
+    bridge.receive(Uint32Array.of(0x40903e00, 0), 'k'); // velocity 0 is a note in MIDI 2.0
+    bridge.receive(Uint32Array.of(0x40803c00, 0), 'k');
+    bridge.receive(Uint32Array.of(0x20904040), 'k');
+    bridge.receive(Uint32Array.of(0x20904000), 'k');
+    bridge.releaseAll('k|');
+    expect(notes).toEqual(['on 0 60 0.50001', 'on 0 62 0.00002', 'off 0 60', 'on 0 64 0.50394', 'off 0 64', 'off 0 62']);
+    bridge.receive(Uint32Array.of(0x40c00000, 3 << 24));
+    expect(store(project, ids[0]).getState().preset).toBe(3);
+    out.length = 0;
+    bridge.sendAll(0);
+    expect(out).toContainEqual(Uint32Array.of(0x40c00000, 3 << 24));
   });
 });
 
@@ -201,5 +300,35 @@ describe('<Studio> with MIDI devices', () => {
     const t = r.project.tracks()[0];
     expect(store(r.project, t.id).getState().params.cut).toBe(0);
     expect(r.synthOut.sent).toEqual([]);
+  });
+
+  it('a host driver: each device gets its own kind of MIDI, and hears what the other one did', async () => {
+    const ports: MidiPort[] = [{ id: 'a', name: 'Old', in: true, out: true }, { id: 'b', name: 'New', in: true, out: true, midi2: true }, { id: 'c', name: 'Synth', in: true, out: true, midi2: true }];
+    const sent: Record<string, MidiMessage[]> = { a: [], b: [], c: [] };
+    let say: (id: string, d: ArrayLike<number>) => void = () => {};
+    const driver: MidiDriver = {
+      supported: () => true,
+      open: async (on) => {
+        say = on.message;
+        return { midi2: true, ports: () => ports, listen() {}, send: (id, m) => void sent[id].push(m), close() {} };
+      },
+    };
+    localStorage.setItem('fwm.midi.u1', JSON.stringify({ on: true, devices: {} }));
+    const doc = new Y.Doc();
+    const project = new Project(doc, { test: true });
+    add(project, 'basalt');
+    await act(async () => void render(<Studio doc={doc} midi={driver} user={{ id: 'u1', name: 'Tester', color: '#4fc3ff' }} theme={{ loadFonts: false }} />));
+    await act(async () => { say('a', ASK); say('b', ASK); });
+    const words = (m: MidiMessage) => m instanceof Uint32Array;
+    expect(sent.a.length).toBeGreaterThan(20);
+    expect(sent.a.some(words)).toBe(false);
+    expect(sent.b.some(words)).toBe(true);
+    expect(sent.b.filter((m) => !words(m)).every((m) => m[0] === 0xf0)).toBe(true);
+    sent.a.length = sent.b.length = 0;
+    await act(async () => {
+      say('b', Uint32Array.of(0x40b04a00, 0x40000000));
+      await new Promise((r) => setTimeout(r, 40));
+    });
+    expect(sent).toEqual({ a: [[0xb0, 74, 32]], b: [], c: [] });
   });
 });

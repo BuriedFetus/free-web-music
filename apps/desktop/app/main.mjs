@@ -1,11 +1,13 @@
 // free-web-music as an application (Electron): one window with the studio in it, offline, songs as files.
 //   --fullscreen        start full screen (F11 switches)
 //   --home=<folder>     keep everything in this folder (a USB stick, a test)
+//   --midi-test=<name>  only sees MIDI devices whose name starts with <name>, and is called <name>-app itself (tests: never the real devices)
 import { app, BrowserWindow, ipcMain, Menu, net, protocol, session, shell } from 'electron';
 import { existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve, sep } from 'node:path';
 import { makeFiles } from './files.mjs';
+import { makeMidi } from './midi.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = resolve(here, '../dist');
@@ -56,6 +58,17 @@ function open() {
     });
   ipcMain.on('fwm:fullScreen', (e) => ours(e) && win?.setFullScreen(!win.isFullScreen()));
 
+  const test = flag('midi-test');
+  const midi = makeMidi({
+    program: app.isPackaged ? join(process.resourcesPath, 'fwm-midi') : resolve(here, '../native/fwm-midi'),
+    args: test ? [`--name=${test}-app`, `--only=${test}`] : ['--name=free-web-music'],
+    out: (lines) => win?.webContents.send('fwm:midi', lines),
+  });
+  ipcMain.handle('fwm:midiOpen', (e) => ours(e) && midi.open());
+  ipcMain.on('fwm:midiWrite', (e, lines) => ours(e) && midi.write(lines));
+  ipcMain.on('fwm:midiClose', (e) => ours(e) && midi.close());
+  app.on('will-quit', midi.close);
+
   protocol.handle('app', async (req) => {
     const url = new URL(req.url);
     const file = resolve(dist, '.' + decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
@@ -102,6 +115,7 @@ function open() {
   web.on('render-process-gone', (_e, d) => {
     console.error('The studio stopped:', d.reason);
     if (d.reason === 'clean-exit' || !win) return;
+    midi.close();
     if (++crashed === 2) files.setSessionAside(); // twice: maybe it is the open song. Start a new one
     if (crashed < 4) web.reload();
   });

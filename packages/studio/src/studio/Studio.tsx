@@ -47,6 +47,8 @@ export interface StudioProps {
   tapes?: TapeStorage | null;
   /** Where each person's own presets are kept (with their account). Without it: in this browser. */
   presets?: PresetLibrary | null;
+  /** The host's own way to MIDI devices (the application: the system's MIDI 2.0). Without it: Web MIDI. */
+  midi?: import('../midi/driver').MidiDriver;
   /** The host's own items (session info, settings), shown in the ☰ menu as one tile that opens a
    *  sub-menu: the studio has no row of its own for them. */
   hostMenu?: { label: string; tip?: string; body: ReactNode } | null;
@@ -71,7 +73,7 @@ function loadWs(key: string): Workspace {
   }
 }
 
-function StudioInner({ doc, awareness = null, channel = null, songs = null, user, look: hostLook, onLookChange, tapes: tapeStorage, presets, hostMenu = null }: StudioProps) {
+function StudioInner({ doc, awareness = null, channel = null, songs = null, user, look: hostLook, onLookChange, tapes: tapeStorage, presets, hostMenu = null, midi: midiDriver }: StudioProps) {
   const myPresets = useMemo(() => (presets ? new PresetCache(presets, 'host') : new PresetCache(browserPresetLibrary(user.id), 'browser')), [presets, user.id]);
   const project = useMemo(() => new Project(doc, { user: user.id }), [doc, user.id]);
   const presence = useMemo(() => new PresenceModel(awareness, user), [awareness, user]);
@@ -604,7 +606,7 @@ function StudioInner({ doc, awareness = null, channel = null, songs = null, user
       releaseNote(t, n);
     },
     paramChanged: recordParam,
-  });
+  }, midiDriver);
 
   const ctx: StudioCtx = {
     project, presence, user, channel, songs, myPresets, ws, setWs, playing, setPlaying, alone: tp.alone, setAlone, setLoop,

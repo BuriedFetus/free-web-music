@@ -86,7 +86,7 @@ The core does no networking. The host owns providers, persistence and storage.
 - **A person's own things** (layout, look, saved presets) are never in the shared doc.
 - **MIDI:** instrument n is on MIDI channel n, kept in the song (a 17th has none). A controller starts from the studio's current
   values, never INIT. The studio sends only to a device that asks or is switched on by hand. MIDI-CI runs over SysEx, because
-  browsers have no native MIDI 2.0 messages. Numbers in `docs/MIDI.md` never change once given.
+  browsers have no native MIDI 2.0 messages; the application has them (Linux). Numbers in `docs/MIDI.md` never change once given.
 - **Budget:** 2.67 ms per 128-sample block; no allocation on the audio thread. Silence stays silent: no effect or
   instrument makes noise without a note.
 - **Design:** KORG Gadget's *feel* only, our own names and art. Devices are named after minerals (VA_BEER is the exception).
@@ -112,7 +112,10 @@ powered). The core stays an embeddable component; `apps/desktop` is a second hos
 1. **The application** ✅ `apps/desktop` (Electron): own window, offline, songs as files, sound and MIDI on by themselves.
    Measured on the Pi 5 (no window, muted, Geode without a tape): seven instruments at once take 41% of one of four cores
    for sound, no dropouts in 20 s; the reported output delay is about 28 ms.
-2. **Native MIDI 2.0** (next): Linux's own MIDI 2.0 messages (UMP, 32-bit values), which a browser can't pass on.
+2. **Native MIDI 2.0** ✅ (Linux): `apps/desktop/midi`, a small Rust helper on the system's own MIDI. MIDI 2.0 devices get 32-bit
+   values and may send turns (relative); MIDI 1.0 devices keep their bytes. The core takes any driver (`midi/driver.ts`).
+   Every new instrument ships with its CC map and MIDI 2.0 (contract `P9`). *Idea:* Network MIDI 2.0 (UDP over Wi-Fi), so a
+   phone can speak MIDI 2.0: Bluetooth can't carry it.
 3. Native sound, for less delay. 4. The 800×480 touch layout (roadmap step 4, #27).
 
 **Later, the maintainer's plan:** combine this with the notes of another project of theirs into one MIDI controller, then a

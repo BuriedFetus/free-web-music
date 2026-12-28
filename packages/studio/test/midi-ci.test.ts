@@ -25,7 +25,7 @@ function rig(max = 512, ...devices: string[]) {
   const project = new Project(new Y.Doc(), {});
   const ids = devices.map((d) => project.addTrack(deviceEntry(d)!.manifest!, deviceEntry(d)!.presets![0]));
   const out: number[][] = [];
-  const bridge = new MidiBridge({ project, send: () => {}, sendTo: (_to, m) => out.push(m), noteOn() {}, noteOff() {}, paramChanged() {} }, STUDIO);
+  const bridge = new MidiBridge({ project, send: () => {}, sendTo: (_to, m) => out.push(m as number[]), noteOn() {}, noteOff() {}, paramChanged() {} }, STUDIO);
   const say = (m: number[]) => {
     out.length = 0;
     const got = bridge.receive(m, 'phone');
