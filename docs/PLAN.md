@@ -106,6 +106,18 @@ milestones):
 No new instruments or big features before step 1 is done. Bugs found meanwhile are fixed by the core when they
 are of the kind it should prevent (e.g. the Scope wave leaving its window: #31), not patched one by one.
 
+### Direction (2026-12-28): a portable DAW
+The goal: a portable DAW, an application rather than a page in a browser, running on the maintainer's Raspberry Pi 5 (mains
+powered). The core stays an embeddable component; `apps/desktop` is a second host for it, beside the web version.
+1. **The application** ✅ `apps/desktop` (Electron): own window, offline, songs as files, sound and MIDI on by themselves.
+   Measured on the Pi 5 (no window, muted, Geode without a tape): seven instruments at once take 41% of one of four cores
+   for sound, no dropouts in 20 s; the reported output delay is about 28 ms.
+2. **Native MIDI 2.0** (next): Linux's own MIDI 2.0 messages (UMP, 32-bit values), which a browser can't pass on.
+3. Native sound, for less delay. 4. The 800×480 touch layout (roadmap step 4, #27).
+
+**Later, the maintainer's plan:** combine this with the notes of another project of theirs into one MIDI controller, then a
+separate project for the hardware (3D prints and assembly).
+
 ### Backlog (low priority, after the roadmap)
 - **Keys per instrument** (user, 2026-11-30: "there might be synths where we wouldn't have a keybed by default").
   The instrument contract (#32) declares `keys: shown | hidden | none`; the shell (#12) draws or hides the on-screen

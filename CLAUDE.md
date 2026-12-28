@@ -19,6 +19,7 @@ A collaborative, device-based music studio for the browser. This repo is the **c
 Node comes from nvm: run `. ~/.nvm/nvm.sh` first in a fresh shell if `node` is missing.
 - `npm run dev`: harness at https://localhost:5173, also on the local network (HTTPS with a self-signed certificate: accept it once per computer; the address for other computers is in the terminal and in ☰ → Session; if 5173 is busy Vite takes the next port). `npm run dev:local`: plain http://localhost only. The full studio, synced between tabs (open two tabs = two people). `?basalt` = Basalt alone, `?room=x` = a separate session, `?seednow` = demo track before first paint, `?ghost` = a hidden second person in the room
 - `npm run lan` (build + preview) or `npm run dev:lan` (same as `dev`): served over HTTPS on the local network with a relay, so other computers join the session (open the address shown in the harness strip, accept the self-signed certificate once). `?tabs` = tabs only
+- `npm run app`: the application (Electron, `apps/desktop`): own window, offline. Songs are files in the Music folder, `free-web-music/*.fwm`; the open song is saved by itself. `npm run package -w apps/desktop` makes one portable folder (`apps/desktop/out/`), then `npm run install-icon -w apps/desktop` adds it to the applications menu. `npm run e2e -w apps/desktop` tests the real application without a window or sound (`FWM_APP=<program>`: the packaged one)
 - `npm test`: Rust engine tests + Vitest (studio model and components)
 - `npm run typecheck`, `npm run build`
 - `npm run ship <PR>`: merge a pull request into main, then delete its branch (GitHub and here) and update main here. It deletes nothing unless GitHub reports the PR merged AND every commit of the branch is in origin/main. `npm run ship -- <PR> --dry-run` shows what it would do. The maintainer runs it (the agent never merges); the agent proposes which branches are done, with a line of why.
@@ -48,6 +49,7 @@ packages/studio/src/         React library: primitives/, devices/<id>/, engine/ 
 packages/studio/src/skins/   ALL skins: app.css (app tokens), device-base.css (every --dev-* token), <device>.css, host-examples.css
 packages/studio/test/        Vitest tests
 apps/harness/                Vite dev app playing the host: tabSync.ts (BroadcastChannel collab stand-in), e2e.ts (two-tab test)
+apps/desktop/                the application: app/ (window, files; the page only gets the actions in preload.cjs), src/ (the page)
 design/kit/                  Phase 0 prototypes. skins/ and engine/ are symlinks into packages/
 design/check-skin.sh         screenshot a skin in default / flat / brand
 spikes/                      Phase 0 tech tests, RESULTS.md

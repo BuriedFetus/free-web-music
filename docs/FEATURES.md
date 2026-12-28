@@ -139,6 +139,7 @@ than one place (see [Duplicates](#duplicates)).
 | Back after a double-click | ← icon in the full-size panel's badge (tooltip "Back to …"), or **Esc** | Workspace.tsx `trail` / `goBack` |
 | Reset the panels | ☰ menu | event `fwm:reset-layout` → Workspace.tsx |
 | The host's own items (harness: who you are, join address, example skins) | ☰ menu → **Session ›** sub-menu (the host names it) | `hostMenu` prop on `<Studio>` → TopBar.tsx |
+| Full screen (application only) | **F11**, or ☰ → **Window ›** (`--fullscreen` starts that way); **Ctrl+Q** closes | `apps/desktop/app/main.mjs`; `hostMenu` in `apps/desktop/src/main.tsx` |
 | Resize | Drag between panels | Workspace.tsx splits |
 | Bring a view forward from elsewhere | `fwm:open-view` event | Workspace.tsx `openView` |
 

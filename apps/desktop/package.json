@@ -1,0 +1,27 @@
+{
+  "name": "@fwm/desktop",
+  "productName": "free-web-music",
+  "version": "0.1.0",
+  "description": "free-web-music as an application: own window, offline, songs as files",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "main": "app/main.mjs",
+  "scripts": {
+    "build": "vite build",
+    "start": "vite build && electron .",
+    "e2e": "vite build && node test/e2e.mjs",
+    "package": "vite build && node package.mjs",
+    "install-icon": "node install-icon.mjs"
+  },
+  "dependencies": {
+    "@fwm/studio": "0.1.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "yjs": "^13.6.33"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "electron": "^45.8.2"
+  }
+}

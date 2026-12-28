@@ -5,7 +5,8 @@
   "workspaces": [
     "packages/engine",
     "packages/studio",
-    "apps/harness"
+    "apps/harness",
+    "apps/desktop"
   ],
   "scripts": {
     "dev": "npm run dev -w apps/harness",
@@ -16,7 +17,8 @@
     "build:engine": "packages/engine/build.sh",
     "test": "npm run test:engine && vitest run",
     "test:engine": "cargo test --release --manifest-path packages/engine/Cargo.toml",
-    "typecheck": "tsc -p packages/studio && tsc -p apps/harness",
+    "typecheck": "tsc -p packages/studio && tsc -p apps/harness && tsc -p apps/desktop",
+    "app": "npm start -w apps/desktop",
     "ship": "bash scripts/ship.sh",
     "sound": "node tools/sound/run.mjs"
   },
