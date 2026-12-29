@@ -1,0 +1,13 @@
+[package]
+name = "fwm-midi"
+version = "0.1.0"
+edition = "2021"
+description = "free-web-music: the system's MIDI devices, MIDI 1.0 and native MIDI 2.0 (Linux, ALSA sequencer)"
+license = "MIT"
+publish = false
+
+[profile.release]
+opt-level = 2
+lto = true
+panic = "abort"
+strip = true

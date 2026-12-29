@@ -3,6 +3,22 @@
 What building this studio with an AI agent taught us, newest first. Each lesson says what happened, the rule we took
 from it, and where that rule now lives. Read this before planning new work.
 
+## 2026-12-29: A moving face must be drawn for the smallest computer
+
+**What happened.** VA_BEER ran at 12 pictures a second in a small panel and under 5 at full size on the Raspberry Pi 5, in
+the browser and in the application alike. Nobody had measured it there. It was not the sound: the bar drew about 280 glowing
+strokes for every picture, 60 times a second, most of them for things that never move. The Pi's graphics chip is slow at many
+small lines and at every `shadowBlur`, and fast at showing one finished picture. Taking the glow away only got it to 29.
+**What fixed it, with the same look** (compared pixel by pixel): the processor draws on a hidden canvas
+(`willReadFrequently`) and the chip shows it with one `drawImage`; what stands still is kept as a picture; the scene has a time
+limit and shows fewer pictures instead of making knobs wait. Now 30 at both sizes. A dead end: making the *visible* canvas
+`willReadFrequently`; showing it then costs more than drawing it.
+**The rule.** An instrument never runs its own drawing loop: it uses `createScene` (`primitives/scene.ts`), and is measured on
+the Pi before it is shown. Contract `G11` and `N10`; a test fails for a new instrument with its own loop;
+`npm run speed -w apps/desktop -- <id>` measures it.
+**The same in Geode** (22 → 30 to 60): most of its time went to a chord's dotted rings, drawn exactly on top of each other, one
+per note. Time each part before changing any, and draw what overlaps once, with the colours already mixed.
+
 ## 2026-11-30: Measure, don't guess a size
 
 **What happened.** Every view kept the panel's badge corner free with a fixed guess of its width (52 px, or 170 px
@@ -75,3 +91,13 @@ Basalt's sections, and the fitting code measured with the previous view's scale,
 at different sizes depending on what was shown before.
 **The rule.** When a change has an unexpected effect, find why before shipping, and write the cause down (issue
 #11). An instrument in a panel is scaled, never reflowed (`docs/UI-RULES.md` rule 5).
+
+## Hidden clicks (2026-12-29, SNAP)
+The first person to play SNAP did not find that things open: only the tooltips said so, and the oscillator was behind the moon.
+Now rule 9 and contract `P10`: ⋯ on what opens, from the core (`moreDots`), in every drawn face.
+
+## Fast faces, part 2 (2026-12-29, SNAP)
+With links moving things, `still` pictures were repainted every time. What helped on the Raspberry Pi: soft light painted once and
+shown with `still`'s `alpha`; what never moves merged into one background picture (each big picture costs, even an empty
+one); nothing laid over the room that is too faint to see. Measure each drawing step before changing any: two guesses out of
+three gained nothing.

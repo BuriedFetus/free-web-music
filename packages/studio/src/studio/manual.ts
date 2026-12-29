@@ -208,20 +208,12 @@ export const MANUAL: Chapter[] = [
         ],
       },
       {
-        title: 'Clock and hourglass',
-        body: ['Time in the room: how fast the tape runs, how much it wobbles, and whether it stands still.'],
+        title: 'Clock and plant',
+        body: ['How fast the tape runs, how much it wobbles, and how many grains there are.'],
         spots: [
           { at: '.fwm-geode__screen@0.33,0.38', title: 'The clock', text: 'Turn its long hand to change the tape\'s speed and pitch. One hour is one semitone and a full turn is an octave, so it stays in tune (hold Shift for no steps). Click it for half speed, click again to go back.' },
           { at: '.fwm-geode__screen@0.33,0.6', title: 'The pendulum', text: 'Pull it sideways: the tape wobbles like a worn cassette.' },
-          { at: '.fwm-geode__screen@0.79,0.75', title: 'The hourglass', text: 'Click it to lay it down: the grains stand still and hold the sound for as long as you hold the note. Drag it up for longer grains, down for shorter ones.' },
-        ],
-      },
-      {
-        title: 'Plant and fireflies',
-        body: ['The grains, as living things.'],
-        spots: [
           { at: '.fwm-geode__screen@0.21,0.75', title: 'The plant', text: 'Drag up to grow it: more grains every second. Drag sideways and it sprawls: the grains spread wider over the tape and the room.' },
-          { at: '.fwm-geode__screen@0.65,0.28', title: 'The jar', text: 'Drag up to catch fireflies: more and more grains sing an octave higher.' },
         ],
       },
       {
@@ -229,7 +221,7 @@ export const MANUAL: Chapter[] = [
         body: ['How each note is shaped, and what moves by itself.'],
         spots: [
           { at: '[data-id="breath"]', title: 'Breath', text: 'Pluck (short notes) to Swell (slow, long notes). Mica\'s mouth follows it.' },
-          { at: '[data-id="grains"]', title: 'Grains', text: 'Plays tiny slices of the tape instead of the tape itself: from plain to a cloud.' },
+          { at: '[data-id="grains"]', title: 'Grains', text: 'Plays tiny slices of the tape instead of the tape itself: from plain to a cloud. Click it for the rest: Size, Shimmer (grains an octave up) and Freeze (they stand still and hold the sound).' },
           { at: '[data-id="crunch"]', title: 'Crunch', text: 'Fewer bits, lower rate: a crunchy, toy-like sound.' },
           { at: '[data-id="motion"]', title: 'Motion', text: 'One movement in time with the song on the things you pick (window, pitch, pan…), and Mica can walk around the room. Drag the icon down to 0 and everything stands still, her walk too.' },
         ],
@@ -292,6 +284,61 @@ export const MANUAL: Chapter[] = [
           { at: '.fwm-vabeer__bar@0.72,0.78', title: 'A box', text: 'Hold it and drop it on anything you drag in the bar: that thing now moves with the box. A small icon in the box\'s colour appears next to it.' },
           { at: '.fwm-vabeer__bar@0.28,0.78', title: 'Its settings', text: 'Click a box: its shape on the board, with Retrig or Free (start again on every note, or run on) and Hz or Sync (its own speed, or the song\'s).' },
           { at: '.fwm-vabeer__bar@0.17,0.62', title: 'A link\'s icon', text: 'Drag it up or down: how much. Double-click it to remove the link.' },
+        ],
+      },
+    ],
+  },
+  {
+    device: 'snap',
+    pages: [
+      {
+        title: 'Meet the greenhouse',
+        body: ['SNAP plays chords, keys and plucks from a greenhouse at midnight. The twelve plants on the shelf are the twelve notes.', 'Everything is a control. Hover anything to see what it does, drag it to change it. If it shows ⋯, click it for more.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.500,0.578', title: 'The plants', text: 'Hold one to play it: higher up on the plant is a harder snap, Shift is an accent. They snap for every note you hear.' },
+          { at: '.fwm-snap__scene@0.694,0.167', title: 'The moon', text: 'The tone: a thin crescent is hollow, a full moon is rich.' },
+          { at: '.fwm-snap__scene@0.810,0.656', title: 'What grows here', text: 'Click ⋯: Flytrap (warm and analog) or Pitcher (glassy and digital, with eight waves), and the layers of the sound.' },
+          { at: '.fwm-snap__dock', title: 'The dock', text: 'Sounds (the preset icon), which plant grows on the shelf, and Hold for the firefly.' },
+          SOUNDS,
+        ],
+      },
+      {
+        title: 'Shape each note',
+        body: ['Four things decide how a note starts, opens and ends.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.553,0.444', title: 'The vines', text: 'Drag them: cut back for short plucks, grown for keys, overgrown for pads that swell in.' },
+          { at: '.fwm-snap__scene@0.150,0.798', title: 'The mushrooms', text: 'The filter. Drag up for brighter, sideways to make it sing. Click them for the envelope and a slow breath.' },
+          { at: '.fwm-snap__scene@0.812,0.367', title: 'The heat lamp', text: 'Drive: the hotter, the warmer and dirtier.' },
+          { at: '.fwm-snap__scene@0.500,0.809', title: 'The beer saucer', text: 'Drift: pour more and every note goes a little its own way.' },
+        ],
+      },
+      {
+        title: 'Chords and the firefly',
+        body: ['One finger can play a whole chord, and the firefly can play a chord for you, one note at a time.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.166,0.440', title: 'The seed jars', text: 'Click a jar: one key plays that chord. Under them: how far it is spread, and Smooth, which moves to the nearest shape as hands on a keyboard would.' },
+          { at: '.fwm-snap__scene@0.375,0.358', title: 'The firefly', text: 'Click its lantern to let it out: it plays the notes you hold one by one, in time. Drag the lantern for faster or slower, click a sign for its path, the dots for octaves.' },
+          { at: '.fwm-snap__scene@0.812,0.478', title: 'The moth', text: 'Drag it sideways: the notes of a chord snap one after another, like a strum.' },
+        ],
+      },
+      {
+        title: 'The air around it',
+        body: ['These work on everything you play.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.675,0.811', title: 'The puffball', text: 'Chorus: a cloud of spores, lush and moving. Sideways: how wide.' },
+          { at: '.fwm-snap__scene@0.325,0.767', title: 'The sundew', text: 'Bloom: hidden strings that ring along after your notes, tuned to your chord.' },
+          { at: '.fwm-snap__scene@0.882,0.800', title: 'The bucket', text: 'Echo: the rain drips in time with the song. Up for more echo, sideways for more repeats, click for its time.' },
+          { at: '.fwm-snap__scene@0.401,0.794', title: 'The well', text: 'Reverb: your notes fall in and come back. Sideways: how big it is.' },
+          { at: '.fwm-snap__scene@0.188,0.939', title: 'The fog', text: 'Tape age: a worn tape that wavers, dulls and crackles under your notes.' },
+        ],
+      },
+      {
+        title: 'Snails and crickets',
+        body: ['These four make things move by themselves. Pick one up and drop it on anything you can drag.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.300,0.933', title: 'The snails', text: 'Two envelopes: they push a thing up and let it back along their curve, on every note. Click one for its curve.' },
+          { at: '.fwm-snap__scene@0.700,0.933', title: 'The crickets', text: 'Two LFOs: they swing a thing up and down, at their own speed or in time with the song. Click one for its wave and speed.' },
+          { at: '.fwm-snap__scene@0.756,0.131', title: 'A link', text: 'A small round mark appears next to what moves. Drag it for how much (below zero turns it around), double-click it to remove it.' },
         ],
       },
     ],

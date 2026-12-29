@@ -1,0 +1,4 @@
+html, body, #root { height: 100%; }
+body { margin: 0; background: var(--fwm-bg); }
+.d-studio { height: 100%; display: flex; flex-direction: column; background: var(--fwm-bg); color: var(--fwm-ink); font-family: var(--fwm-font-ui); }
+.d-studio > .fwm-root { flex: 1; min-height: 0; }

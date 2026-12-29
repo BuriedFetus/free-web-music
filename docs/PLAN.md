@@ -86,10 +86,10 @@ The core does no networking. The host owns providers, persistence and storage.
 - **A person's own things** (layout, look, saved presets) are never in the shared doc.
 - **MIDI:** instrument n is on MIDI channel n, kept in the song (a 17th has none). A controller starts from the studio's current
   values, never INIT. The studio sends only to a device that asks or is switched on by hand. MIDI-CI runs over SysEx, because
-  browsers have no native MIDI 2.0 messages. Numbers in `docs/MIDI.md` never change once given.
+  browsers have no native MIDI 2.0 messages; the application has them (Linux). Numbers in `docs/MIDI.md` never change once given.
 - **Budget:** 2.67 ms per 128-sample block; no allocation on the audio thread. Silence stays silent: no effect or
   instrument makes noise without a note.
-- **Design:** KORG Gadget's *feel* only, our own names and art. Devices are named after minerals (VA_BEER is the exception).
+- **Design:** KORG Gadget's *feel* only, our own names and art. Devices are named after minerals (VA_BEER is the exception; SNAP is a working name).
 
 ## Roadmap (2026-11-29): the core first, so the studio can grow without breaking
 The goal is many instruments, eventually AI-generated (VST-like), with nobody reviewing each one's layout. So the
@@ -100,11 +100,26 @@ milestones):
 |---|---|---|
 | 1 | **Core guarantees: a new instrument can't break the UI** | the instrument contract (#32, `docs/INSTRUMENT-CONTRACT.md`) ✅, safe building blocks (#31, `primitives/space.ts`, `primitives/trace.ts`) ✅, the instrument shell (#12, `devices/Shell.tsx`) ✅, an automatic checker every instrument must pass (#24, `?e2e=check`) ✅ for instruments, tests in line (#25) ✅. ✅ merged (PR #37) |
 | 2 | UI revamp: the instrument is the star | ✅ review rounds 9–11 (#21–#23) and the designer decisions (#16–#20), merged (PR #39, 2026-12-01); the Piano roll's ⚙ and help text (#14, #15) in PR #41 |
-| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33). VA_BEER ✅ (PR #42), SNAP in progress |
+| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33). VA_BEER ✅ (PR #42), SNAP built (branch `snap-synth`), first listen done, extended after it |
 | 4 | Hardware screen 800×480 (later) | #27, once the feature set is final |
 
 No new instruments or big features before step 1 is done. Bugs found meanwhile are fixed by the core when they
 are of the kind it should prevent (e.g. the Scope wave leaving its window: #31), not patched one by one.
+
+### Direction (2026-12-28): a portable DAW
+The goal: a portable DAW, an application rather than a page in a browser, running on the maintainer's Raspberry Pi 5 (mains
+powered). The core stays an embeddable component; `apps/desktop` is a second host for it, beside the web version.
+1. **The application** ✅ `apps/desktop` (Electron): own window, offline, songs as files, sound and MIDI on by themselves.
+   Measured on the Pi 5 (no window, muted, Geode without a tape): seven instruments at once take 41% of one of four cores
+   for sound, no dropouts in 20 s; the reported output delay is about 28 ms.
+2. **Native MIDI 2.0** ✅ (Linux): `apps/desktop/midi`, a small Rust helper on the system's own MIDI. MIDI 2.0 devices get 32-bit
+   values and may send turns (relative); MIDI 1.0 devices keep their bytes. The core takes any driver (`midi/driver.ts`).
+   Every new instrument ships with its CC map and MIDI 2.0 (contract `P9`). *Idea:* Network MIDI 2.0 (UDP over Wi-Fi), so a
+   phone can speak MIDI 2.0: Bluetooth can't carry it.
+3. Native sound, for less delay. 4. The 800×480 touch layout (roadmap step 4, #27).
+
+**Later, the maintainer's plan:** combine this with the notes of another project of theirs into one MIDI controller, then a
+separate project for the hardware (3D prints and assembly).
 
 ### Backlog (low priority, after the roadmap)
 - **Keys per instrument** (user, 2026-11-30: "there might be synths where we wouldn't have a keybed by default").
@@ -120,7 +135,7 @@ Finished checklists, with the details of each build: [HISTORY.md](HISTORY.md), p
 | Phase | Status |
 |---|---|
 | 0 Design and tech tests · 1 Engine and Basalt · 2 Shared project · 3 Sequencer, songs, Flint · 4 Playing together | ✅ done |
-| 5 More instruments: Garnet, Opal, Quartz, Geode, VA_BEER | ✅ built; SNAP is next |
+| 5 More instruments: Garnet, Opal, Quartz, Geode, VA_BEER | ✅ built; SNAP built, not merged |
 | 6 Mixer and song arrangement | ✅ done |
 | 7 Effects and routing | ✅ Reverb, Delay, sends, effects chain, Lo-fi, Low-pass, sidechain, master stage. Open: insert effects per instrument, routing view, global modulators |
 | 8 Hand-off package and integration guide for the friend's app | open |

@@ -1,6 +1,8 @@
 // MIDI-CI 1.2 over SysEx: a controller discovers the studio, then reads who plays on each channel, every knob
 // (name, number, range, value now) and the presets, and is told when one changes. The studio only answers.
 // Specs: M2-101 (MIDI-CI), M2-103 (Property Exchange), M2-105 / 107 / 117 (the resources). Worked example: docs/midi-ci-example.json.
+import type { MidiMessage } from './values';
+
 type Json = Record<string, unknown>;
 
 /** What the bridge knows and the controller can ask for. */
@@ -14,7 +16,7 @@ export interface CiSource {
   /** The named values of a control that is a list. */
   options(id: string): Json[] | null;
   /** Current values as plain messages: one channel's, in the order the spec asks for. */
-  report(ch: number, bits: number, changedOnly: boolean): number[][];
+  report(ch: number, bits: number, changedOnly: boolean): MidiMessage[];
   /** Channels in use (0-15). */
   used(): number[];
 }
@@ -57,7 +59,7 @@ export class CiResponder {
   private subs = 0;
 
   /** `muid`: our 28-bit address, new for every visit. */
-  constructor(private src: CiSource, private send: (to: string, message: number[]) => void, readonly muid = Math.floor(Math.random() * 0x0fffff00)) {}
+  constructor(private src: CiSource, private send: (to: string, message: MidiMessage) => void, readonly muid = Math.floor(Math.random() * 0x0fffff00)) {}
 
   private head(sub: number, version: number, to: number, device = ALL) {
     return [0xf0, 0x7e, device, 0x0d, sub, version, ...le(this.muid, 4), ...le(to, 4)];

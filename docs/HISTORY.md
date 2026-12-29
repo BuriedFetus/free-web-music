@@ -8,6 +8,14 @@ of their own date. Search it for why something is the way it is, or for a gotcha
 
 # Part 1: session notes, newest first (from HANDOFF.md)
 
+## Geode, hands on (2026-12-24, merged in #47 on 2026-12-25)
+No piano keys: hold Mica and she sings, drag the film strip to
+scrub. New things to grab: a grandfather clock (tape speed in semitones) with a pendulum (wobble), an hourglass (freeze,
+grain size), a plant (density, spread), a jar of fireflies (octave shimmer). The grain engine was rebuilt: grains play
+whole octaves only (at rest they were a semitone sharp), uneven onsets, a movable window, equal-power pan, none dropped in
+dense chords, no fold-back on high notes, no clicks on a repeated note, and every tape comes in at about the same level.
+**Old songs with a Geode sound different (in tune, louder).** Four new presets.
+
 ## START HERE (2026-12-15): VA_BEER, the first instrument of step 3 (#33), on branch `vabeer`
 Everything is in `docs/VABEER.md` (the plan, the sound check, progress). In short:
 - Step 0: contract P6 in the registry (`shape: { width, starMin }`).

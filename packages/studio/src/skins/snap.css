@@ -1,0 +1,18 @@
+/* SNAP: a night greenhouse. A black-green case around it, like VA_BEER's; the garden's own colours are the
+   --dev-snap-* tokens (device-base.css). */
+:where(.snap, [data-device="snap"]) {
+  --dev-case: #0b130f;
+  --dev-case2: #040806;
+  --dev-edge: #173326;
+  --dev-silk: #bfe0cf;
+  --dev-acc: #7dffb0;
+  --dev-lcd: #030806;
+  --dev-lcdink: #7dffb0;
+  --dev-btn: #14261d;
+  --dev-btn2: #0a1510;
+  --dev-btnink: #e9fff2;
+  --dev-btnedge: #000;
+  --dev-sec: rgba(125, 255, 176, .06);
+  --dev-cap: #27463a;
+  --dev-capd: #0b1712;
+}

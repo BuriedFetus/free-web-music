@@ -1,4 +1,4 @@
-export type DeviceId = 'basalt' | 'flint' | 'garnet' | 'opal' | 'quartz' | 'geode' | 'vabeer';
+export type DeviceId = 'basalt' | 'flint' | 'garnet' | 'opal' | 'quartz' | 'geode' | 'vabeer' | 'snap';
 /** lfo / amp / filt: the classic three; e1–e3 / l1–l3: VA_BEER's boxes (three envelopes, three LFOs). */
 export type ModSourceId = 'lfo' | 'amp' | 'filt' | 'e1' | 'e2' | 'e3' | 'l1' | 'l2' | 'l3';
 

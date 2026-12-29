@@ -27,6 +27,7 @@ use devices::garnet::Garnet;
 use devices::geode::Geode;
 use devices::opal::Opal;
 use devices::quartz::Quartz;
+use devices::snap::Snap;
 use devices::vabeer::VaBeer;
 use events::{Event, Kind, Queue};
 use fx::Fx;
@@ -57,6 +58,7 @@ pub enum DeviceKind {
     Quartz = 5,
     Geode = 6,
     VaBeer = 7,
+    Snap = 8,
 }
 
 impl DeviceKind {
@@ -69,6 +71,7 @@ impl DeviceKind {
             5 => Some(DeviceKind::Quartz),
             6 => Some(DeviceKind::Geode),
             7 => Some(DeviceKind::VaBeer),
+            8 => Some(DeviceKind::Snap),
             _ => None,
         }
     }
@@ -83,6 +86,7 @@ pub enum Slot {
     Quartz(Quartz),
     Geode(Geode),
     VaBeer(VaBeer),
+    Snap(Snap),
 }
 
 impl Slot {
@@ -96,6 +100,7 @@ impl Slot {
             Slot::Quartz(d) => Some(d),
             Slot::Geode(d) => Some(d),
             Slot::VaBeer(d) => Some(d),
+            Slot::Snap(d) => Some(d),
         }
     }
 
@@ -109,6 +114,7 @@ impl Slot {
             Slot::Quartz(d) => Some(d),
             Slot::Geode(d) => Some(d),
             Slot::VaBeer(d) => Some(d),
+            Slot::Snap(d) => Some(d),
         }
     }
 }
@@ -145,6 +151,8 @@ pub struct Rack {
     geode_bank: [Option<(*mut f32, usize)>; MAX_SLOTS],
     /// Each slot's VA_BEER effect memory (its six organs), made the first time and reused.
     vabeer_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
+    /// Each slot's SNAP delay memory (strings, chorus, tape, echo), made the first time and reused.
+    snap_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
     /// Recording tap: which slot (after its fader) is copied into `cap_l` / `cap_r` each block (-1 = none).
     pub cap_src: i32,
     pub cap_l: [f32; BLOCK],
@@ -181,6 +189,7 @@ impl Rack {
             geode_mem: [None; MAX_SLOTS],
             geode_bank: [None; MAX_SLOTS],
             vabeer_mem: [None; MAX_SLOTS],
+            snap_mem: [None; MAX_SLOTS],
             cap_src: -1,
             cap_l: [0.0; BLOCK],
             cap_r: [0.0; BLOCK],
@@ -228,6 +237,16 @@ impl Rack {
                 });
                 // Safety: as for Geode, the block is this slot's alone.
                 Slot::VaBeer(VaBeer::with_memory(unsafe { core::slice::from_raw_parts_mut(ptr, len) }, fs))
+            }
+            DeviceKind::Snap => {
+                self.slots[slot] = Slot::Empty;
+                let fs = self.sample_rate;
+                let (ptr, len) = *self.snap_mem[slot].get_or_insert_with(|| {
+                    let m = fx::line::take_big(devices::snap::mem_size(fs));
+                    (m.as_mut_ptr(), m.len())
+                });
+                // Safety: as for Geode, the block is this slot's alone.
+                Slot::Snap(Snap::with_memory(unsafe { core::slice::from_raw_parts_mut(ptr, len) }, fs))
             }
         };
         if let Some(d) = s.device() {

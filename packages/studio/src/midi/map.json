@@ -5782,6 +5782,1135 @@
      "defaultCC": 102
     }
    ]
+  },
+  {
+   "number": 7,
+   "id": "snap",
+   "name": "SNAP",
+   "notes": "keys",
+   "presets": [
+    "Midnight snap",
+    "Slug trap keys",
+    "Spore choir",
+    "Moon moss",
+    "Rotten stabs",
+    "Firefly arp",
+    "Glass pitcher",
+    "Tine garden",
+    "Midnight bells",
+    "Carnivore",
+    "Dew strings",
+    "One finger, late",
+    "Moth harp",
+    "Rain on the roof",
+    "Down the well",
+    "Cricket choir",
+    "Snail trail"
+   ],
+   "params": [
+    {
+     "id": "plant",
+     "label": "Plant",
+     "section": "plant",
+     "cc": 2,
+     "nrpn": 0,
+     "type": "list",
+     "options": [
+      "Flytrap",
+      "Pitcher"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "wave",
+     "label": "Pitcher wave",
+     "section": "plant",
+     "cc": 4,
+     "nrpn": 1,
+     "type": "list",
+     "options": [
+      "Saw",
+      "Square",
+      "Pulse",
+      "Double",
+      "Half",
+      "Reso saw",
+      "Reso tri",
+      "Reso trap"
+     ],
+     "optionCC": [
+      8,
+      24,
+      40,
+      56,
+      72,
+      88,
+      104,
+      120
+     ],
+     "default": 0,
+     "defaultCC": 8
+    },
+    {
+     "id": "tone",
+     "label": "Tone",
+     "section": "plant",
+     "cc": 8,
+     "nrpn": 2,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.62,
+     "defaultCC": 79
+    },
+    {
+     "id": "thick",
+     "label": "Thick",
+     "section": "plant",
+     "cc": 9,
+     "nrpn": 3,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.35,
+     "defaultCC": 45
+    },
+    {
+     "id": "sub",
+     "label": "Sub",
+     "section": "plant",
+     "cc": 12,
+     "nrpn": 4,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.3,
+     "defaultCC": 38
+    },
+    {
+     "id": "air",
+     "label": "Air",
+     "section": "plant",
+     "cc": 13,
+     "nrpn": 5,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0,
+     "defaultCC": 0
+    },
+    {
+     "id": "bite",
+     "label": "Snap",
+     "section": "plant",
+     "cc": 14,
+     "nrpn": 6,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.5,
+     "defaultCC": 64
+    },
+    {
+     "id": "cut",
+     "label": "Cutoff",
+     "section": "filter",
+     "cc": 74,
+     "nrpn": 7,
+     "type": "float",
+     "min": 80,
+     "max": 16000,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.5,
+     "defaultCC": 64
+    },
+    {
+     "id": "res",
+     "label": "Reso",
+     "section": "filter",
+     "cc": 71,
+     "nrpn": 8,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.2,
+     "defaultCC": 26
+    },
+    {
+     "id": "fenv",
+     "label": "Env",
+     "section": "filter",
+     "cc": 15,
+     "nrpn": 9,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.55,
+     "defaultCC": 70
+    },
+    {
+     "id": "fdec",
+     "label": "Env decay",
+     "section": "filter",
+     "cc": 16,
+     "nrpn": 10,
+     "type": "float",
+     "min": 20,
+     "max": 4000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.45,
+     "defaultCC": 58
+    },
+    {
+     "id": "breath",
+     "label": "Breath",
+     "section": "filter",
+     "cc": 17,
+     "nrpn": 11,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.1,
+     "defaultCC": 13
+    },
+    {
+     "id": "brate",
+     "label": "Breath rate",
+     "section": "filter",
+     "cc": 18,
+     "nrpn": 12,
+     "type": "float",
+     "min": 0.05,
+     "max": 8,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.35,
+     "defaultCC": 45
+    },
+    {
+     "id": "atk",
+     "label": "Attack",
+     "section": "amp",
+     "cc": 73,
+     "nrpn": 13,
+     "type": "float",
+     "min": 1,
+     "max": 3000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.13,
+     "defaultCC": 17
+    },
+    {
+     "id": "dec",
+     "label": "Decay",
+     "section": "amp",
+     "cc": 75,
+     "nrpn": 14,
+     "type": "float",
+     "min": 20,
+     "max": 5000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.52,
+     "defaultCC": 67
+    },
+    {
+     "id": "sus",
+     "label": "Sustain",
+     "section": "amp",
+     "cc": 79,
+     "nrpn": 15,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.15,
+     "defaultCC": 19
+    },
+    {
+     "id": "rel",
+     "label": "Release",
+     "section": "amp",
+     "cc": 72,
+     "nrpn": 16,
+     "type": "float",
+     "min": 20,
+     "max": 6000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.45,
+     "defaultCC": 58
+    },
+    {
+     "id": "drift",
+     "label": "Drift",
+     "section": "garden",
+     "cc": 19,
+     "nrpn": 17,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.3,
+     "defaultCC": 38
+    },
+    {
+     "id": "vib",
+     "label": "Vibrato",
+     "section": "garden",
+     "cc": 20,
+     "nrpn": 18,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.1,
+     "defaultCC": 13
+    },
+    {
+     "id": "heat",
+     "label": "Drive",
+     "section": "garden",
+     "cc": 21,
+     "nrpn": 19,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.25,
+     "defaultCC": 32
+    },
+    {
+     "id": "chorus",
+     "label": "Chorus",
+     "section": "garden",
+     "cc": 22,
+     "nrpn": 20,
+     "type": "list",
+     "options": [
+      "Off",
+      "I",
+      "II",
+      "I+II"
+     ],
+     "optionCC": [
+      16,
+      48,
+      80,
+      112
+     ],
+     "default": 1,
+     "defaultCC": 48
+    },
+    {
+     "id": "spores",
+     "label": "Spores",
+     "section": "garden",
+     "cc": 23,
+     "nrpn": 21,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.45,
+     "defaultCC": 58
+    },
+    {
+     "id": "width",
+     "label": "Width",
+     "section": "garden",
+     "cc": 24,
+     "nrpn": 22,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.6,
+     "defaultCC": 77
+    },
+    {
+     "id": "fog",
+     "label": "Tape age",
+     "section": "garden",
+     "cc": 25,
+     "nrpn": 23,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.15,
+     "defaultCC": 19
+    },
+    {
+     "id": "drip",
+     "label": "Echo",
+     "section": "echo",
+     "cc": 26,
+     "nrpn": 24,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.2,
+     "defaultCC": 26
+    },
+    {
+     "id": "dtime",
+     "label": "Echo time",
+     "section": "echo",
+     "cc": 27,
+     "nrpn": 25,
+     "type": "list",
+     "options": [
+      "1/16",
+      "1/8 T",
+      "1/8",
+      "1/8 .",
+      "1/4",
+      "1/4 .",
+      "1/2"
+     ],
+     "optionCC": [
+      9,
+      27,
+      45,
+      64,
+      82,
+      100,
+      118
+     ],
+     "default": 3,
+     "defaultCC": 64
+    },
+    {
+     "id": "dfb",
+     "label": "Repeats",
+     "section": "echo",
+     "cc": 28,
+     "nrpn": 26,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.4,
+     "defaultCC": 51
+    },
+    {
+     "id": "bloom",
+     "label": "Bloom",
+     "section": "bloom",
+     "cc": 29,
+     "nrpn": 27,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.15,
+     "defaultCC": 19
+    },
+    {
+     "id": "bring",
+     "label": "Ring",
+     "section": "bloom",
+     "cc": 30,
+     "nrpn": 28,
+     "type": "float",
+     "min": 300,
+     "max": 8000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.6,
+     "defaultCC": 77
+    },
+    {
+     "id": "btune",
+     "label": "Bloom tuning",
+     "section": "bloom",
+     "cc": 31,
+     "nrpn": 29,
+     "type": "list",
+     "options": [
+      "Chord",
+      "Fifths",
+      "Octaves"
+     ],
+     "optionCC": [
+      21,
+      64,
+      106
+     ],
+     "default": 0,
+     "defaultCC": 21
+    },
+    {
+     "id": "chord",
+     "label": "Seed jar",
+     "section": "chords",
+     "cc": 33,
+     "nrpn": 30,
+     "type": "list",
+     "options": [
+      "Single",
+      "Major",
+      "Minor",
+      "7th",
+      "Sus 4",
+      "Add 9",
+      "Minor 7th"
+     ],
+     "optionCC": [
+      9,
+      27,
+      45,
+      64,
+      82,
+      100,
+      118
+     ],
+     "default": 0,
+     "defaultCC": 9
+    },
+    {
+     "id": "voicing",
+     "label": "Voicing",
+     "section": "chords",
+     "cc": 34,
+     "nrpn": 31,
+     "type": "list",
+     "options": [
+      "Close",
+      "Open",
+      "Wide"
+     ],
+     "optionCC": [
+      21,
+      64,
+      106
+     ],
+     "default": 0,
+     "defaultCC": 21
+    },
+    {
+     "id": "lead",
+     "label": "Smooth changes",
+     "section": "chords",
+     "cc": 35,
+     "nrpn": 32,
+     "type": "list",
+     "options": [
+      "Off",
+      "On"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 1,
+     "defaultCC": 96
+    },
+    {
+     "id": "strum",
+     "label": "Strum",
+     "section": "chords",
+     "cc": 36,
+     "nrpn": 33,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.12,
+     "defaultCC": 15
+    },
+    {
+     "id": "arp",
+     "label": "Arpeggiator",
+     "section": "arp",
+     "cc": 37,
+     "nrpn": 34,
+     "type": "list",
+     "options": [
+      "Off",
+      "On"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "mode",
+     "label": "Arp path",
+     "section": "arp",
+     "cc": 39,
+     "nrpn": 35,
+     "type": "list",
+     "options": [
+      "Up",
+      "Down",
+      "Random",
+      "Order"
+     ],
+     "optionCC": [
+      16,
+      48,
+      80,
+      112
+     ],
+     "default": 0,
+     "defaultCC": 16
+    },
+    {
+     "id": "rate",
+     "label": "Arp rate",
+     "section": "arp",
+     "cc": 40,
+     "nrpn": 36,
+     "type": "list",
+     "options": [
+      "1/8",
+      "1/16",
+      "1/16 T",
+      "1/32"
+     ],
+     "optionCC": [
+      16,
+      48,
+      80,
+      112
+     ],
+     "default": 1,
+     "defaultCC": 48
+    },
+    {
+     "id": "oct",
+     "label": "Arp octaves",
+     "section": "arp",
+     "cc": 41,
+     "nrpn": 37,
+     "type": "list",
+     "options": [
+      "1",
+      "2",
+      "3"
+     ],
+     "optionCC": [
+      21,
+      64,
+      106
+     ],
+     "default": 0,
+     "defaultCC": 21
+    },
+    {
+     "id": "gate",
+     "label": "Arp gate",
+     "section": "arp",
+     "cc": 42,
+     "nrpn": 38,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.5,
+     "defaultCC": 64
+    },
+    {
+     "id": "hold",
+     "label": "Arp hold",
+     "section": "arp",
+     "cc": 43,
+     "nrpn": 39,
+     "type": "list",
+     "options": [
+      "Off",
+      "On"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "lowcut",
+     "label": "Low cut",
+     "section": "out",
+     "cc": 44,
+     "nrpn": 40,
+     "type": "float",
+     "min": 20,
+     "max": 400,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.57,
+     "defaultCC": 73
+    },
+    {
+     "id": "lvl",
+     "label": "Level",
+     "section": "out",
+     "cc": 3,
+     "nrpn": 41,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.7,
+     "defaultCC": 89
+    },
+    {
+     "id": "well",
+     "label": "Well",
+     "section": "well",
+     "cc": 45,
+     "nrpn": 42,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0,
+     "defaultCC": 0
+    },
+    {
+     "id": "wsize",
+     "label": "Size",
+     "section": "well",
+     "cc": 46,
+     "nrpn": 43,
+     "type": "float",
+     "min": 400,
+     "max": 10000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.55,
+     "defaultCC": 70
+    },
+    {
+     "id": "wtone",
+     "label": "Brightness",
+     "section": "well",
+     "cc": 47,
+     "nrpn": 44,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.4,
+     "defaultCC": 51
+    },
+    {
+     "id": "wpre",
+     "label": "Depth",
+     "section": "well",
+     "cc": 48,
+     "nrpn": 45,
+     "type": "float",
+     "min": 2,
+     "max": 100,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.35,
+     "defaultCC": 45
+    },
+    {
+     "id": "l1w",
+     "label": "LFO 1 shape",
+     "section": "lfo1",
+     "cc": 49,
+     "nrpn": 46,
+     "type": "list",
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "optionCC": [
+      12,
+      38,
+      64,
+      89,
+      115
+     ],
+     "default": 0,
+     "defaultCC": 12
+    },
+    {
+     "id": "l1r",
+     "label": "LFO 1 speed",
+     "section": "lfo1",
+     "cc": 50,
+     "nrpn": 47,
+     "type": "float",
+     "min": 0.05,
+     "max": 20,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.45,
+     "defaultCC": 58
+    },
+    {
+     "id": "l1y",
+     "label": "LFO 1 clock",
+     "section": "lfo1",
+     "cc": 51,
+     "nrpn": 48,
+     "type": "list",
+     "options": [
+      "Free",
+      "In time"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "l1d",
+     "label": "LFO 1 length",
+     "section": "lfo1",
+     "cc": 52,
+     "nrpn": 49,
+     "type": "list",
+     "options": [
+      "4 bars",
+      "2 bars",
+      "1 bar",
+      "1/2",
+      "1/4",
+      "1/8",
+      "1/8 T",
+      "1/16"
+     ],
+     "optionCC": [
+      8,
+      24,
+      40,
+      56,
+      72,
+      88,
+      104,
+      120
+     ],
+     "default": 2,
+     "defaultCC": 40
+    },
+    {
+     "id": "l1m",
+     "label": "LFO 1 start",
+     "section": "lfo1",
+     "cc": 53,
+     "nrpn": 50,
+     "type": "list",
+     "options": [
+      "Runs on",
+      "Each note"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "l2w",
+     "label": "LFO 2 shape",
+     "section": "lfo2",
+     "cc": 54,
+     "nrpn": 51,
+     "type": "list",
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "optionCC": [
+      12,
+      38,
+      64,
+      89,
+      115
+     ],
+     "default": 0,
+     "defaultCC": 12
+    },
+    {
+     "id": "l2r",
+     "label": "LFO 2 speed",
+     "section": "lfo2",
+     "cc": 55,
+     "nrpn": 52,
+     "type": "float",
+     "min": 0.05,
+     "max": 20,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.3,
+     "defaultCC": 38
+    },
+    {
+     "id": "l2y",
+     "label": "LFO 2 clock",
+     "section": "lfo2",
+     "cc": 56,
+     "nrpn": 53,
+     "type": "list",
+     "options": [
+      "Free",
+      "In time"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "l2d",
+     "label": "LFO 2 length",
+     "section": "lfo2",
+     "cc": 57,
+     "nrpn": 54,
+     "type": "list",
+     "options": [
+      "4 bars",
+      "2 bars",
+      "1 bar",
+      "1/2",
+      "1/4",
+      "1/8",
+      "1/8 T",
+      "1/16"
+     ],
+     "optionCC": [
+      8,
+      24,
+      40,
+      56,
+      72,
+      88,
+      104,
+      120
+     ],
+     "default": 4,
+     "defaultCC": 72
+    },
+    {
+     "id": "l2m",
+     "label": "LFO 2 start",
+     "section": "lfo2",
+     "cc": 58,
+     "nrpn": 55,
+     "type": "list",
+     "options": [
+      "Runs on",
+      "Each note"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "e1A",
+     "label": "ENV 1 attack",
+     "section": "env1",
+     "cc": 59,
+     "nrpn": 56,
+     "type": "float",
+     "min": 1,
+     "max": 5000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.1,
+     "defaultCC": 13
+    },
+    {
+     "id": "e1D",
+     "label": "ENV 1 decay",
+     "section": "env1",
+     "cc": 60,
+     "nrpn": 57,
+     "type": "float",
+     "min": 20,
+     "max": 8000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.55,
+     "defaultCC": 70
+    },
+    {
+     "id": "e1S",
+     "label": "ENV 1 sustain",
+     "section": "env1",
+     "cc": 61,
+     "nrpn": 58,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0,
+     "defaultCC": 0
+    },
+    {
+     "id": "e1R",
+     "label": "ENV 1 release",
+     "section": "env1",
+     "cc": 62,
+     "nrpn": 59,
+     "type": "float",
+     "min": 20,
+     "max": 8000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.45,
+     "defaultCC": 58
+    },
+    {
+     "id": "e1m",
+     "label": "ENV 1 start",
+     "section": "env1",
+     "cc": 63,
+     "nrpn": 60,
+     "type": "list",
+     "options": [
+      "Each note",
+      "First note"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "e2A",
+     "label": "ENV 2 attack",
+     "section": "env2",
+     "cc": 65,
+     "nrpn": 61,
+     "type": "float",
+     "min": 1,
+     "max": 5000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.7,
+     "defaultCC": 89
+    },
+    {
+     "id": "e2D",
+     "label": "ENV 2 decay",
+     "section": "env2",
+     "cc": 66,
+     "nrpn": 62,
+     "type": "float",
+     "min": 20,
+     "max": 8000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.55,
+     "defaultCC": 70
+    },
+    {
+     "id": "e2S",
+     "label": "ENV 2 sustain",
+     "section": "env2",
+     "cc": 67,
+     "nrpn": 63,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.7,
+     "defaultCC": 89
+    },
+    {
+     "id": "e2R",
+     "label": "ENV 2 release",
+     "section": "env2",
+     "cc": 68,
+     "nrpn": 64,
+     "type": "float",
+     "min": 20,
+     "max": 8000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.45,
+     "defaultCC": 58
+    },
+    {
+     "id": "e2m",
+     "label": "ENV 2 start",
+     "section": "env2",
+     "cc": 69,
+     "nrpn": 65,
+     "type": "list",
+     "options": [
+      "Each note",
+      "First note"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    }
+   ]
   }
  ]
 }

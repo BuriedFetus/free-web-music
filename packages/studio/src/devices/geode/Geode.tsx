@@ -17,6 +17,7 @@ import { showRegionTip } from '../../studio/Tips';
 import { GEODE_FORMAT, GEODE_PRESETS, fmtOf } from './presets';
 import { readPalette, RoomPainter, semisToSpeed, speedToSemis, tapePeaks, type Palette, type RoomInput, type RoomPart } from './room';
 import type { GeodeHost } from './types';
+import { createScene } from '../../primitives/scene';
 import { pointerSpace } from '../../primitives/space';
 
 const SRC_LABEL: Partial<Record<ModSourceId, string>> = { lfo: 'Motion', amp: 'Breath env', filt: '—' };
@@ -47,9 +48,7 @@ const TIPS: Record<string, [string, string]> = {
   film: ['The tape', 'Drag along it to play it with your hand.'],
   clock: ['Clock: tape speed', 'Turn the hand: one hour is one semitone, a full turn an octave. Shift: no steps. Click: half speed and back.'],
   pendulum: ['Pendulum: tape wobble', 'Pull it sideways for a more worn tape, back to the middle for a steady one.'],
-  hourglass: ['Hourglass: freeze', 'Click to lay it down: the grains stand still and hold the sound. Drag up for longer grains, down for shorter ones.'],
   plant: ['Plant: grains', 'Drag up to grow it: more grains. Drag sideways to let it sprawl: more spread.'],
-  jar: ['Fireflies: shimmer', 'Drag up to catch more: grains an octave up.'],
   mirror: ['Mirror: width', 'Drag to turn it: narrower or wider. Click: the tape plays backwards.'],
   door: ['Door: sends', 'Pull it open to let Mica out to the Reverb and Delay of the song.'],
   rug: ['Rug', 'Drag its corner: a bigger rug soaks up the room.'],
@@ -228,23 +227,13 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     const pt = new RoomPainter(canvas, pal.current);
     painter.current = pt;
     (canvas as HTMLCanvasElement & { fwmRoom?: RoomPainter }).fwmRoom = pt; // tests find the objects through it
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => pt.size()) : null;
-    ro?.observe(canvas);
-    pt.size();
-    let raf = 0;
     let last = performance.now();
     let n = 0;
     const reduce = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-    const still = !!host?.preview; // a picture in the manual: a couple of frames a second is plenty
-    let lastDraw = 0;
-    const loop = (now: number) => {
-      raf = requestAnimationFrame(loop);
-      if (still && now - lastDraw < 500) return;
-      lastDraw = now;
-      const dt = Math.min(0.05, (now - last) / 1000);
+    const draw = (g: CanvasRenderingContext2D, now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (++n % 120 === 0) pt.pal = pal.current = readPalette(el); // a look or skin may have changed
-      if (n % 30 === 0) pt.size(); // full size scales it without a resize
+      if (++n % 60 === 0) pt.pal = pal.current = readPalette(el); // a look or skin may have changed
       const L = live$.current;
       const tick = L.engine?.last;
       const d = tick?.devices[L.slot];
@@ -275,9 +264,9 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         rec: L.rec ? { phase: L.rec.phase, secs: L.rec.secs } : null,
         zoom: L.zoom, reduceMotion: !!reduce?.matches,
         rug: val('rug'), width: val('width'), door: L.door, rev: Math.round(L.params.mode ?? 0) === 1,
-        speed: val('speed'), wow: val('wow'), freeze: Math.round(L.params.freeze ?? 0) === 1, gdens: val('gdens'), shim: val('shim'), tag: L.tag,
+        speed: val('speed'), wow: val('wow'), gdens: val('gdens'), tag: L.tag,
       };
-      pt.frame(input, now / 1000, dt);
+      pt.frame(g, input, now / 1000, dt);
       // the thermometer follows the eased value
       const t = input.temp;
       const h = hud.current;
@@ -298,11 +287,10 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
         if (o) o.textContent = fmtOf(id, m.params[IX[id]])(v);
       }
     };
-    raf = requestAnimationFrame(loop);
-    return () => {
-      cancelAnimationFrame(raf);
-      ro?.disconnect();
-    };
+    // a picture in the manual (preview) is calm
+    const scene = createScene(canvas, { width: () => pt.size(), calm: () => !!host?.preview, draw });
+    pt.scene = scene;
+    return () => scene.destroy();
   }, [m, IX]);
 
   // ---- Mica sings under your hand: hold her, or play the film strip (no keys on this face) ----
@@ -334,13 +322,13 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
   };
-  /** The clock, pendulum, hourglass, plant and jar. */
+  /** The clock, pendulum and plant. */
   const grabPart = (ev: RPointerEvent<HTMLCanvasElement>, part: RoomPart, pt: RoomPainter) => {
     const { x: X, y: Y } = pointerSpace(ev.currentTarget);
     const x0 = X(ev), y0 = Y(ev), from = { ...store.getState().params };
     const v0 = (id: string) => from[id] ?? spec(id).default;
     let moved = false, angle = pt.clockAngle(x0, y0), turned = 0;
-    const main = { clock: 'speed', pendulum: 'wow', hourglass: 'gsize', plant: 'gdens', jar: 'shim' }[part];
+    const main = { clock: 'speed', pendulum: 'wow', plant: 'gdens' }[part];
     touch(main);
     const put = (id: string, v: number) => {
       set(id, v);
@@ -365,9 +353,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       } else if (part === 'pendulum') {
         const side = x0 >= pt.boxes().clock.x + pt.boxes().clock.w / 2 ? 1 : -1; // away from the middle = more
         put('wow', clamp(v0('wow') + (dx * side) / 140));
-      } else if (part === 'hourglass') put('gsize', clamp(v0('gsize') + dy / 180));
-      else if (part === 'jar') put('shim', clamp(v0('shim') + dy / 160));
-      else {
+      } else {
         set('spread', clamp(v0('spread') + dx / 200));
         put('gdens', clamp(v0('gdens') + dy / 180));
       }
@@ -375,7 +361,6 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       touch(null);
       live$.current.tag = null;
       if (moved) return;
-      if (part === 'hourglass') set('freeze', Math.round(v0('freeze')) === 1 ? 0 : 1);
       if (part === 'clock') set('speed', semisToSpeed(Math.abs(speedToSemis(v0('speed'))) < 0.01 ? -12 : 0));
     });
   };
@@ -441,7 +426,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       }, () => { sing(false); touch(null); });
       return;
     }
-    const part = pt.hitRug(px, py) ? null : pt.partAt(px, py); // the rug's corner may lie in front of the hourglass
+    const part = pt.hitRug(px, py) ? null : pt.partAt(px, py); // the rug's corner may lie in front of the plant
     if (part) {
       grabPart(ev, part, pt);
       if (pop) setPop(null);
@@ -665,7 +650,7 @@ export function Geode({ store, host, slot, user = { name: 'You', color: 'var(--f
       </>
     ),
     lamp: () => (<><h3>Light</h3>{row('light', 'Dimmer')}<p>Dim the lamp to calm the whole sound (a master low-pass). The room stays as it is.</p></>),
-    grains: () => (<><h3>Grains</h3>{row('grains', 'Dry / wet')}{row('gsize', 'Size')}{row('gdens', 'Density')}{row('spread', 'Spread', true)}{row('gshape', 'Shape')}{row('shim', 'Shimmer')}{seg('freeze', 'Hourglass', spec('freeze').options!)}</>),
+    grains: () => (<><h3>Grains</h3>{row('grains', 'Dry / wet')}{row('gsize', 'Size')}{row('gdens', 'Density')}{row('spread', 'Spread', true)}{row('gshape', 'Shape')}{row('shim', 'Shimmer')}{seg('freeze', 'Freeze', spec('freeze').options!)}</>),
     crunch: () => (<><h3>Crunch</h3>{row('crunch', 'Dry / wet')}<p>Bitcrush. The waves turn into steps.</p></>),
   };
 

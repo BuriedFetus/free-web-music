@@ -84,4 +84,34 @@
   --dev-vabeer-ui-hi: #12202e;     /* a switch that is on */
   --dev-vabeer-panel: rgba(4,5,10,.9); /* the dock and the tiles */
   --dev-vabeer-edge: #1d2a3a;      /* their edges */
+  --dev-snap-bg: #030806;          /* SNAP: the night */
+  --dev-snap-line: #7dffb0;        /* icons, accents */
+  --dev-snap-ink: #e9fff2;         /* text */
+  --dev-snap-mute: #93bca6;        /* quiet text */
+  --dev-snap-glass: #4fa67f;       /* the greenhouse, pots, jars */
+  --dev-snap-crack: #9fe8c4;       /* cracks in the glass */
+  --dev-snap-trap: #6fe36f;        /* flytraps */
+  --dev-snap-jaw: #ff5a7a;         /* a plant that plays */
+  --dev-snap-tooth: #e9fff2;       /* teeth */
+  --dev-snap-pitcher: #7fd8c8;     /* pitchers */
+  --dev-snap-moon: #eef4ff;        /* the moon (tone) */
+  --dev-snap-mush: #b98cff;        /* mushrooms (filter) */
+  --dev-snap-spore: #d8c2ff;       /* puffball (chorus) */
+  --dev-snap-vine: #4fd08a;        /* vines (note length) */
+  --dev-snap-leaf: #8dff9a;        /* leaves */
+  --dev-snap-fog: #9fc8b8;         /* fog (tape age) */
+  --dev-snap-fly: #ffe14d;         /* the firefly (arpeggiator) */
+  --dev-snap-lamp: #ff8a3c;        /* heat lamp (drive) */
+  --dev-snap-beer: #ffcf4a;        /* beer saucer (drift) */
+  --dev-snap-slug: #d2a46a;        /* slugs */
+  --dev-snap-jar: #9fe8ff;         /* the jar in use (chords) */
+  --dev-snap-moth: #f0e2c0;        /* moth (strum) */
+  --dev-snap-water: #6fb8ff;       /* rain and bucket (echo) */
+  --dev-snap-dew: #ff9ad8;         /* sundew (bloom) */
+  --dev-snap-stone: #aebccb;       /* the well (reverb) */
+  --dev-snap-snail: #ffab78;       /* snails (envelopes) */
+  --dev-snap-cricket: #c8ff5e;     /* crickets (LFOs) */
+  --dev-snap-panel: rgba(3,8,6,.92);/* the dock and the small settings */
+  --dev-snap-edge: #173326;        /* their edges */
+  --dev-snap-hi: #0f2219;          /* a switch that is on */
 }

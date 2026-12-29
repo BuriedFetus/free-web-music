@@ -3,8 +3,9 @@
 For whoever writes the controller app (person or AI). This is the agreement between the phone and the studio.
 The same data for code: `midi-map.json` (in the repo a link to `packages/studio/src/midi/map.json`). Load that file in the app; don't retype the tables.
 
-**Status: the studio side is built** (`packages/studio/src/midi/`, branch `midi`). In the studio: ☰ → MIDI → On, and
-allow MIDI in the browser (Chrome, Edge or Firefox; not Safari). The page must be on https or localhost.
+**Status: the studio side is built** (`packages/studio/src/midi/`). In a browser: ☰ → MIDI → On, and
+allow MIDI (Chrome, Edge or Firefox; not Safari). The page must be on https or localhost. In the application MIDI is on by
+itself, and on Linux it also speaks MIDI 2.0 (see "MIDI 2.0 messages").
 
 Both files are generated (`node tools/midi/build.mjs`; the text comes from `tools/midi/MIDI.head.md`). Existing
 numbers never change; new parameters get new ones.
@@ -16,7 +17,7 @@ numbers never change; new parameters get new ones.
   channel. The studio says so (see "Start-up"); let the user pick by hand too.
 
 ## Values
-All messages are normal MIDI 1.0 bytes. The parameters come in three types.
+For a MIDI 1.0 controller all messages are normal MIDI 1.0 bytes. The parameters come in three types.
 
 **`float`**: a position `v` from 0 to 1. 64 is exactly the middle, 127 exactly the top:
 ```js
@@ -71,6 +72,24 @@ To set NRPN `p` to the 14-bit value `x`, send these four CCs in this order on th
 
 The studio accepts either form. It sends a parameter's CC when it has one, and NRPN only when it does not.
 
+## MIDI 2.0 messages (the application on Linux)
+A controller that speaks MIDI 2.0 to the system (USB MIDI 2.0, or a program with a UMP port) gets and sends Universal MIDI
+Packets, protocol MIDI 2.0. The numbers are the same as above; the values have 32 bits. The studio is the endpoint
+`free-web-music`, group 1. A MIDI 1.0 controller notices nothing: it keeps its plain bytes.
+
+| Message | Words | Meaning |
+|---|---|---|
+| Control Change | `40Bc nn00` `vvvvvvvv` | CC `nn` on channel `c` |
+| Assignable Controller (NRPN) | `403c bbpp` `vvvvvvvv` | NRPN `p` = `bb` × 128 + `pp`: one message instead of four CCs |
+| **Relative** Assignable Controller | `405c bbpp` `dddddddd` | Turn it **by** `d` (signed; the whole range is 2^32) from where it is now. Best for a gyro or an endless knob. `float` only |
+| Note On / Off | `409c nn00` / `408c nn00` `vvvv0000` | 16-bit velocity |
+| Program Change | `40Cc 0000` `pp000000` | Preset `pp` |
+
+`float`: `x = v <= 0.5 ? Math.round(v * 2**32) : 2**31 + Math.round((v - 0.5) * (2**32 - 2))`.
+`list`: `index = Math.floor(x * options.length / 2**32)`. `flags`: the sum in the top 7 bits.
+SysEx (MIDI-CI and our own) goes in SysEx7 packets. To a MIDI 2.0 controller, `x-value` in MIDI-CI has 32 bits too, and `numSigBits` says 32.
+Bluetooth MIDI carries only MIDI 1.0: a phone on Bluetooth gets finer steps with NRPN (14 bits).
+
 ## Start-up with MIDI-CI (MIDI 2.0's conversation, over normal SysEx)
 The recommended way: the phone needs no map at all, the studio describes itself. MIDI-CI 1.2, all with Device ID `7F`,
 MIDI 1.0 bytes. **`midi-ci-example.json` is a complete real exchange, request and reply, as hex**: use it to test the
@@ -87,7 +106,7 @@ app without the studio. (A test writes it from the studio's own code, so it is a
 
 - The most useful controls come first (`priority` 1): put those on the first buttons.
 - Fields starting with `x-` are ours: `x-value` is the value now, exactly as the CC would carry it (0 to 127; 0 to 16383
-  for `nrpn`); `x-min`, `x-max`, `x-unit`, `x-curve` give the real range (see "Values"); `x-options` names the choices of
+  for `nrpn`; `numSigBits` says how many bits); `x-min`, `x-max`, `x-unit`, `x-curve` give the real range (see "Values"); `x-options` names the choices of
   a list; `x-id` is the id in the tables below. `default` is on the standard's 32-bit scale.
 - Long answers come in chunks no larger than the phone asked for: join the data of all chunks, then parse the JSON.
 - The subscription says `full` (the new list is in the message) or `notify` (Get `ChannelList` again).

@@ -25,7 +25,7 @@ function rig(max = 512, ...devices: string[]) {
   const project = new Project(new Y.Doc(), {});
   const ids = devices.map((d) => project.addTrack(deviceEntry(d)!.manifest!, deviceEntry(d)!.presets![0]));
   const out: number[][] = [];
-  const bridge = new MidiBridge({ project, send: () => {}, sendTo: (_to, m) => out.push(m), noteOn() {}, noteOff() {}, paramChanged() {} }, STUDIO);
+  const bridge = new MidiBridge({ project, send: () => {}, sendTo: (_to, m) => out.push(m as number[]), noteOn() {}, noteOff() {}, paramChanged() {} }, STUDIO);
   const say = (m: number[]) => {
     out.length = 0;
     const got = bridge.receive(m, 'phone');
@@ -54,11 +54,11 @@ describe('MIDI-CI', () => {
     expect(r.say([...head(0x30), 1, 0, 0, 0xf7]).out).toEqual([[0xf0, 0x7e, 0x7f, 0x0d, 0x31, 2, ...le(STUDIO, 4), ...le(PHONE, 4), 4, 0, 0, 0xf7]]);
   });
   it('every channel, knob, option list and preset list, in pieces the phone can take', () => {
-    const devices = ['basalt', 'garnet', 'quartz', 'opal', 'geode', 'vabeer', 'flint'];
+    const devices = ['basalt', 'garnet', 'quartz', 'opal', 'geode', 'vabeer', 'flint', 'snap'];
     for (const max of [128, 512, 4096]) {
       const r = rig(max, ...devices);
       const channels = r.get({ resource: 'ChannelList' }).data;
-      expect(channels.map((c: { channel: number }) => c.channel)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(channels.map((c: { channel: number }) => c.channel)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
       for (const [i, c] of channels.entries()) {
         expect(c.programTitle).toBe(deviceEntry(devices[i])!.presets![0].name);
         const [ctrl, prog] = c.links;

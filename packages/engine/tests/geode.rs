@@ -554,7 +554,7 @@ fn a_note_played_again_never_clicks_and_a_slice_ends_in_silence() {
 }
 
 #[test]
-fn the_hourglass_holds_the_sound() {
+fn freeze_holds_the_sound() {
     // a tape that climbs: frozen, a held note stays where it was; flowing, it moves on. Frozen, it never runs out.
     let fs = 48_000.0;
     let mut ph = 0.0f32;

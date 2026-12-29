@@ -3,36 +3,43 @@
 **This file says only what is true now. Keep it under about 100 lines:** when something is finished, move its notes to
 [HISTORY.md](HISTORY.md) and rewrite this page, don't stack a new section on top.
 
-## Now (2026-12-24)
+## Now (2026-12-29)
 Roadmap ([PLAN.md](PLAN.md)): steps 1 and 2 are done, **step 3 (new instruments built against the contract, #33)** is
-under way. `main` has everything up to PR #46:
+under way. `main` has everything up to PR #47:
 - **VA_BEER** (#42), the first instrument of step 3: `docs/VABEER.md`.
 - **Flint and the Piano roll** (#41, #43, #44): Piano roll settings behind ⚙, drum grid tools, select / copy / paste,
   swap an instrument for another, EQ / Filter / Crunch / Bit per Flint pad.
 - **Sound review** (#45): the mix can't clip (`engine/src/master.rs`), the low end works as a band (`lowend.rs`),
   sidechain on every Mixer strip (`duck.rs`). `npm run sound` (`tools/sound/`) renders a test song offline and measures it.
-
 - **Sweep** (#46): short notes, `npm run ship` and `npm test` fixed, nine bugs from a code review of #43–#45.
+- **Geode, hands on** (#47): objects to grab in the room instead of piano keys, and a rebuilt grain engine. Old songs with a
+  Geode sound different (in tune, louder). Merged without a listen: the sound is not judged by ear yet.
 
-**On branch `geode-room` (not merged): Geode, hands on.** No piano keys: hold Mica and she sings, drag the film strip to
-scrub. New things to grab: a grandfather clock (tape speed in semitones) with a pendulum (wobble), an hourglass (freeze,
-grain size), a plant (density, spread), a jar of fireflies (octave shimmer). The grain engine was rebuilt: grains play
-whole octaves only (at rest they were a semitone sharp), uneven onsets, a movable window, equal-power pan, none dropped in
-dense chords, no fold-back on high notes, no clicks on a repeated note, and every tape comes in at about the same level.
-**Old songs with a Geode sound different (in tune, louder).** Four new presets.
+**In progress: SNAP** (working name), a chords / keys / plucks synth in a dark greenhouse, VA_BEER's sibling. Built whole on branch
+`snap-synth` (draft PR #49, on top of #48): engine, greenhouse face, seventeen sounds, MIDI map, manual, tests. First listen went well;
+then a well (reverb), two envelopes and two LFOs (snails, crickets) and ⋯ on what opens (contract `P10`, VA_BEER too) were added.
+What each object does and what is left: `docs/SNAP.md`.
 
-**In progress: SNAP** (working name), a chords / keys / plucks synth in a dark greenhouse, VA_BEER's sibling. On branch
-`snap`: the mock-up `design/kit/snap.html` (look and interaction approved; the sound is too limited) and the sound plan
-`docs/SNAP.md` (three steps).
+**In progress: MIDI** (branch `midi`, draft PR #48): a phone or controller plays the instruments (instrument n = channel n) and
+gets their current values when it asks. The map and the phone's rules: `docs/MIDI.md`. The maintainer's phone app is
+adapted separately (`docs/midi-ci-example.json` is its test exchange). Not tried yet: the real phone, Firefox, and
+recording a controller's knob moves (Rec + Play) in the browser.
+
+**In progress: the application** (in draft PR #49 with SNAP, on top of #48): `apps/desktop`, the studio as an Electron
+app (`PLAN.md` → Direction). It opens, keeps songs as files and survives a power cut. Geode's tapes are still in the app's own
+browser storage, not beside the songs. It speaks native MIDI 2.0 on Linux (`docs/MIDI.md` → MIDI 2.0 messages), tested with
+pretend controllers only: no real MIDI 2.0 device has been tried. Every new instrument needs its MIDI map (contract `P9`).
 
 ## Next
-1. The maintainer's go, or changes, for step 1 of `docs/SNAP.md`. It is done in the mock-up first, then in the engine.
+1. SNAP: the maintainer tries the well, the snails and the crickets; then tuning, and its real name.
 2. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
 
 ## Waiting on the maintainer
+- **The application:** a try on the real screen with real sound (`npm run app`); the notes of the other project, for the controller.
+- **MIDI (#48):** a try with the real phone; a look at the new ☰ → MIDI menu.
 - **Sound:** where the glue and low-end switches go (Mixer master strip or ☰); whether to add a compressor effect;
   preset levels.
-- **Listening:** Quartz; Geode's new grains and room (`geode-room`).
+- **Listening:** Quartz; Geode's new grains and room (#47), once there are speakers or headphones.
 - **Geode:** rings for Mica's voice only, with grains on the memory wall and as sparks (proposed); ideas for the other pop-ups.
 - **Manual:** should its pictures be framed like the studio's panels?
 - **Touch screens:** full size is Tab or a double-click. Is that enough?
