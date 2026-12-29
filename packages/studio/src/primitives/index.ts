@@ -12,3 +12,4 @@ export { noteName } from './Keys';
 export { pointerSpace, type Space, type PointerXY } from './space';
 export { trigger, peak, fitGain, nextGain, traceY, type TraceFit } from './trace';
 export type * from './types';
+export * from './scene';

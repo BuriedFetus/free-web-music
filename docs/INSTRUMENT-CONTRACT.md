@@ -41,6 +41,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **G8** | **Playing together.** Parameter changes, presence (who touches which control), other people's held keys and automation recording go through the store and the host. The instrument only calls `store.setParam` and `host.touch` / `host.paramChanged`. | ✅ `useDeviceSync`, `DeviceHost` |
 | **G9** | **Looks.** Themes, skins and each person's look (`docs/THEMING.md`, `docs/LOOKS.md`) restyle the instrument through its tokens, without the instrument doing anything. | ✅ |
 | **G10** | **The UI rules** (`docs/UI-RULES.md`) hold for every instrument, and the checker (#24) says so automatically: no dead space, no stray text, nothing cut off, at 1024×768, a big monitor and a small panel. | 🟡 `?e2e=check` (apps/harness/src/e2e.ts `runCheck`): G1, N1, N4 and G2 for every instrument of the registry (the list comes from `LIBRARY`, so a new instrument is checked without touching the checker, 2026-12-15) in a small panel and at full size, any screen size; FIT (Fit did not hit its 0.2 floor: at the floor the face fit at no scale and something was crushed, 2026-12-15); G2 (the badge's corner) also for every view (Song arrangement, Piano roll, Mixer, Effects, Scope, Library), small and full size with the back chip; proves itself on planted mistakes. All pass at 1024×768 and 1920×1080. Not yet: G1 / N1 / N4 for the views, contrast |
+| **G11** | **It is smooth on a small computer.** A moving face is drawn by the core's loop, `createScene`: the processor draws, the graphics chip shows one finished picture, what stands still is kept (`still`), and the face gets at most about 45% of the page's time, so knobs and clicks never wait. | 🟡 `primitives/scene.ts`, used by VA_BEER (2026-12-29); Geode's room still has its own loop. `npm run speed -w apps/desktop -- <id>` measures any instrument, small and full size, on the computer's own graphics chip |
 
 ## The instrument may not
 
@@ -55,6 +56,7 @@ or with a stop-gap (🟡), or doesn't keep it yet (❌), and which issue builds 
 | **N7** | **Do networking or keep data itself.** No fetch or sockets. Song data (sounds, tapes) lives in the store or comes from the host (like Geode's tape, `host.geode`). A per-browser view setting (which neck view, a zoom) is kept by the core for it, not by the instrument calling `localStorage` itself. | The core never does networking; the host owns sync and storage; one place keeps view settings, so they can be reset and checked. |
 | **N8** | **Smooth or animate past a limit.** Animation may ease *inside* a bound, never cross it (zoom out at once, ease only zooming in). | The Scope wave, 2026-11-29 (`docs/LESSONS.md`). |
 | **N9** | **Copy someone else's instrument.** Our own names (minerals), art and layouts. | CLAUDE.md, "Our own designs only". |
+| **N10** | **Run its own drawing loop.** No `requestAnimationFrame` or `setInterval` in an instrument: a moving face goes through `createScene` (`G11`), moves by the time that passed (never a step per picture) and puts what stands still in `still`. | VA_BEER ran at 5 to 12 pictures a second on the Raspberry Pi (`docs/LESSONS.md`, 2026-12-29; the maintainer's rule). A test named **N10** fails for a new instrument with its own loop. |
 
 ## Known breaks today
 
@@ -96,8 +98,10 @@ Found while porting VA_BEER (2026-12-15, the first case of #33):
 5. Run the checker (`?e2e=check`, at 1024×768 and 1920×1080) and the tests (#25). They report by clause code. When they pass, the instrument keeps
    every promise above, with no review round needed for them; the review is for taste (does it sound and look
    good), not for "does it fit".
+6. Measure it on the Raspberry Pi (`G11`): `npm run speed -w apps/desktop -- <id>`. It must say PASS at both sizes: the page at 50 or more
+   pictures a second, the face at 24 or more, while it plays a six-note chord.
 
-A face drawn on a canvas (Geode's room, VA_BEER's bar) draws in its own pixels at its preferred shape, reads the
+A face drawn on a canvas (Geode's room, VA_BEER's bar) is a `createScene` (`G11`, `N10`), draws in its own pixels at its preferred shape, reads the
 pointer with `pointerSpace` (`G7`), takes every colour from its tokens (`N6`), keeps its pop-ups inside its box
 (`N1`) and names the part under the pointer with `showRegionTip`. It draws no control where the badge is (VA_BEER asks for
 that corner in its own pixels: `keepOut` in `devices/vabeer/VaBeer.tsx`). If its drawing has a fixed shape, it

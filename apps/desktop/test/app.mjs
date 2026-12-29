@@ -7,10 +7,11 @@ import { resolve } from 'node:path';
 const electron = createRequire(import.meta.url)('electron');
 const root = resolve(import.meta.dirname, '..');
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-export function application(home, midi, problem) {
+/** `gpu`: draw with the computer's own graphics chip (to measure speed). */
+export function application(home, midi, problem, gpu = false) {
   let child = null;
   async function start() {
-    child = spawn(process.env.FWM_APP || electron, [...(process.env.FWM_APP ? [] : [root]), `--home=${home}`, `--midi-test=${midi}`, '--ozone-platform=headless', '--disable-gpu', '--mute-audio', '--remote-debugging-port=0'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined } });
+    child = spawn(process.env.FWM_APP || electron, [...(process.env.FWM_APP ? [] : [root]), `--home=${home}`, `--midi-test=${midi}`, '--ozone-platform=headless', ...(gpu ? ['--ignore-gpu-blocklist', '--use-gl=angle', '--use-angle=gles-egl', '--enable-gpu-rasterization'] : ['--disable-gpu']), '--mute-audio', '--remote-debugging-port=0'], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, ELECTRON_RUN_AS_NODE: undefined } });
     let log = '';
     const port = await new Promise((done, fail) => {
       child.stderr.on('data', (d) => {

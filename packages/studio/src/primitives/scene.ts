@@ -1,0 +1,101 @@
+// A moving picture on a canvas (an instrument's face), smooth on a small computer: contract G11 / N10, docs/LESSONS.md.
+// It owns the drawing loop, so an instrument only says how one picture looks:
+// - the processor draws on a hidden sheet and the graphics chip shows it as one picture. A Raspberry Pi's chip is slow at
+//   many small lines and at every shadowBlur, and fast at showing a picture (2026-12-29: VA_BEER 12 → 30 a second);
+// - `still`: what does not move is kept as a picture until its values change;
+// - the scene gets at most about 45% of the page's time. Past that it shows fewer pictures, so knobs and clicks never wait.
+
+export interface SceneOptions {
+  /** The scene's own width; its pixels are the canvas's at any size (contract G1). */
+  width: number;
+  /** Draw one picture. Move things by the time that passed (`now`, ms), never by a step per picture: the rate changes. */
+  draw(g: CanvasRenderingContext2D, now: number): void;
+  /** True for a picture on show only (the manual): twice a second is enough. */
+  calm?(): boolean;
+}
+export interface Scene {
+  /** Screen pixels per scene pixel, now. */
+  scale(): number;
+  /**
+   * Something that rarely moves. Drawn as always while its `key` changes, then kept as a picture until it changes again.
+   * `key` holds every value `paint` uses, colours included. `x, y, w, h`: all it can touch, without its glow.
+   * With `alpha` it is always kept, and shown that strongly.
+   */
+  still(name: string, key: string, x: number, y: number, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, alpha?: number): void;
+  destroy(): void;
+}
+
+/** Room for a glow around a kept picture. Glows are in screen pixels, whatever the scale. */
+const GLOW = 18;
+const SHARE = 0.45;
+/** Show every how many-th screen frame, when one picture costs `cost` ms? `now`: what it is (it changes back late, so it does not flicker). */
+export function paceOf(cost: number, now: number): number {
+  const need = cost / SHARE / 16.7;
+  return need > now || need < now - 1.25 ? Math.max(1, Math.min(4, Math.ceil(need))) : now;
+}
+
+export function createScene(cv: HTMLCanvasElement, o: SceneOptions): Scene {
+  const out = cv.getContext('2d');
+  const sheet = document.createElement('canvas');
+  const main = out && sheet.getContext('2d', { willReadFrequently: true }); // null in jsdom: nothing is drawn
+  const kept = new Map<string, { key: string; pic: HTMLCanvasElement | null; ok: boolean }>();
+  const scale = () => sheet.width / o.width;
+  let raf = 0, last = -Infinity, cost = 0, every = 1, turn = 0, count = 0;
+
+  /** The canvas's own resolution follows its size on screen (drawing only: the layout stays in scene pixels). */
+  const size = () => {
+    const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+    const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = sheet.width = w;
+      cv.height = sheet.height = h;
+    }
+  };
+  const loop = (now: number) => {
+    raf = requestAnimationFrame(loop);
+    const calm = !!o.calm?.();
+    if (calm ? now - last < 500 : ++turn % every) return;
+    last = now;
+    if (!main || !out) return;
+    const t = performance.now();
+    if (calm || count++ % 8 === 0) size(); // (reads the page's layout)
+    main.setTransform(scale(), 0, 0, scale(), 0, 0);
+    o.draw(main, now);
+    out.drawImage(sheet, 0, 0);
+    cost += (Math.min(performance.now() - t, 60) - cost) * 0.1;
+    every = paceOf(cost, every);
+  };
+  raf = requestAnimationFrame(loop);
+
+  return {
+    scale,
+    still(name, key, x, y, w, h, paint, alpha = 1) {
+      if (!main) return;
+      const k = scale(), id = `${key}|${sheet.width}`;
+      let p = kept.get(name);
+      if (!p) kept.set(name, (p = { key: '', pic: null, ok: false }));
+      if (p.key !== id) {
+        p.key = id;
+        p.ok = false;
+        if (alpha === 1) return paint(main); // it may be moving: keep it only when the next picture has it unchanged
+      }
+      const dx = Math.max(0, Math.floor(x * k - GLOW)), dy = Math.max(0, Math.floor(y * k - GLOW));
+      const pic = (p.pic ??= document.createElement('canvas'));
+      if (!p.ok) {
+        pic.width = Math.max(1, Math.min(sheet.width, Math.ceil((x + w) * k + GLOW)) - dx);
+        pic.height = Math.max(1, Math.min(sheet.height, Math.ceil((y + h) * k + GLOW)) - dy);
+        const g = pic.getContext('2d', { willReadFrequently: true })!;
+        g.setTransform(k, 0, 0, k, -dx, -dy);
+        paint(g);
+        p.ok = true;
+      }
+      main.save();
+      main.setTransform(1, 0, 0, 1, 0, 0);
+      main.shadowBlur = 0;
+      main.globalAlpha = alpha;
+      main.drawImage(pic, dx, dy);
+      main.restore();
+    },
+    destroy: () => cancelAnimationFrame(raf),
+  };
+}

@@ -3,6 +3,20 @@
 What building this studio with an AI agent taught us, newest first. Each lesson says what happened, the rule we took
 from it, and where that rule now lives. Read this before planning new work.
 
+## 2026-12-29: A moving face must be drawn for the smallest computer
+
+**What happened.** VA_BEER ran at 12 pictures a second in a small panel and under 5 at full size on the Raspberry Pi 5, in
+the browser and in the application alike. Nobody had measured it there. It was not the sound: the bar drew about 280 glowing
+strokes for every picture, 60 times a second, most of them for things that never move. The Pi's graphics chip is slow at many
+small lines and at every `shadowBlur`, and fast at showing one finished picture. Taking the glow away only got it to 29.
+**What fixed it, with the same look** (compared pixel by pixel): the processor draws on a hidden canvas
+(`willReadFrequently`) and the chip shows it with one `drawImage`; what stands still is kept as a picture; the scene has a time
+limit and shows fewer pictures instead of making knobs wait. Now 30 at both sizes. A dead end: making the *visible* canvas
+`willReadFrequently`; showing it then costs more than drawing it.
+**The rule.** An instrument never runs its own drawing loop: it uses `createScene` (`primitives/scene.ts`), and is measured on
+the Pi before it is shown. Contract `G11` and `N10`; a test fails for a new instrument with its own loop;
+`npm run speed -w apps/desktop -- <id>` measures it.
+
 ## 2026-11-30: Measure, don't guess a size
 
 **What happened.** Every view kept the panel's badge corner free with a fixed guess of its width (52 px, or 170 px
@@ -75,12 +89,3 @@ Basalt's sections, and the fitting code measured with the previous view's scale,
 at different sizes depending on what was shown before.
 **The rule.** When a change has an unexpected effect, find why before shipping, and write the cause down (issue
 #11). An instrument in a panel is scaled, never reflowed (`docs/UI-RULES.md` rule 5).
-
-## A face drawn on a canvas must be measured on the Raspberry Pi (VA_BEER, 2026-12-29)
-VA_BEER ran at 12 frames a second in a small panel and under 5 at full size on the Pi 5, in the browser and in the
-application alike. Not the sound: the Pi's graphics chip is slow at many small lines and at every `shadowBlur` (about 280
-glowing strokes a frame), and fast at showing one finished picture. What fixed it, without changing the look:
-- draw on a hidden canvas with `willReadFrequently` (the processor draws), then one `drawImage` onto the visible one;
-- keep what does not move as a picture (`still()` in `devices/vabeer/scene.ts`), redrawn only when its values change;
-- `pace()`: the scene may use about 45% of the page's time; past that it skips frames, so knobs and clicks never wait.
-Making the visible canvas itself `willReadFrequently` does not work: showing it then costs more than drawing it.

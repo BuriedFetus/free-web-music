@@ -6,6 +6,7 @@
 //
 // The scene draws in its own 1600 × 900 pixels; the core scales the face (contract G1) and the pointer is read in
 // those pixels (G7). Colours are the --dev-vabeer-* tokens (skins/vabeer.css), the font is --fwm-font-ui (N6).
+import { createScene } from '../../primitives/scene';
 import { pointerSpace } from '../../primitives/space';
 import type { Bar, BarIO } from './bar-types';
 
@@ -13,11 +14,7 @@ export const W = 1600, H = 900;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 export function createBar(cv: HTMLCanvasElement, io: BarIO): Bar {
-const out = cv.getContext('2d');
-// The lines are drawn by the processor into a picture of their own, and the graphics chip only shows it: on a
-// Raspberry Pi the chip needs 80 ms for the scene's few hundred glowing lines (measured 2026-12-29).
-const sheet = document.createElement('canvas');
-let ctx = out && sheet.getContext('2d', { willReadFrequently: true });
+let ctx = null; // the picture being drawn: primitives/scene.ts hands it over
 let FONT = 'sans-serif';
 const PAL = {};
 /** The skin's colours, read from the tokens (a look or skin may change them: read again every 120 frames). */
@@ -81,22 +78,9 @@ const mixCol = (a, b, t) => { const h = (c, i) => parseInt(c.slice(1 + i * 2, 3 
 const merged = () => { const x = clamp(2 * S.dist - 1); return x * x * (3 - 2 * x); };
 const sideCol = (i) => C[i ? 'right' : 'left'];
 
-/** Something that rarely moves: drawn as always while its `key` changes, then kept as a picture until it changes again.
-    `x, y, w, h`: all it can touch, without its glow. `key` holds every value `paint` uses (colours and size are added). */
-const kept = {};
+/** Something that rarely moves, kept as a picture while `key` (every value `paint` uses) stays the same. */
 function still(name, key, x, y, w, h, paint, alpha = 1) {
-  const sc = sheet.width / W, o = (kept[name] ||= { key: '', pic: null, ok: false }), id = `${key}|${sheet.width}|${look}`;
-  if (o.key !== id) { o.key = id; o.ok = false; if (alpha === 1) { paint(); return; } }
-  const m = 18, dx = Math.max(0, Math.floor(x * sc - m)), dy = Math.max(0, Math.floor(y * sc - m)); // the glow is in screen pixels
-  if (!o.ok) {
-    o.pic ||= document.createElement('canvas');
-    o.pic.width = Math.max(1, Math.min(sheet.width, Math.ceil((x + w) * sc + m)) - dx); o.pic.height = Math.max(1, Math.min(sheet.height, Math.ceil((y + h) * sc + m)) - dy);
-    const main = ctx;
-    ctx = o.pic.getContext('2d', { willReadFrequently: true });
-    try { ctx.setTransform(sc, 0, 0, sc, -dx, -dy); paint(); } finally { ctx = main; }
-    o.ok = true;
-  }
-  ctx.save(); plain(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.drawImage(o.pic, dx, dy); ctx.restore();
+  scene.still(name, `${key}|${look}`, x, y, w, h, (g) => { const was = ctx; ctx = g; try { paint(); } finally { ctx = was; } }, alpha);
 }
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
@@ -128,7 +112,6 @@ function draw(now) {
   const k = 1 - Math.exp(-dt * 18);
   for (const key of ['amp', 'amp2', 'foam', 'blush', 'lamp']) anim[key] += (viz[key] - anim[key]) * k;
   anim.sw[0] += (viz.sw[0] - anim.sw[0]) * k; anim.sw[1] += (viz.sw[1] - anim.sw[1]) * k;
-  const sc = sheet.width / W; ctx.setTransform(sc, 0, 0, sc, 0, 0);
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   hits = []; anchors = {}; labelRects = [];
   if (frames % 8 === 1 || drag) placeBoard(); // (reads the page's layout)
@@ -785,31 +768,8 @@ function tileIcon(c, id) {
   }
 }
 const spotsOut = spots;
-let raf = 0, alive = true;
-/** The bar's share of the page's time stays under about 45%, on any computer: when a frame costs more, it draws every
-    2nd (3rd, 4th) one, so the knobs, the other panels and the pointer never wait for the picture. */
-let cost = 0, every = 1, turn = 0;
-function pace(ms) {
-  cost += (Math.min(ms, 60) - cost) * 0.1;
-  const need = cost / 0.45 / 16.7;
-  if (need > every || need < every - 1.25) every = Math.max(1, Math.min(4, Math.ceil(need)));
-}
-const loop = (now) => {
-  if (!alive) return;
-  raf = requestAnimationFrame(loop);
-  if (io.still() ? now - (anim.lastDraw || 0) < 500 : ++turn % every) return;
-  anim.lastDraw = now;
-  if (!ctx) return; // no 2D canvas (jsdom, a lost context): nothing to draw on
-  const t = performance.now();
-  if (io.still() || frames % 8 === 0) size();
-  draw(now);
-  out.drawImage(sheet, 0, 0);
-  pace(performance.now() - t);
-};
-/** The canvas's own resolution follows its size on screen (drawing only: the layout stays in bar pixels). */
-function size() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d)); if (cv.width !== w || cv.height !== h) { cv.width = sheet.width = w; cv.height = sheet.height = h; } }
 readPal();
-raf = requestAnimationFrame(loop);
+const scene = createScene(cv, { width: W, calm: () => io.still(), draw: (g, now) => { ctx = g; draw(now); } });
 return {
   spots: spotsOut,
   labels: () => labelRects,
@@ -819,7 +779,7 @@ return {
   tileIcon,
   hitAt: (x, y) => { const h = hitAt({ x, y }); return h ? { tip: h.tip, targets: h.targets } : null; },
   destroy() {
-    alive = false; cancelAnimationFrame(raf);
+    scene.destroy();
     cv.removeEventListener('pointerdown', onDown); cv.removeEventListener('pointermove', onMove); cv.removeEventListener('pointerup', onUp);
     cv.removeEventListener('pointercancel', onUp); cv.removeEventListener('pointerleave', onLeave); cv.removeEventListener('dblclick', onDbl);
   },
