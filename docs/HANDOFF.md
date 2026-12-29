@@ -20,8 +20,8 @@ under way. `main` has everything up to PR #47:
 then a well (reverb), two envelopes and two LFOs (snails, crickets) and ⋯ on what opens (contract `P10`, VA_BEER too) were added.
 What each object does and what is left: `docs/SNAP.md`.
 
-**In progress: Vitriol**, an acid bassline synth in a night laboratory. Built whole on branch `vitriol` (on top of `snap-synth`, not
-pushed): engine, face, twelve sounds, MIDI map, manual, tests. Its sixteen test tubes are the open pattern's own notes. Nobody has
+**In progress: Vitriol**, an acid bassline synth in a night laboratory. Built whole on branch `vitriol` (draft PR, on top
+of #49): engine, face, twelve sounds, MIDI map, manual, tests. Its sixteen test tubes are the open pattern's own notes. Nobody has
 heard it yet. Everything about it: `docs/VITRIOL.md`. SNAP and Vitriol now share their drawing pens (`primitives/pens.ts`), the pop-up's
 place (`primitives/useBeside.ts`) and their LFO (`dsp/song_lfo.rs`).
 
