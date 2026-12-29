@@ -89,7 +89,7 @@ The core does no networking. The host owns providers, persistence and storage.
   browsers have no native MIDI 2.0 messages; the application has them (Linux). Numbers in `docs/MIDI.md` never change once given.
 - **Budget:** 2.67 ms per 128-sample block; no allocation on the audio thread. Silence stays silent: no effect or
   instrument makes noise without a note.
-- **Design:** KORG Gadget's *feel* only, our own names and art. Devices are named after minerals (VA_BEER is the exception).
+- **Design:** KORG Gadget's *feel* only, our own names and art. Devices are named after minerals (VA_BEER is the exception; SNAP is a working name).
 
 ## Roadmap (2026-11-29): the core first, so the studio can grow without breaking
 The goal is many instruments, eventually AI-generated (VST-like), with nobody reviewing each one's layout. So the
@@ -100,7 +100,7 @@ milestones):
 |---|---|---|
 | 1 | **Core guarantees: a new instrument can't break the UI** | the instrument contract (#32, `docs/INSTRUMENT-CONTRACT.md`) ✅, safe building blocks (#31, `primitives/space.ts`, `primitives/trace.ts`) ✅, the instrument shell (#12, `devices/Shell.tsx`) ✅, an automatic checker every instrument must pass (#24, `?e2e=check`) ✅ for instruments, tests in line (#25) ✅. ✅ merged (PR #37) |
 | 2 | UI revamp: the instrument is the star | ✅ review rounds 9–11 (#21–#23) and the designer decisions (#16–#20), merged (PR #39, 2026-12-01); the Piano roll's ⚙ and help text (#14, #15) in PR #41 |
-| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33). VA_BEER ✅ (PR #42), SNAP in progress |
+| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33). VA_BEER ✅ (PR #42), SNAP built (branch `snap-synth`), waiting for the maintainer's ears |
 | 4 | Hardware screen 800×480 (later) | #27, once the feature set is final |
 
 No new instruments or big features before step 1 is done. Bugs found meanwhile are fixed by the core when they
@@ -135,7 +135,7 @@ Finished checklists, with the details of each build: [HISTORY.md](HISTORY.md), p
 | Phase | Status |
 |---|---|
 | 0 Design and tech tests · 1 Engine and Basalt · 2 Shared project · 3 Sequencer, songs, Flint · 4 Playing together | ✅ done |
-| 5 More instruments: Garnet, Opal, Quartz, Geode, VA_BEER | ✅ built; SNAP is next |
+| 5 More instruments: Garnet, Opal, Quartz, Geode, VA_BEER | ✅ built; SNAP built, not merged |
 | 6 Mixer and song arrangement | ✅ done |
 | 7 Effects and routing | ✅ Reverb, Delay, sends, effects chain, Lo-fi, Low-pass, sidechain, master stage. Open: insert effects per instrument, routing view, global modulators |
 | 8 Hand-off package and integration guide for the friend's app | open |

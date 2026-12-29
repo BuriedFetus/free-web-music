@@ -561,3 +561,53 @@ Presets (Program Change): 0 Basement · 1 Chrome · 2 Static · 3 Dusty · 4 Fou
 | 104 | 79 | `p8.bit` | Bit | pad8 | 0 to 100 % | 0 |
 | 105 | 80 | `accent` | Accent | out | 0 to 100 % | 77 |
 | 3 | 81 | `lvl` | Level | out | 0 to 100 % | 102 |
+
+### 7. SNAP (`snap`)
+
+42 parameters. 
+Presets (Program Change): 0 Midnight snap · 1 Slug trap keys · 2 Spore choir · 3 Moon moss · 4 Rotten stabs · 5 Firefly arp · 6 Glass pitcher · 7 Tine garden · 8 Midnight bells · 9 Carnivore · 10 Dew strings · 11 One finger, late · 12 Moth harp · 13 Rain on the roof
+
+| CC | NRPN | id | Name | Section | Values | Default CC |
+|---|---|---|---|---|---|---|
+| 2 | 0 | `plant` | Plant | plant | 32 = Flytrap, 96 = Pitcher | 32 |
+| 4 | 1 | `wave` | Pitcher wave | plant | 8 = Saw, 24 = Square, 40 = Pulse, 56 = Double, 72 = Half, 88 = Reso saw, 104 = Reso tri, 120 = Reso trap | 8 |
+| 8 | 2 | `tone` | Tone | plant | 0 to 100 % | 79 |
+| 9 | 3 | `thick` | Thick | plant | 0 to 100 % | 45 |
+| 12 | 4 | `sub` | Sub | plant | 0 to 100 % | 38 |
+| 13 | 5 | `air` | Air | plant | 0 to 100 % | 0 |
+| 14 | 6 | `bite` | Snap | plant | 0 to 100 % | 64 |
+| 74 | 7 | `cut` | Cutoff | filter | 80 to 16000 Hz (exp) | 64 |
+| 71 | 8 | `res` | Reso | filter | 0 to 100 % | 26 |
+| 15 | 9 | `fenv` | Env | filter | 0 to 100 % | 70 |
+| 16 | 10 | `fdec` | Env decay | filter | 20 to 4000 ms (exp) | 58 |
+| 17 | 11 | `breath` | Breath | filter | 0 to 100 % | 13 |
+| 18 | 12 | `brate` | Breath rate | filter | 0.05 to 8 Hz (exp) | 45 |
+| 73 | 13 | `atk` | Attack | amp | 1 to 3000 ms (exp) | 17 |
+| 75 | 14 | `dec` | Decay | amp | 20 to 5000 ms (exp) | 67 |
+| 79 | 15 | `sus` | Sustain | amp | 0 to 100 % | 19 |
+| 72 | 16 | `rel` | Release | amp | 20 to 6000 ms (exp) | 58 |
+| 19 | 17 | `drift` | Drift | garden | 0 to 100 % | 38 |
+| 20 | 18 | `vib` | Vibrato | garden | 0 to 100 % | 13 |
+| 21 | 19 | `heat` | Drive | garden | 0 to 100 % | 32 |
+| 22 | 20 | `chorus` | Chorus | garden | 16 = Off, 48 = I, 80 = II, 112 = I+II | 48 |
+| 23 | 21 | `spores` | Spores | garden | 0 to 100 % | 58 |
+| 24 | 22 | `width` | Width | garden | 0 to 100 % | 77 |
+| 25 | 23 | `fog` | Tape age | garden | 0 to 100 % | 19 |
+| 26 | 24 | `drip` | Echo | echo | 0 to 100 % | 26 |
+| 27 | 25 | `dtime` | Echo time | echo | 9 = 1/16, 27 = 1/8 T, 45 = 1/8, 64 = 1/8 ., 82 = 1/4, 100 = 1/4 ., 118 = 1/2 | 64 |
+| 28 | 26 | `dfb` | Repeats | echo | 0 to 100 % | 51 |
+| 29 | 27 | `bloom` | Bloom | bloom | 0 to 100 % | 19 |
+| 30 | 28 | `bring` | Ring | bloom | 300 to 8000 ms (exp) | 77 |
+| 31 | 29 | `btune` | Bloom tuning | bloom | 21 = Chord, 64 = Fifths, 106 = Octaves | 21 |
+| 33 | 30 | `chord` | Seed jar | chords | 9 = Single, 27 = Major, 45 = Minor, 64 = 7th, 82 = Sus 4, 100 = Add 9, 118 = Minor 7th | 9 |
+| 34 | 31 | `voicing` | Voicing | chords | 21 = Close, 64 = Open, 106 = Wide | 21 |
+| 35 | 32 | `lead` | Smooth changes | chords | 32 = Off, 96 = On | 96 |
+| 36 | 33 | `strum` | Strum | chords | 0 to 100 % | 15 |
+| 37 | 34 | `arp` | Arpeggiator | arp | 32 = Off, 96 = On | 32 |
+| 39 | 35 | `mode` | Arp path | arp | 16 = Up, 48 = Down, 80 = Random, 112 = Order | 16 |
+| 40 | 36 | `rate` | Arp rate | arp | 16 = 1/8, 48 = 1/16, 80 = 1/16 T, 112 = 1/32 | 48 |
+| 41 | 37 | `oct` | Arp octaves | arp | 21 = 1, 64 = 2, 106 = 3 | 21 |
+| 42 | 38 | `gate` | Arp gate | arp | 0 to 100 % | 64 |
+| 43 | 39 | `hold` | Arp hold | arp | 32 = Off, 96 = On | 32 |
+| 44 | 40 | `lowcut` | Low cut | out | 20 to 400 Hz (exp) | 73 |
+| 3 | 41 | `lvl` | Level | out | 0 to 100 % | 89 |

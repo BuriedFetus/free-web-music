@@ -1,0 +1,503 @@
+{
+  "id": "snap",
+  "name": "SNAP",
+  "kind": "instrument",
+  "version": 1,
+  "voices": 10,
+  "description": "Chords, keys and plucks in a night greenhouse: two plants (Flytrap = analog polysynth, Pitcher = phase distortion), a snap at every note, seed-jar chords with voice leading, strum, arpeggiator, chorus, tape age, sympathetic strings and a dripping echo.",
+  "modSources": [],
+  "notes": {
+    "values": "Every param is stored normalised 0..1 (enums as their index). lin = min + v*(max-min); exp = min*(max/min)^v.",
+    "voices": "Ten voices. A re-pressed note takes its own voice back; otherwise a free voice, else the oldest released, else the oldest.",
+    "sync": "The arpeggiator and the echo follow the tempo. While the song plays, the arpeggiator is on its grid."
+  },
+  "params": [
+    {
+      "id": "plant",
+      "label": "Plant",
+      "section": "plant",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Flytrap",
+        "Pitcher"
+      ]
+    },
+    {
+      "id": "wave",
+      "label": "Pitcher wave",
+      "section": "plant",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Saw",
+        "Square",
+        "Pulse",
+        "Double",
+        "Half",
+        "Reso saw",
+        "Reso tri",
+        "Reso trap"
+      ]
+    },
+    {
+      "id": "tone",
+      "label": "Tone",
+      "section": "plant",
+      "type": "float",
+      "default": 0.62,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "thick",
+      "label": "Thick",
+      "section": "plant",
+      "type": "float",
+      "default": 0.35,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "sub",
+      "label": "Sub",
+      "section": "plant",
+      "type": "float",
+      "default": 0.3,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "air",
+      "label": "Air",
+      "section": "plant",
+      "type": "float",
+      "default": 0,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "bite",
+      "label": "Snap",
+      "section": "plant",
+      "type": "float",
+      "default": 0.5,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "cut",
+      "label": "Cutoff",
+      "section": "filter",
+      "type": "float",
+      "default": 0.5,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 80,
+      "max": 16000
+    },
+    {
+      "id": "res",
+      "label": "Reso",
+      "section": "filter",
+      "type": "float",
+      "default": 0.2,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "fenv",
+      "label": "Env",
+      "section": "filter",
+      "type": "float",
+      "default": 0.55,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "fdec",
+      "label": "Env decay",
+      "section": "filter",
+      "type": "float",
+      "default": 0.45,
+      "unit": "ms",
+      "map": "exp",
+      "min": 20,
+      "max": 4000
+    },
+    {
+      "id": "breath",
+      "label": "Breath",
+      "section": "filter",
+      "type": "float",
+      "default": 0.1,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "brate",
+      "label": "Breath rate",
+      "section": "filter",
+      "type": "float",
+      "default": 0.35,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 0.05,
+      "max": 8
+    },
+    {
+      "id": "atk",
+      "label": "Attack",
+      "section": "amp",
+      "type": "float",
+      "default": 0.13,
+      "unit": "ms",
+      "map": "exp",
+      "min": 1,
+      "max": 3000
+    },
+    {
+      "id": "dec",
+      "label": "Decay",
+      "section": "amp",
+      "type": "float",
+      "default": 0.52,
+      "unit": "ms",
+      "map": "exp",
+      "min": 20,
+      "max": 5000
+    },
+    {
+      "id": "sus",
+      "label": "Sustain",
+      "section": "amp",
+      "type": "float",
+      "default": 0.15,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "rel",
+      "label": "Release",
+      "section": "amp",
+      "type": "float",
+      "default": 0.45,
+      "unit": "ms",
+      "map": "exp",
+      "min": 20,
+      "max": 6000
+    },
+    {
+      "id": "drift",
+      "label": "Drift",
+      "section": "garden",
+      "type": "float",
+      "default": 0.3,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "vib",
+      "label": "Vibrato",
+      "section": "garden",
+      "type": "float",
+      "default": 0.1,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "heat",
+      "label": "Drive",
+      "section": "garden",
+      "type": "float",
+      "default": 0.25,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "chorus",
+      "label": "Chorus",
+      "section": "garden",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Off",
+        "I",
+        "II",
+        "I+II"
+      ]
+    },
+    {
+      "id": "spores",
+      "label": "Spores",
+      "section": "garden",
+      "type": "float",
+      "default": 0.45,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "width",
+      "label": "Width",
+      "section": "garden",
+      "type": "float",
+      "default": 0.6,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "fog",
+      "label": "Tape age",
+      "section": "garden",
+      "type": "float",
+      "default": 0.15,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "drip",
+      "label": "Echo",
+      "section": "echo",
+      "type": "float",
+      "default": 0.2,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "dtime",
+      "label": "Echo time",
+      "section": "echo",
+      "type": "enum",
+      "default": 3,
+      "options": [
+        "1/16",
+        "1/8 T",
+        "1/8",
+        "1/8 .",
+        "1/4",
+        "1/4 .",
+        "1/2"
+      ]
+    },
+    {
+      "id": "dfb",
+      "label": "Repeats",
+      "section": "echo",
+      "type": "float",
+      "default": 0.4,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "bloom",
+      "label": "Bloom",
+      "section": "bloom",
+      "type": "float",
+      "default": 0.15,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "bring",
+      "label": "Ring",
+      "section": "bloom",
+      "type": "float",
+      "default": 0.6,
+      "unit": "ms",
+      "map": "exp",
+      "min": 300,
+      "max": 8000
+    },
+    {
+      "id": "btune",
+      "label": "Bloom tuning",
+      "section": "bloom",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Chord",
+        "Fifths",
+        "Octaves"
+      ]
+    },
+    {
+      "id": "chord",
+      "label": "Seed jar",
+      "section": "chords",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Single",
+        "Major",
+        "Minor",
+        "7th",
+        "Sus 4",
+        "Add 9",
+        "Minor 7th"
+      ]
+    },
+    {
+      "id": "voicing",
+      "label": "Voicing",
+      "section": "chords",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Close",
+        "Open",
+        "Wide"
+      ]
+    },
+    {
+      "id": "lead",
+      "label": "Smooth changes",
+      "section": "chords",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "id": "strum",
+      "label": "Strum",
+      "section": "chords",
+      "type": "float",
+      "default": 0.12,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "arp",
+      "label": "Arpeggiator",
+      "section": "arp",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "id": "mode",
+      "label": "Arp path",
+      "section": "arp",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Up",
+        "Down",
+        "Random",
+        "Order"
+      ]
+    },
+    {
+      "id": "rate",
+      "label": "Arp rate",
+      "section": "arp",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "1/8",
+        "1/16",
+        "1/16 T",
+        "1/32"
+      ]
+    },
+    {
+      "id": "oct",
+      "label": "Arp octaves",
+      "section": "arp",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "gate",
+      "label": "Arp gate",
+      "section": "arp",
+      "type": "float",
+      "default": 0.5,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    },
+    {
+      "id": "hold",
+      "label": "Arp hold",
+      "section": "arp",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "id": "lowcut",
+      "label": "Low cut",
+      "section": "out",
+      "type": "float",
+      "default": 0.57,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 20,
+      "max": 400
+    },
+    {
+      "id": "lvl",
+      "label": "Level",
+      "section": "out",
+      "type": "float",
+      "default": 0.7,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100
+    }
+  ]
+}

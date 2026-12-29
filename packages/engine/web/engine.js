@@ -10,7 +10,7 @@
 // The worklet and WASM files are found next to this module (`new URL(..., import.meta.url)`,
 // which Vite, webpack 5 and Rollup all understand), or under `base` if given.
 
-export const KINDS = { basalt: 1, flint: 2, garnet: 3, opal: 4, quartz: 5, geode: 6, vabeer: 7 };
+export const KINDS = { basalt: 1, flint: 2, garnet: 3, opal: 4, quartz: 5, geode: 6, vabeer: 7, snap: 8 };
 export const MOD_SOURCES = { lfo: 0, amp: 1, filt: 2, e1: 3, e2: 4, e3: 5, l1: 6, l2: 7, l3: 8 };
 /** Mixer strip settings. level: 0..1 (0.8 = 0 dB), pan: -1..1, mute: 0/1, sendA / sendB: 0..1,
  *  duckSrc: the slot this strip ducks under (-1 none), duckAmt: 0..1 (0..24 dB). */
@@ -36,20 +36,21 @@ const DEFAULT_URLS = () => ({
   quartz: new URL('./quartz.json', import.meta.url).href,
   geode: new URL('./geode.json', import.meta.url).href,
   vabeer: new URL('./vabeer.json', import.meta.url).href,
+  snap: new URL('./snap.json', import.meta.url).href,
 });
 
 export async function createEngine({ base, context, manifests } = {}) {
   const ctx = context || new AudioContext({ latencyHint: 'interactive' });
   const urls = base
     ? Object.fromEntries(
-        Object.entries({ wasm: 'fwm_engine.wasm', worklet: 'worklet.js', basalt: 'basalt.json', flint: 'flint.json', garnet: 'garnet.json', opal: 'opal.json', quartz: 'quartz.json', geode: 'geode.json', vabeer: 'vabeer.json' }).map(([k, f]) => [
+        Object.entries({ wasm: 'fwm_engine.wasm', worklet: 'worklet.js', basalt: 'basalt.json', flint: 'flint.json', garnet: 'garnet.json', opal: 'opal.json', quartz: 'quartz.json', geode: 'geode.json', vabeer: 'vabeer.json', snap: 'snap.json' }).map(([k, f]) => [
           k,
           new URL(f, new URL(base, location.href)).href,
         ]),
       )
     : DEFAULT_URLS();
   const loadManifest = async (m) => (typeof m === 'object' ? m : (await fetch(m)).json());
-  const [wasm, basalt, flint, garnet, opal, quartz, geode, vabeer] = await Promise.all([
+  const [wasm, basalt, flint, garnet, opal, quartz, geode, vabeer, snap] = await Promise.all([
     fetch(urls.wasm).then((r) => {
       if (!r.ok) throw new Error('engine wasm: HTTP ' + r.status);
       return r.arrayBuffer();
@@ -61,8 +62,9 @@ export async function createEngine({ base, context, manifests } = {}) {
     loadManifest(manifests?.quartz ?? urls.quartz),
     loadManifest(manifests?.geode ?? urls.geode),
     loadManifest(manifests?.vabeer ?? urls.vabeer),
+    loadManifest(manifests?.snap ?? urls.snap),
   ]);
-  const manifest = { basalt, flint, garnet, opal, quartz, geode, vabeer };
+  const manifest = { basalt, flint, garnet, opal, quartz, geode, vabeer, snap };
   await ctx.audioWorklet.addModule(urls.worklet);
   const node = new AudioWorkletNode(ctx, 'fwm-engine', {
     numberOfInputs: 0,

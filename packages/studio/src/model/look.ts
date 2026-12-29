@@ -144,6 +144,10 @@ const DEV_TOKENS: [string, string][] = [
   ['--dev-vabeer-tint-lo, --dev-vabeer-tint-hi, --dev-vabeer-m1, --dev-vabeer-m2, --dev-vabeer-m3, --dev-vabeer-m4, --dev-vabeer-m5, --dev-vabeer-m6', 'VA_BEER: sunglasses tint (duller, brighter); the boxes ENV 1–3 and LFO 1–3'],
   ['--dev-vabeer-lager, --dev-vabeer-stout, --dev-vabeer-ipa, --dev-vabeer-wheat, --dev-vabeer-cider, --dev-vabeer-sour, --dev-vabeer-seltzer', 'VA_BEER: the seven drinks'],
   ['--dev-vabeer-ui-hi, --dev-vabeer-panel, --dev-vabeer-edge', 'VA_BEER: a switch that is on; the dock and tiles and their edges'],
+  ['--dev-snap-bg, --dev-snap-line, --dev-snap-ink, --dev-snap-mute, --dev-snap-glass, --dev-snap-crack', 'SNAP: the night, icons, text, quiet text, the greenhouse, its cracks'],
+  ['--dev-snap-trap, --dev-snap-jaw, --dev-snap-tooth, --dev-snap-pitcher, --dev-snap-vine, --dev-snap-leaf', 'SNAP: flytraps, a plant that plays, teeth, pitchers, vines, leaves'],
+  ['--dev-snap-moon, --dev-snap-mush, --dev-snap-spore, --dev-snap-fog, --dev-snap-fly, --dev-snap-lamp, --dev-snap-beer, --dev-snap-slug, --dev-snap-jar, --dev-snap-moth, --dev-snap-water, --dev-snap-dew', 'SNAP: moon, mushrooms, puffball, fog, firefly, heat lamp, beer saucer, slugs, seed jar, moth, rain and bucket, sundew'],
+  ['--dev-snap-panel, --dev-snap-edge, --dev-snap-hi', 'SNAP: the dock and small settings, their edges, a switch that is on'],
 ];
 const AREAS: [string, string][] = [
   ['&', 'the studio root: set tokens here'],

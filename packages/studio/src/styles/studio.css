@@ -11,6 +11,7 @@
 @import '../skins/garnet.css';
 @import '../skins/geode.css';
 @import '../skins/vabeer.css';
+@import '../skins/snap.css';
 @import '../skins/mixer.css';
 @import './shell.css';
 
@@ -214,6 +215,10 @@
 /* stepped dial: choices printed around the knob */
 .fwm-gstep { position: relative; width: 150px; padding-top: 18px; display: flex; justify-content: center; }
 .fwm-gstep .fwm-knob__val { visibility: hidden; }
+/* the core's look for its choices, in any instrument; each one may restyle it */
+:where(.fwm-gstep__lbl) { position: absolute; transform: translate(-50%, -50%); border: 0; background: none; padding: 2px 3px; cursor: pointer; white-space: nowrap;
+  font: 11px var(--fwm-font-label); color: var(--dev-silk); opacity: .6; }
+:where(.fwm-gstep__lbl.is-on) { opacity: 1; color: var(--dev-acc); }
 .fwm-garnet .fwm-gstep__lbl { position: absolute; transform: translate(-50%, -50%); border: 0; background: none; padding: 2px 3px; cursor: pointer; white-space: nowrap;
   font: 10px var(--fwm-font-label); letter-spacing: .03em; text-transform: uppercase; color: var(--dev-silk); opacity: .6; }
 .fwm-garnet .fwm-gstep__lbl.is-on { opacity: 1; color: var(--dev-acc); }
@@ -478,6 +483,30 @@
   border-radius: calc(12px * var(--fwm-round)); background: var(--dev-vabeer-panel); color: var(--dev-vabeer-ink); font: 12px var(--fwm-font-ui); }
 .fwm-vabeer__back label { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 8px; align-items: center; }
 .fwm-vabeer__back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* SNAP: the greenhouse is the whole face, 16:9 inside its room; the dock and the small settings live inside it */
+.fwm-snap { display: grid; gap: 10px; }
+.fwm-snap__room { width: 100%; border-radius: calc(12px * var(--fwm-round)); background: var(--dev-snap-bg); }
+.fwm-fit--fill .fwm-snap { height: 100%; grid-template-rows: minmax(0, 1fr); }
+.fwm-fit--fill .fwm-snap__room { container-type: size; display: grid; place-items: center; flex: 1 1 auto; }
+.fwm-fit--fill .fwm-snap__scene { width: min(100cqw, 100cqh * 16 / 9); }
+.fwm-snap__scene { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: calc(12px * var(--fwm-round)); overflow: hidden; background: var(--dev-snap-bg); }
+.fwm-snap__scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.fwm-snap :focus-visible { outline: 2px solid var(--dev-snap-line); outline-offset: 2px; }
+.fwm-snap__pop .fwm-seg { margin: 0; justify-content: center; }
+.fwm-snap__pop .fwm-seg > * { flex: 0 0 auto; width: auto; min-width: 0; padding: 0 10px; white-space: nowrap; }
+.fwm-snap__knobs { display: flex; gap: 4px; }
+.fwm-snap__pop { position: absolute; z-index: 5; display: grid; justify-items: center; gap: 10px; padding: 12px 14px; max-width: calc(100% - 12px);
+  border-radius: calc(14px * var(--fwm-round)); background: var(--dev-snap-panel); box-shadow: 0 0 0 1px var(--dev-snap-edge); }
+.fwm-snap__dock { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px 6px; max-width: calc(100% - 16px);
+  border-radius: calc(14px * var(--fwm-round)); background: var(--dev-snap-panel); box-shadow: 0 0 0 1px var(--dev-snap-edge); }
+.fwm-snap__dock > button, .fwm-snap__dock .fwm-presetbtn { width: 50px; height: 46px; border: 0; border-radius: calc(10px * var(--fwm-round)); background: none;
+  color: var(--dev-snap-line); cursor: pointer; display: grid; place-items: center; padding: 0; font: 500 10px var(--fwm-font-ui); }
+.fwm-snap__dock > button:hover, .fwm-snap__dock > button[aria-pressed=true], .fwm-snap__dock .fwm-presetbtn:hover, .fwm-snap__dock .fwm-presetbtn[aria-expanded=true] { background: var(--dev-snap-hi); }
+.fwm-snap__dock > button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--dev-snap-line); }
+.fwm-snap__dock svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fwm-snap__dock .fwm-presetmenu { top: auto; bottom: calc(100% + 10px); background: var(--dev-snap-panel); border-color: var(--dev-snap-edge); }
+.fwm-snap__dock .fwm-presetmenu .fwm-psave__pop { top: auto; bottom: calc(100% + 10px); }
 @container (max-width: 700px) {
   .fwm-geode__dock button { width: 40px; height: 44px; font-size: 0; }
   .fwm-geode__dock .fwm-geode__roombtns button { width: 20px; height: 20px; font-size: 13px; }

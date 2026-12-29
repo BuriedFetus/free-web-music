@@ -289,6 +289,50 @@ export const MANUAL: Chapter[] = [
     ],
   },
   {
+    device: 'snap',
+    pages: [
+      {
+        title: 'Meet the greenhouse',
+        body: ['SNAP plays chords, keys and plucks from a greenhouse at midnight. The twelve plants on the shelf are the twelve notes.', 'Everything is a control. Hover anything to see what it does, drag it to change it, click it for its small settings.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.500,0.578', title: 'The plants', text: 'Hold one to play it: higher up on the plant is a harder snap, Shift is an accent. They snap for every note you hear.' },
+          { at: '.fwm-snap__scene@0.694,0.167', title: 'The moon', text: 'The tone: a thin crescent is hollow, a full moon is rich. Click it for a different plant (Flytrap: warm and analog, Pitcher: glassy and digital) and its layers.' },
+          { at: '.fwm-snap__dock', title: 'The dock', text: 'Sounds (the preset icon), which plant grows on the shelf, and Hold for the firefly.' },
+          SOUNDS,
+        ],
+      },
+      {
+        title: 'Shape each note',
+        body: ['Four things decide how a note starts, opens and ends.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.553,0.444', title: 'The vines', text: 'Drag them: cut back for short plucks, grown for keys, overgrown for pads that swell in.' },
+          { at: '.fwm-snap__scene@0.150,0.798', title: 'The mushrooms', text: 'The filter. Drag up for brighter, sideways to make it sing. Click them for the envelope and a slow breath.' },
+          { at: '.fwm-snap__scene@0.812,0.367', title: 'The heat lamp', text: 'Drive: the hotter, the warmer and dirtier.' },
+          { at: '.fwm-snap__scene@0.500,0.809', title: 'The beer saucer', text: 'Drift: pour more and every note goes a little its own way.' },
+        ],
+      },
+      {
+        title: 'Chords and the firefly',
+        body: ['One finger can play a whole chord, and the firefly can play a chord for you, one note at a time.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.166,0.440', title: 'The seed jars', text: 'Click a jar: one key plays that chord. Under them: how far it is spread, and Smooth, which moves to the nearest shape as hands on a keyboard would.' },
+          { at: '.fwm-snap__scene@0.375,0.358', title: 'The firefly', text: 'Click its lantern to let it out: it plays the notes you hold one by one, in time. Drag the lantern for faster or slower, click a sign for its path, the dots for octaves.' },
+          { at: '.fwm-snap__scene@0.812,0.478', title: 'The moth', text: 'Drag it sideways: the notes of a chord snap one after another, like a strum.' },
+        ],
+      },
+      {
+        title: 'The air around it',
+        body: ['These work on everything you play.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.675,0.811', title: 'The puffball', text: 'Chorus: a cloud of spores, lush and moving. Sideways: how wide.' },
+          { at: '.fwm-snap__scene@0.325,0.767', title: 'The sundew', text: 'Bloom: hidden strings that ring along after your notes, tuned to your chord.' },
+          { at: '.fwm-snap__scene@0.882,0.800', title: 'The bucket', text: 'Echo: the rain drips in time with the song. Up for more echo, sideways for more repeats, click for its time.' },
+          { at: '.fwm-snap__scene@0.188,0.939', title: 'The fog', text: 'Tape age: a worn tape that wavers, dulls and crackles under your notes.' },
+        ],
+      },
+    ],
+  },
+  {
     device: 'flint',
     pages: [
       {

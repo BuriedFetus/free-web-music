@@ -11,6 +11,7 @@ import garnet from '../../packages/engine/devices/garnet.json';
 import geode from '../../packages/engine/devices/geode.json';
 import opal from '../../packages/engine/devices/opal.json';
 import quartz from '../../packages/engine/devices/quartz.json';
+import snap from '../../packages/engine/devices/snap.json';
 import vabeer from '../../packages/engine/devices/vabeer.json';
 import { BASALT_PRESETS, type Preset } from '../../packages/studio/src/devices/basalt/presets';
 import { FLINT_KITS } from '../../packages/studio/src/devices/flint/kits';
@@ -18,6 +19,7 @@ import { GARNET_PRESETS } from '../../packages/studio/src/devices/garnet/presets
 import { GEODE_PRESETS } from '../../packages/studio/src/devices/geode/presets';
 import { OPAL_PRESETS } from '../../packages/studio/src/devices/opal/presets';
 import { QUARTZ_PRESETS } from '../../packages/studio/src/devices/quartz/presets';
+import { SNAP_PRESETS } from '../../packages/studio/src/devices/snap/presets';
 import { VABEER_PRESETS } from '../../packages/studio/src/devices/vabeer/presets';
 import { engineFx, FX_DEFAULTS } from '../../packages/studio/src/model/fx';
 import { demoTape, fromPcm } from '../../packages/studio/src/model/sampleStore';
@@ -34,6 +36,7 @@ const DEV: Record<Part['device'], { m: Manifest; presets: Preset[] }> = {
   opal: { m: opal as Manifest, presets: OPAL_PRESETS },
   quartz: { m: quartz as Manifest, presets: QUARTZ_PRESETS },
   vabeer: { m: vabeer as Manifest, presets: VABEER_PRESETS },
+  snap: { m: snap as Manifest, presets: SNAP_PRESETS },
 };
 
 const root = process.argv[2] ?? '.';

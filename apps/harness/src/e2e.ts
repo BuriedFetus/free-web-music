@@ -92,6 +92,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'gp') return runGeodeKeep(p, engineRef, ok, out);
   if (role === 'gobj') return runGeodeObjects(p, engineRef, ok, out);
   if (role === 'vabeer') return runVaBeer(p, engineRef, ok, out);
+  if (role === 'snap') return runSnap(p, engineRef, ok, out);
   if (role === 'manual') return runManual(ok, out);
   if (role === 'check') return runCheck(ok, out);
   if (role === 'look') return runLook(s.doc, ok, out);
@@ -2349,5 +2350,123 @@ async function runCheck(ok: (c: boolean, l: string) => void, out: string[]) {
     out.push(`FAIL check: ${String(e)}`);
   }
   ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
+  await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+}
+
+/** SNAP: every thing in the greenhouse does its job, small and full size, and the engine plays it. */
+async function runSnap(p: Project, engineRef: { current: Engine | null }, ok: (c: boolean, l: string) => void, out: string[]) {
+  const errs: string[] = [];
+  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  try {
+    await sleep(400);
+    await addInst('SNAP');
+    await sleep(600);
+    const id = p.tracks().find((t) => t.device === 'snap')!.id;
+    const man = deviceEntry('snap')!.manifest!;
+    const dev = () => p.deviceStore(id, man)!;
+    const val = (k: string) => dev().getState().params[k] ?? man.params.find((q) => q.id === k)!.default;
+    type G = { spots: Record<string, { x: number; y: number }> };
+    const cv = () => $('.fwm-devwrap .fwm-snap__scene canvas') as HTMLCanvasElement & { fwmGarden?: G };
+    await until('the greenhouse', () => !!cv()?.fwmGarden?.spots.moon, 4000);
+    const ev = (type: string, x: number, y: number, shiftKey = false) => {
+      const r = cv().getBoundingClientRect();
+      cv().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: r.left + (x / 1600) * r.width, clientY: r.top + (y / 900) * r.height, pointerId: 9, button: 0, buttons: type === 'pointerup' ? 0 : 1, shiftKey }));
+    };
+    const drag = async (k: string, dx: number, dy: number) => {
+      await sleep(50);
+      const from = { ...cv().fwmGarden!.spots[k] };
+      ev('pointerdown', from.x, from.y);
+      for (let i = 1; i <= 6; i++) { ev('pointermove', from.x + (dx * i) / 6, from.y + (dy * i) / 6); await sleep(9); }
+      ev('pointerup', from.x + dx, from.y + dy);
+      await sleep(50);
+    };
+    const popNames = () => [...document.querySelectorAll('.fwm-devwrap .fwm-snap__pop [role=slider]')].map((x) => x.getAttribute('aria-label'));
+    const part = new URLSearchParams(location.search).get('part'); // two halves for two browsers at once
+    for (const where of ['in its panel', 'full size'] as const) {
+      if (part && (part === 'full') !== (where === 'full size')) continue;
+      if (where === 'full size') {
+        dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+        await sleep(1500);
+      }
+      dev().load({ params: {}, routes: [] });
+      out.push(`INFO snap: ${where}, drawn at ×${(cv().getBoundingClientRect().width / 1600).toFixed(2)}`);
+      const chk = async (what: string, k: string, spot: string, dx: number, dy: number, dir: number) => {
+        const v0 = val(k);
+        await drag(spot, dx, dy);
+        ok(Math.sign(val(k) - v0) === dir, `${where}: ${what} (${k} ${v0.toFixed(2)} → ${val(k).toFixed(2)})`);
+      };
+      await chk('the moon up = fuller', 'tone', 'moon', 0, -60, 1);
+      await chk('the mushrooms down = darker', 'cut', 'glow', 0, 60, -1);
+      await chk('the mushrooms sideways = more reso', 'res', 'glow', 140, 0, 1);
+      await chk('the vines pulled down = longer notes', 'dec', 'vines', 0, 80, 1);
+      await chk('… and a longer release', 'rel', 'vines', 0, 80, 1);
+      await chk('the lamp up = more drive', 'heat', 'heat', 0, -60, 1);
+      await chk('the moth sideways = more strum', 'strum', 'moth', 90, 0, 1);
+      await chk('the puffball down = less chorus', 'spores', 'spores', 0, 60, -1);
+      await chk('the puffball sideways = narrower', 'width', 'spores', -140, 0, -1);
+      await chk('the beer up = more drift', 'drift', 'beer', 0, -60, 1);
+      await chk('the fog up = older tape', 'fog', 'fog0', 0, -60, 1);
+      await chk('the bucket up = more echo', 'drip', 'drip', 0, -60, 1);
+      await chk('the sundew up = more bloom', 'bloom', 'bloom', 0, -60, 1);
+      await chk('the lantern up = a faster firefly', 'rate', 'lantern', 0, -80, 1);
+      await drag('lantern', 0, 0);
+      ok(val('arp') === 1, `${where}: a click on the lantern lets the firefly out`);
+      await drag('mode2', 0, 0);
+      await drag('oct', 0, 0);
+      ok(val('mode') === 2 && val('oct') === 1, `${where}: its path and octaves by a click`);
+      await drag('jar2', 0, 0);
+      await drag('voicing', 0, 0);
+      await drag('lead', 0, 0);
+      ok(val('chord') === 2 && val('voicing') === 1 && val('lead') === 0, `${where}: the minor jar, open, not smoothed`);
+      // every click opens its own small settings, inside the greenhouse
+      const bad: string[] = [];
+      for (const [k, n] of [['moon', 5], ['glow', 6], ['vines', 4], ['heat', 3], ['spores', 2], ['beer', 2], ['drip', 2], ['bloom', 2], ['rate', 1]] as const) {
+        await drag(k, 0, 0);
+        const el = $('.fwm-devwrap .fwm-snap__pop'), r = el?.getBoundingClientRect(), s = cv().getBoundingClientRect();
+        if (!r || r.left < s.left - 1 || r.right > s.right + 1 || r.top < s.top - 1 || r.bottom > s.bottom + 1) bad.push(`${k}: ${r ? 'sticks out' : 'nothing opened'}`);
+        else if (el!.querySelectorAll('[role=slider]').length < n) bad.push(`${k}: only ${popNames().join()}`);
+        else if ([...el!.querySelectorAll('button')].some((b) => b.scrollWidth > b.clientWidth + 1 || b.offsetHeight > 60)) bad.push(`${k}: a choice's name is cut or broken`);
+        dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await sleep(60);
+        if ($('.fwm-devwrap .fwm-snap__pop')) bad.push(`${k}: Esc left it open`);
+      }
+      ok(!bad.length, `${where}: nine things open their settings, all inside${bad.length ? ': ' + bad.join('; ') : ''}`);
+      ($('.fwm-devwrap .fwm-snap__dock button[aria-label^="Plant"]') as HTMLButtonElement)?.click();
+      await drag('moon', 0, 0);
+      { const waves = [...document.querySelectorAll('.fwm-devwrap .fwm-snap__pop [aria-label^="Pitcher wave"] button')] as HTMLElement[];
+        const r = $('.fwm-devwrap .fwm-snap__pop')?.getBoundingClientRect(), s = cv().getBoundingClientRect();
+        ok(val('plant') === 1 && waves.length === 8 && waves.every((b) => b.scrollWidth <= b.clientWidth + 1) && !!r && r.left >= s.left - 1 && r.right <= s.right + 1, `${where}: the pitcher is planted; the moon shows its waves, all inside (${waves.length})`); }
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    }
+    // the sound: a plant plays, snaps, and lets go
+    dev().load({ params: {}, routes: [] });
+    if (!engineRef.current?.last) btn('Sound')?.click();
+    await until('SNAP in the engine', () => Object.values(engineRef.current?.last?.devices ?? {}).some((d) => d?.eff.length === man.params.length), 5000);
+    const slot = Number(Object.entries(engineRef.current!.last!.devices).find(([, d]) => d?.eff.length === man.params.length)![0]);
+    const viz = () => engineRef.current!.last!.devices[slot].viz!;
+    await sleep(300);
+    const t = { ...cv().fwmGarden!.spots.trap4 };
+    ev('pointerdown', t.x, t.y);
+    let pk = 0, sn = 0;
+    for (let i = 0; i < 20; i++) { pk = Math.max(pk, ...Array.from(engineRef.current!.last!.scope).map(Math.abs)); sn = Math.max(sn, viz()[4]); await sleep(30); }
+    ev('pointerup', t.x, t.y);
+    ok(pk > 0.02 && pk <= 1 && sn > 0.1, `the E plant plays an E (peak ${pk.toFixed(3)}, its snap ${sn.toFixed(2)})`);
+    dev().setParam('arp', 1);
+    dev().setParam('hold', 1);
+    await sleep(200);
+    for (const k of ['a', 'd', 'g']) document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    await sleep(200);
+    for (const k of ['a', 'd', 'g']) document.body.dispatchEvent(new KeyboardEvent('keyup', { key: k, bubbles: true }));
+    const seen = new Set<number>();
+    for (let i = 0; i < 40; i++) { seen.add(viz()[12]); await sleep(30); }
+    seen.delete(-1);
+    ok(seen.size === 3, `the firefly holds the chord and visits its notes (${[...seen].join(', ')})`);
+    dev().setParam('hold', 0);
+    await sleep(2500);
+    ok(viz()[14] === 0, 'Hold off: it is quiet again');
+    ok(!errs.length, 'no errors' + (errs.length ? ': ' + errs.join('; ') : ''));
+  } catch (e) {
+    out.push(`FAIL snap: ${String(e)}`);
+  }
   await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
 }

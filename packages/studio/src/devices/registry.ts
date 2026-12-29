@@ -23,6 +23,9 @@ import { GEODE_PRESETS } from './geode/presets';
 import vabeerManifest from '@fwm/engine/devices/vabeer.json';
 import { VaBeer } from './vabeer/VaBeer';
 import { VABEER_PRESETS } from './vabeer/presets';
+import snapManifest from '@fwm/engine/devices/snap.json';
+import { Snap } from './snap/Snap';
+import { SNAP_PRESETS } from './snap/presets';
 
 export interface DeviceEntry {
   id: string;
@@ -81,6 +84,11 @@ export const LIBRARY: DeviceEntry[] = [
     id: 'vabeer', name: 'VA_BEER', kind: 'Two drinkers at a bar: a playful analog synth', category: 'Synths', roll: { low: 36, high: 84 }, rootNote: 60,
     available: true, manifest: vabeerManifest as unknown as DeviceManifest, Component: VaBeer, presets: VABEER_PRESETS,
     shape: { width: FACE_WIDTH, starMin: 550 }, // the bar: at least its 16:9 height at the face width (980 × 9 / 16). No on-screen keys (maintainer, round 13): the bar is the whole face
+  },
+  {
+    id: 'snap', name: 'SNAP', kind: 'Chords, keys and plucks in a night greenhouse', category: 'Synths', roll: { low: 36, high: 96 }, rootNote: 60,
+    available: true, manifest: snapManifest as unknown as DeviceManifest, Component: Snap, presets: SNAP_PRESETS,
+    shape: { width: FACE_WIDTH, starMin: 550 }, // the greenhouse, 16:9 as VA_BEER's bar; its plants are its keys
   },
   {
     id: 'flint', name: 'Flint', kind: 'Drum machine', category: 'Drums', roll: { low: 36, high: 43 }, rootNote: 36, layout: 'pads',

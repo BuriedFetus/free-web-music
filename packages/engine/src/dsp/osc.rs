@@ -71,7 +71,7 @@ impl Wave {
 /// If the phase passed `edge` while stepping from `t_prev` by `dt`, returns how many samples
 /// ago (0..1) that happened.
 #[inline(always)]
-fn crossed(edge: f32, t_prev: f32, dt: f32) -> Option<f32> {
+pub(crate) fn crossed(edge: f32, t_prev: f32, dt: f32) -> Option<f32> {
     let mut u = edge - t_prev;
     if u <= 0.0 {
         u += 1.0;
