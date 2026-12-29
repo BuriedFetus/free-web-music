@@ -6,7 +6,7 @@
 //!   scale degree, at the tape's own pitch), blended with Grains (tiny slices read around a moving
 //!   head: size, density, spread, shape; some an octave up or down, never out of tune).
 //!   The clock sets the tape's speed (a heavy reel: it glides there) and its pendulum the tape's wobble;
-//!   the hourglass freezes the grain head; the jar adds octave-up grains (shimmer).
+//!   Freeze stops the grain head; Shimmer adds octave-up grains (shimmer).
 //! Then: Crunch (bit / rate crush) → Drive (tape saturation) → Body (low shelf) → Thin (high-pass) →
 //!   Tone (low-pass) → the Window filter (a resonant low-pass that sways with the blinds, plus wind
 //!   noise coloured by the temperature) → Chorus → Echo (tempo-synced) → Room (its own plate reverb
@@ -105,9 +105,9 @@ pub mod p {
     pub const RUG: usize = 61;
     /// The mirror: stereo width (0 = narrow, 0.5 = as it is, 1 = 180% wide).
     pub const WIDTH: usize = 62;
-    /// The hourglass: the grain head stands still and the grains carry the note for as long as it is held.
+    /// Freeze: the grain head stands still and the grains carry the note for as long as it is held.
     pub const FREEZE: usize = 63;
-    /// The jar of fireflies: the share of grains an octave (sometimes two) up.
+    /// Shimmer: the share of grains an octave (sometimes two) up.
     pub const SHIM: usize = 64;
     /// The pendulum: tape wobble (wow, a little flutter).
     pub const WOW: usize = 65;

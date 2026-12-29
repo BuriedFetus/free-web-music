@@ -208,20 +208,12 @@ export const MANUAL: Chapter[] = [
         ],
       },
       {
-        title: 'Clock and hourglass',
-        body: ['Time in the room: how fast the tape runs, how much it wobbles, and whether it stands still.'],
+        title: 'Clock and plant',
+        body: ['How fast the tape runs, how much it wobbles, and how many grains there are.'],
         spots: [
           { at: '.fwm-geode__screen@0.33,0.38', title: 'The clock', text: 'Turn its long hand to change the tape\'s speed and pitch. One hour is one semitone and a full turn is an octave, so it stays in tune (hold Shift for no steps). Click it for half speed, click again to go back.' },
           { at: '.fwm-geode__screen@0.33,0.6', title: 'The pendulum', text: 'Pull it sideways: the tape wobbles like a worn cassette.' },
-          { at: '.fwm-geode__screen@0.79,0.75', title: 'The hourglass', text: 'Click it to lay it down: the grains stand still and hold the sound for as long as you hold the note. Drag it up for longer grains, down for shorter ones.' },
-        ],
-      },
-      {
-        title: 'Plant and fireflies',
-        body: ['The grains, as living things.'],
-        spots: [
           { at: '.fwm-geode__screen@0.21,0.75', title: 'The plant', text: 'Drag up to grow it: more grains every second. Drag sideways and it sprawls: the grains spread wider over the tape and the room.' },
-          { at: '.fwm-geode__screen@0.65,0.28', title: 'The jar', text: 'Drag up to catch fireflies: more and more grains sing an octave higher.' },
         ],
       },
       {
@@ -229,7 +221,7 @@ export const MANUAL: Chapter[] = [
         body: ['How each note is shaped, and what moves by itself.'],
         spots: [
           { at: '[data-id="breath"]', title: 'Breath', text: 'Pluck (short notes) to Swell (slow, long notes). Mica\'s mouth follows it.' },
-          { at: '[data-id="grains"]', title: 'Grains', text: 'Plays tiny slices of the tape instead of the tape itself: from plain to a cloud.' },
+          { at: '[data-id="grains"]', title: 'Grains', text: 'Plays tiny slices of the tape instead of the tape itself: from plain to a cloud. Click it for the rest: Size, Shimmer (grains an octave up) and Freeze (they stand still and hold the sound).' },
           { at: '[data-id="crunch"]', title: 'Crunch', text: 'Fewer bits, lower rate: a crunchy, toy-like sound.' },
           { at: '[data-id="motion"]', title: 'Motion', text: 'One movement in time with the song on the things you pick (window, pitch, pan…), and Mica can walk around the room. Drag the icon down to 0 and everything stands still, her walk too.' },
         ],

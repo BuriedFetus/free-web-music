@@ -2087,17 +2087,8 @@ async function runGeodeObjects(p: Project, engineRef: { current: Engine | null }
     dev().setParam('speed', 2 / 3);
     await drag('pendulum', 70, 0);
     ok(val('wow') > 0.5, `pulling the pendulum aside = more wobble (${val('wow').toFixed(2)})`);
-    await drag('hourglass', 0, -60);
-    ok(val('gsize') > 0.6 && Math.round(val('freeze')) === 0, `dragging the hourglass up = longer grains (${val('gsize').toFixed(2)}), not frozen`);
-    await drag('hourglass', 0, 0);
-    ok(Math.round(val('freeze')) === 1, 'a click lays it down: frozen');
-    await sleep(500);
-    await drag('hourglass', 0, 0);
-    ok(Math.round(val('freeze')) === 0, 'another click: it flows again');
     await drag('plant', 60, -60);
     ok(val('gdens') > 0.65 && val('spread') > 0.5, `growing the plant up and sideways = more grains, more spread (${val('gdens').toFixed(2)}, ${val('spread').toFixed(2)})`);
-    await drag('jar', 0, -80);
-    ok(val('shim') > 0.4, `more fireflies in the jar = more shimmer (${val('shim').toFixed(2)})`);
     let held = 0;
     await drag('mica', 0, 0, async () => { await sleep(500); held = notes(); });
     ok(held === 1, `she sings while you hold her (${held} voice)`);

@@ -4,7 +4,7 @@ import { createScene, LIBRARY, paceOf, type Scene } from '../src';
 /** Every instrument's code: { '../src/devices/opal/Opal.tsx': '…' }. */
 const CODE = (import.meta as unknown as { glob(p: string, o: object): Record<string, string> }).glob('../src/devices/*/**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true });
 /** Not moved to createScene yet. Take a name out when it is; never add one. */
-const OLD = ['geode'];
+const OLD: string[] = [];
 const ownLoop = (code: string) => /\b(requestAnimationFrame|setInterval)\s*\(/.test(code.replace(/\/\/.*|\/\*[\s\S]*?\*\//g, ''));
 
 describe('contract N10: an instrument has no drawing loop of its own (docs/INSTRUMENT-CONTRACT.md)', () => {

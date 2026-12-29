@@ -16,6 +16,8 @@ limit and shows fewer pictures instead of making knobs wait. Now 30 at both size
 **The rule.** An instrument never runs its own drawing loop: it uses `createScene` (`primitives/scene.ts`), and is measured on
 the Pi before it is shown. Contract `G11` and `N10`; a test fails for a new instrument with its own loop;
 `npm run speed -w apps/desktop -- <id>` measures it.
+**The same in Geode** (22 → 30 to 60): most of its time went to a chord's dotted rings, drawn exactly on top of each other, one
+per note. Time each part before changing any, and draw what overlaps once, with the colours already mixed.
 
 ## 2026-11-30: Measure, don't guess a size
 

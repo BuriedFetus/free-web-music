@@ -82,8 +82,8 @@ than one place (see [Duplicates](#duplicates)).
 | Who drinks (Poly / Mono / Unison), Slide | VA_BEER dock | `VaBeer.tsx` → params `vmode`, `glide` |
 | Geode: play by hand | Its room: hold Mica (she sings the tape's own pitch, a drag also moves her), or drag along the film strip (scrubs with sound; if notes are already held it only moves their place) | `devices/geode/Geode.tsx` `sing`, `onDown` |
 | Geode: tape speed and wobble | Its room: the clock (an hour = a semitone, a turn = an octave, click = half speed and back) and its pendulum. Exact values: Mica's memory, Speed / Wobble | params `speed`, `wow`; `room.ts` `clockGeo`, `Geode.tsx` `grabPart` |
-| Geode: freeze, grain size | Its room: the hourglass (click = freeze, drag = size). Also in the Grains pop-up | params `freeze`, `gsize` |
-| Geode: grain density, spread, shimmer, shape | Its room: the plant (up = density, sideways = spread) and the jar (shimmer). Also in the Grains pop-up, with Shape | params `gdens`, `spread`, `shim`, `gshape` |
+| Geode: freeze, grain size, shimmer, shape | The Grains pop-up (dock) | params `freeze`, `gsize`, `shim`, `gshape` |
+| Geode: grain density, spread | Its room: the plant (up = density, sideways = spread). Also in the Grains pop-up | params `gdens`, `spread` |
 | Geode: rug, door, mirror, lamp, window, back wall | Its room, drag (hover = tip) | `room.ts` `boxAt`, `Geode.tsx` `onDown` |
 | Geode tapes (record, file, demo, clear) | Geode panel | `studio/useTapes.ts`, `model/sampleStore.ts`; host side via DeviceView `host.geode` |
 

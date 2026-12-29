@@ -128,10 +128,10 @@ describe("Mica's room", () => {
     const c = new Proxy({} as Record<string, unknown>, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop: vi.fn() }) : (t[k as string] ?? (() => {}))), set: () => true });
     const pt = new RoomPainter({ clientWidth: w, clientHeight: h, getContext: () => c } as unknown as HTMLCanvasElement, pal);
     pt.size();
-    pt.frame({
+    pt.frame(c as unknown as CanvasRenderingContext2D, {
       eased: true, temp: 0.6, air: 0, room: 0.35, light: 1, grains: 0.8, gsize: 0.35, spread: 0.3, crunch: 0, drive: 0, sway: 0, decay: 0.3, wet: 0.3, echoWet: 0.3, fb: 0.4, echoSec: 0.3,
       start: 0, end: 1, pos: 0, motion: 0, moving: false, x: 0, z: 0.55, voices: [], aud: -1, events: [], tape: { peaks: new Float32Array(40), name: 't', secs: 1 }, rec: null, zoom: false, reduceMotion: false,
-      rug: 0, door: 0, width: 0.5, rev: false, speed: 2 / 3, wow: 0.15, freeze: false, gdens: 0.5, shim: 0, tag: null, ...over,
+      rug: 0, door: 0, width: 0.5, rev: false, speed: 2 / 3, wow: 0.15, gdens: 0.5, tag: null, ...over,
     }, 1, 0.016);
     return pt;
   };

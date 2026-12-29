@@ -6,8 +6,8 @@
 // - the scene gets at most about 45% of the page's time. Past that it shows fewer pictures, so knobs and clicks never wait.
 
 export interface SceneOptions {
-  /** The scene's own width; its pixels are the canvas's at any size (contract G1). */
-  width: number;
+  /** The scene's own width; its pixels are the canvas's at any size (contract G1). A function when it follows the panel. */
+  width: number | (() => number);
   /** Draw one picture. Move things by the time that passed (`now`, ms), never by a step per picture: the rate changes. */
   draw(g: CanvasRenderingContext2D, now: number): void;
   /** True for a picture on show only (the manual): twice a second is enough. */
@@ -39,12 +39,15 @@ export function createScene(cv: HTMLCanvasElement, o: SceneOptions): Scene {
   const sheet = document.createElement('canvas');
   const main = out && sheet.getContext('2d', { willReadFrequently: true }); // null in jsdom: nothing is drawn
   const kept = new Map<string, { key: string; pic: HTMLCanvasElement | null; ok: boolean }>();
-  const scale = () => sheet.width / o.width;
-  let raf = 0, last = -Infinity, cost = 0, every = 1, turn = 0, count = 0;
+  let wide = typeof o.width === 'number' ? o.width : 1;
+  const scale = () => sheet.width / wide;
+  let shown = false, raf = 0, last = -Infinity, cost = 0, every = 1, turn = 0, count = 0;
 
   /** The canvas's own resolution follows its size on screen (drawing only: the layout stays in scene pixels). */
   const size = () => {
     const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+    if (!(shown = r.width > 0 && r.height > 0)) return; // hidden (its panel is at full size elsewhere): keep its size, draw nothing
+    if (typeof o.width === 'function') wide = o.width();
     const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
     if (cv.width !== w || cv.height !== h) {
       cv.width = sheet.width = w;
@@ -59,6 +62,7 @@ export function createScene(cv: HTMLCanvasElement, o: SceneOptions): Scene {
     if (!main || !out) return;
     const t = performance.now();
     if (calm || count++ % 8 === 0) size(); // (reads the page's layout)
+    if (!shown) return;
     main.setTransform(scale(), 0, 0, scale(), 0, 0);
     o.draw(main, now);
     out.drawImage(sheet, 0, 0);
