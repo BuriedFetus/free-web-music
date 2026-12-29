@@ -29,7 +29,7 @@ What the user wants:
 - **Per-user undo** (Y.UndoManager scoped to the local origin).
 
 ## Live jamming
-- Computer keyboard (MIDI later) plays the focused instrument window, with optional record into its sequencer track.
+- Computer keyboard or a MIDI controller plays the focused instrument window, with optional record into its sequencer track.
 - Live notes are sent as tiny timestamped events; every client plays them on **its own copy** of that instrument (no audio streamed).
 - Shared transport: clock-offset estimation between peers, so play/stop and position agree; remote live notes go through a small **jitter buffer** for even timing. Network delay is unavoidable for live notes; recorded notes are exact.
 - **Contract needed from friend's collab**: Yjs doc + awareness + a low-latency **ephemeral message channel** (Yjs awareness alone is too coarse for note streams). Asset/file storage is needed later for tape audio.
@@ -84,6 +84,9 @@ The core does no networking. The host owns providers, persistence and storage.
 - **Live playing:** remote notes play on each person's own copy of the instrument, at shared-clock time plus an adaptive
   buffer (Even), or on arrival (Tight).
 - **A person's own things** (layout, look, saved presets) are never in the shared doc.
+- **MIDI:** instrument n is on MIDI channel n, kept in the song (a 17th has none). A controller starts from the studio's current
+  values, never INIT. The studio sends only to a device that asks or is switched on by hand. MIDI-CI runs over SysEx, because
+  browsers have no native MIDI 2.0 messages. Numbers in `docs/MIDI.md` never change once given.
 - **Budget:** 2.67 ms per 128-sample block; no allocation on the audio thread. Silence stays silent: no effect or
   instrument makes noise without a note.
 - **Design:** KORG Gadget's *feel* only, our own names and art. Devices are named after minerals (VA_BEER is the exception).

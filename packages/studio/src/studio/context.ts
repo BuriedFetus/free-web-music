@@ -61,6 +61,10 @@ export interface StudioCtx {
   peerHeld: Record<string, { note: number; color: string }[]>;
   /** Notes this person holds on the computer keyboard, per track. */
   myHeld: Record<string, number[]>;
+  /** Rec + Play: a knob move is written as automation on the step that is playing. */
+  recordParam(track: string, id: string, v: number): void;
+  /** This person's MIDI devices (☰ → MIDI). */
+  midi: import('../midi/useMidi').MidiCtl;
   toast(msg: string, action?: { label: string; run(): void }): void;
   /** The computer keyboard's octave shift (Z / X), -3..4; the panels' octave buttons move it too. */
   octave: number;

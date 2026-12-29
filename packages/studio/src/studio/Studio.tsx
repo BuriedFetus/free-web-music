@@ -21,6 +21,7 @@ import { ThemeRoot, type StudioTheme } from '../theme/Theme';
 import { browserTapeStorage, fromPcm, resample, type TapeStorage } from '../model/sampleStore';
 import { useTapes, type TapesCtl } from './useTapes';
 import { QUANT, StudioContext, type StudioCtx, type Workspace } from './context';
+import { useMidi } from '../midi/useMidi';
 import { Tips } from './Tips';
 import { TopBar } from './TopBar';
 import { WorkspaceGrid } from './Workspace';
@@ -585,10 +586,30 @@ function StudioInner({ doc, awareness = null, channel = null, songs = null, user
     };
   }, [project, playing, setPlaying, rec, setRec]);
 
+  // ---- knobs into the recording, whoever turns them (the panel, a MIDI device) ----
+  const recordParam = (track: string, id: string, v: number) => {
+    const slot = slots.current.get(track);
+    if (!rec || !playing || slot == null) return;
+    const step = engine?.last?.devices[slot]?.step ?? -1;
+    const pat = project.cell(engine?.last?.transport.row, track); // the TRACK that is playing
+    if (step >= 0 && pat) project.setAutomation(track, pat, id, step, v);
+  };
+  const midi = useMidi(user.id, project, {
+    noteOn: (t, n, v) => {
+      holdKey(t, n, true);
+      playNote(t, n, v);
+    },
+    noteOff: (t, n) => {
+      holdKey(t, n, false);
+      releaseNote(t, n);
+    },
+    paramChanged: recordParam,
+  });
+
   const ctx: StudioCtx = {
     project, presence, user, channel, songs, myPresets, ws, setWs, playing, setPlaying, alone: tp.alone, setAlone, setLoop,
     transport: sync, liveTiming: timing, rec, setRec, recMode, slotOf, cueRow,
-    playNote, releaseNote, audition, peerHeld, myHeld, toast, tapes, octave, setOctave: (o: number) => setOctave(Math.max(-3, Math.min(4, o))),
+    playNote, releaseNote, audition, peerHeld, myHeld, recordParam, midi, toast, tapes, octave, setOctave: (o: number) => setOctave(Math.max(-3, Math.min(4, o))),
     look: { css: keptLook, set: setLook, preview: lookPreview, setPreview: setLookPreview, hostKeeps: hostLook !== undefined, off: lookOff },
   };
 

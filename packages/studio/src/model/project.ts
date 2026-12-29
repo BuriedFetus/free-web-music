@@ -7,7 +7,7 @@
 //   fwm.meta       Y.Map    { schema, bpm, swing, keyRoot, keyScale }
 //   fwm.order      Y.Array  track ids, in display order
 //   fwm.meta       also holds the master: masterLevel
-//   fwm.tracks     Y.Map    trackId → Y.Map { device, name, seq: Y.Map{dir,rate,own,mute},
+//   fwm.tracks     Y.Map    trackId → Y.Map { device, name, ch (MIDI channel, 0-15), seq: Y.Map{dir,rate,own,mute},
 //                                              mixer as flat keys (no nested map to race over):
 //                                              'mix.level', 'mix.pan', 'mix.solo', 'mix.rev', 'mix.dly',
 //                                              params: Y.Map<paramId, number>, routes: Y.Array<Route>,
@@ -111,6 +111,8 @@ export interface SongFile {
     routes: Route[];
     /** Missing in older files: defaults. */
     mix?: MixSettings;
+    /** MIDI channel, 0-15. Missing in older files: in order. */
+    ch?: number;
     patterns: { id: string; name: string; len: number; notes: Note[]; auto: Record<string, number>; lens?: Record<string, number> }[];
     /** Geode: which tape it plays (the sound itself is never in the song, see model/sampleStore.ts). */
     tape?: TapeMeta;
@@ -130,6 +132,7 @@ export interface TapeMeta {
   sr: number;
   ch: 1 | 2;
 }
+const validCh = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < 16;
 const validTape = (t: unknown): t is TapeMeta => {
   const m = t as TapeMeta;
   return !!m && typeof m.hash === 'string' && m.hash.length > 0 && m.frames > 0 && m.sr > 0 && (m.ch === 1 || m.ch === 2);
@@ -354,6 +357,7 @@ export class Project {
           params: (m.get('params') as Y.Map<number>).toJSON() as Record<string, number>,
           routes: (m.get('routes') as Y.Array<Route>).toArray(),
           mix: this.mix(t.id),
+          ...(validCh(m.get('ch')) ? { ch: m.get('ch') as number } : {}),
           ...(this.tape(t.id) ? { tape: this.tape(t.id)! } : {}),
           patterns: this.patternList(t.id).map((p) => ({
             ...p,
@@ -435,6 +439,7 @@ export class Project {
         routes.push((ft.routes ?? []).filter((r) => canRoute(manifest, r.src, r.target)).slice(0, MAX_ROUTES));
         t.set('routes', routes);
         for (const k of MIX_KEYS) if (ft.mix?.[k] != null) t.set('mix.' + k, clampMix(k, ft.mix[k] as never));
+        if (validCh(ft.ch)) t.set('ch', ft.ch);
         if (validTape(ft.tape)) t.set('tape', { hash: ft.tape.hash, name: String(ft.tape.name || 'Tape'), frames: ft.tape.frames, sr: ft.tape.sr, ch: ft.tape.ch });
         const pats = new Y.Array<string>();
         t.set('pats', pats);
@@ -494,6 +499,37 @@ export class Project {
   tracks(): TrackInfo[] {
     return this.trackIds().map((id) => this.track(id)!);
   }
+  /**
+   * The MIDI channel (0-15) of each instrument. It keeps its channel when others come and go: the channel is written
+   * in the song when an instrument is added or removed. Songs from before that count in order. A 17th has none.
+   */
+  channels(): Map<string, number> {
+    const out = new Map<string, number>();
+    const used = new Set<number>();
+    const ids = this.trackIds();
+    for (const id of ids) {
+      const ch = this.tracksMap.get(id)!.get('ch');
+      if (!validCh(ch) || used.has(ch)) continue; // two people added one at the same moment: the second moves on
+      used.add(ch);
+      out.set(id, ch);
+    }
+    for (const id of ids) {
+      if (out.has(id)) continue;
+      let ch = 0;
+      while (used.has(ch)) ch++;
+      if (ch > 15) break;
+      used.add(ch);
+      out.set(id, ch);
+    }
+    return out;
+  }
+  /** Write the channels down (inside a transaction), before the list of instruments changes. */
+  private pinChannels() {
+    for (const [id, ch] of this.channels()) {
+      const t = this.tracksMap.get(id)!;
+      if (t.get('ch') !== ch) t.set('ch', ch);
+    }
+  }
   /** Geode: the tape this track plays, or null (empty). */
   tape(track: string): TapeMeta | null {
     const t = this.tracksMap.get(track)?.get('tape');
@@ -542,6 +578,7 @@ export class Project {
       t.set('pats', pats);
       this.tracksMap.set(id, t);
       this.order.push([id]);
+      this.pinChannels();
       const pat = this.makePattern(id, pats, 'P1', BAR);
       if (!this.song.length) this.song.push([this.makeRow()]);
       const r = (row && this.rowMap(row)) || this.song.get(0);
@@ -581,6 +618,7 @@ export class Project {
 
   removeTrack(id: string) {
     this.action(() => {
+      this.pinChannels();
       const i = this.order.toArray().indexOf(id);
       if (i >= 0) this.order.delete(i, 1);
       for (const p of this.patternIds(id)) this.patterns.delete(patternKey(id, p));
@@ -623,6 +661,7 @@ export class Project {
       pats.push(ids);
       t.set('pats', pats);
       for (const k of MIX_KEYS) if (old.get('mix.' + k) != null) t.set('mix.' + k, old.get('mix.' + k));
+      if (validCh(old.get('ch'))) t.set('ch', old.get('ch'));
       for (const p of ids) this.autoMap(id, p)?.clear();
       this.tracksMap.set(id, t);
     });
