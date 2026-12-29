@@ -16,7 +16,7 @@ under way. `main` has everything up to PR #47:
   Geode sound different (in tune, louder). Merged without a listen: the sound is not judged by ear yet.
 
 **In progress: SNAP** (working name), a chords / keys / plucks synth in a dark greenhouse, VA_BEER's sibling. Built whole on branch
-`snap-synth` (on top of `desktop`, not pushed): engine, greenhouse face, seventeen sounds, MIDI map, manual, tests. First listen went well;
+`snap-synth` (draft PR #49, on top of #48): engine, greenhouse face, seventeen sounds, MIDI map, manual, tests. First listen went well;
 then a well (reverb), two envelopes and two LFOs (snails, crickets) and ⋯ on what opens (contract `P10`, VA_BEER too) were added.
 What each object does and what is left: `docs/SNAP.md`.
 
@@ -25,7 +25,7 @@ gets their current values when it asks. The map and the phone's rules: `docs/MID
 adapted separately (`docs/midi-ci-example.json` is its test exchange). Not tried yet: the real phone, Firefox, and
 recording a controller's knob moves (Rec + Play) in the browser.
 
-**In progress: the application** (branch `desktop`, on top of `midi`, not pushed): `apps/desktop`, the studio as an Electron
+**In progress: the application** (in draft PR #49 with SNAP, on top of #48): `apps/desktop`, the studio as an Electron
 app (`PLAN.md` → Direction). It opens, keeps songs as files and survives a power cut. Geode's tapes are still in the app's own
 browser storage, not beside the songs. It speaks native MIDI 2.0 on Linux (`docs/MIDI.md` → MIDI 2.0 messages), tested with
 pretend controllers only: no real MIDI 2.0 device has been tried. Every new instrument needs its MIDI map (contract `P9`).
