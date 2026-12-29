@@ -75,3 +75,12 @@ Basalt's sections, and the fitting code measured with the previous view's scale,
 at different sizes depending on what was shown before.
 **The rule.** When a change has an unexpected effect, find why before shipping, and write the cause down (issue
 #11). An instrument in a panel is scaled, never reflowed (`docs/UI-RULES.md` rule 5).
+
+## A face drawn on a canvas must be measured on the Raspberry Pi (VA_BEER, 2026-12-29)
+VA_BEER ran at 12 frames a second in a small panel and under 5 at full size on the Pi 5, in the browser and in the
+application alike. Not the sound: the Pi's graphics chip is slow at many small lines and at every `shadowBlur` (about 280
+glowing strokes a frame), and fast at showing one finished picture. What fixed it, without changing the look:
+- draw on a hidden canvas with `willReadFrequently` (the processor draws), then one `drawImage` onto the visible one;
+- keep what does not move as a picture (`still()` in `devices/vabeer/scene.ts`), redrawn only when its values change;
+- `pace()`: the scene may use about 45% of the page's time; past that it skips frames, so knobs and clicks never wait.
+Making the visible canvas itself `willReadFrequently` does not work: showing it then costs more than drawing it.

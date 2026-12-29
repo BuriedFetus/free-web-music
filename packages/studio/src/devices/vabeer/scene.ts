@@ -13,7 +13,11 @@ export const W = 1600, H = 900;
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
 export function createBar(cv: HTMLCanvasElement, io: BarIO): Bar {
-const ctx = cv.getContext('2d');
+const out = cv.getContext('2d');
+// The lines are drawn by the processor into a picture of their own, and the graphics chip only shows it: on a
+// Raspberry Pi the chip needs 80 ms for the scene's few hundred glowing lines (measured 2026-12-29).
+const sheet = document.createElement('canvas');
+let ctx = out && sheet.getContext('2d', { willReadFrequently: true });
 let FONT = 'sans-serif';
 const PAL = {};
 /** The skin's colours, read from the tokens (a look or skin may change them: read again every 120 frames). */
@@ -21,13 +25,16 @@ function readPal() {
   const cs = getComputedStyle(io.root());
   for (const k of TOKENS) PAL[k] = cs.getPropertyValue('--dev-vabeer-' + k).trim() || PAL[k] || 'gray';
   FONT = cs.getPropertyValue('--fwm-font-ui').trim() || 'sans-serif';
+  look = TOKENS.map((k) => PAL[k]).join() + FONT;
 }
+let look = '';
 const C = new Proxy(PAL, { get: (o, k) => o[k] ?? 'gray' });
 const TOKENS = ['bg', 'line', 'ink', 'mute', 'acc', 'lamp-glow', 'm1', 'm2', 'm3', 'm4', 'm5', 'm6', 'tint-lo', 'tint-hi', 'left', 'right', 'xray', 'buzz', 'glass', 'foam-line', 'foam', 'foam-stout',
   'lager', 'stout', 'ipa', 'wheat', 'cider', 'sour', 'seltzer', 'ui-hi'];
 // the mock-up's names for them
 for (const [a, b] of [['lampGlow', 'lamp-glow'], ['tintLo', 'tint-lo'], ['tintHi', 'tint-hi'], ['foamLine', 'foam-line'], ['foamStout', 'foam-stout'], ['uiHi', 'ui-hi']]) Object.defineProperty(PAL, a, { get: () => PAL[b] });
 let frames = 0;
+let beat = 1; // this frame's length, in 60ths of a second: the movements below are the same at any frame rate
 const META = io.meta;
 /** What you set, in the mock-up's units; writing to it sets the param (store.setParam, presence, automation). */
 const BASEP = new Proxy({}, { get: (_, k) => io.base()[k], set: (_, k, v) => { io.set(k, v); return true; } });
@@ -38,7 +45,7 @@ const anim = { amp: 0, amp2: 0, foam: 0, blush: 0, lamp: 0, sw: [0, 0], t: 0 };
 /** The engine's pictures of the sound (devices/vabeer.rs `viz`); when it is off, they settle. */
 function readViz() {
   const v = io.viz();
-  if (!v || v.length < 146) { viz.amp *= 0.9; viz.amp2 *= 0.9; viz.foam *= 0.9; viz.blush *= 0.9; viz.cnt = 0; viz.peak = [0, 0]; for (const m of MODS) modOut[m.id] *= 0.9; return; }
+  if (!v || v.length < 146) { const f = 0.9 ** beat; viz.amp *= f; viz.amp2 *= f; viz.foam *= f; viz.blush *= f; viz.cnt = 0; viz.peak = [0, 0]; for (const m of MODS) modOut[m.id] *= f; return; }
   viz.amp = v[0]; viz.amp2 = v[1]; viz.foam = v[2]; viz.blush = v[3]; viz.cnt = v[4]; viz.lamp = v[5]; viz.sw = [v[6], v[7]]; viz.m = v[8]; viz.peak = [v[9], v[10]];
   MODS.forEach((m, j) => (modOut[m.id] = v[12 + j]));
   viz.wa = v.subarray(18, 82); viz.wb = v.subarray(82, 146);
@@ -74,6 +81,23 @@ const mixCol = (a, b, t) => { const h = (c, i) => parseInt(c.slice(1 + i * 2, 3 
 const merged = () => { const x = clamp(2 * S.dist - 1); return x * x * (3 - 2 * x); };
 const sideCol = (i) => C[i ? 'right' : 'left'];
 
+/** Something that rarely moves: drawn as always while its `key` changes, then kept as a picture until it changes again.
+    `x, y, w, h`: all it can touch, without its glow. `key` holds every value `paint` uses (colours and size are added). */
+const kept = {};
+function still(name, key, x, y, w, h, paint, alpha = 1) {
+  const sc = sheet.width / W, o = (kept[name] ||= { key: '', pic: null, ok: false }), id = `${key}|${sheet.width}|${look}`;
+  if (o.key !== id) { o.key = id; o.ok = false; if (alpha === 1) { paint(); return; } }
+  const m = 18, dx = Math.max(0, Math.floor(x * sc - m)), dy = Math.max(0, Math.floor(y * sc - m)); // the glow is in screen pixels
+  if (!o.ok) {
+    o.pic ||= document.createElement('canvas');
+    o.pic.width = Math.max(1, Math.min(sheet.width, Math.ceil((x + w) * sc + m)) - dx); o.pic.height = Math.max(1, Math.min(sheet.height, Math.ceil((y + h) * sc + m)) - dy);
+    const main = ctx;
+    ctx = o.pic.getContext('2d', { willReadFrequently: true });
+    try { ctx.setTransform(sc, 0, 0, sc, -dx, -dy); paint(); } finally { ctx = main; }
+    o.ok = true;
+  }
+  ctx.save(); plain(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = alpha; ctx.drawImage(o.pic, dx, dy); ctx.restore();
+}
 function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
 function poly(pts, close = true) { ctx.beginPath(); pts.forEach(([x, y], j) => (j ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); if (close) ctx.closePath(); }
@@ -87,22 +111,27 @@ const meterLv = [0, 0];
 function meterLevel(i) {
   const pk = viz.peak[i];
   const db = pk > 1e-5 ? 20 * Math.log10(pk) : -96, t = clamp(1 + db / 48);
-  return (meterLv[i] = t > meterLv[i] ? t : meterLv[i] * 0.92);
+  return (meterLv[i] = t > meterLv[i] ? t : meterLv[i] * 0.92 ** beat);
 }
 const heard = (i) => vol(i) ** 2;       // how much of drinker i you hear
-function label(text, x, y, col = C.mute, align = 'center') { ctx.save(); plain(); ctx.fillStyle = col; ctx.font = `500 13px ${FONT}`; ctx.textAlign = align; const t = text.toUpperCase().split('').join(String.fromCharCode(8202)); ctx.fillText(t, x, y); const w = ctx.measureText(t).width; ctx.restore(); return w; }
+function label(text, x, y, col = C.mute, align = 'center') { ctx.save(); plain(); ctx.fillStyle = col; ctx.font = `500 13px ${FONT}`; ctx.textAlign = align; const t = spaced(text); if (x > -9000) ctx.fillText(t, x, y); const w = widthOf(t); ctx.restore(); return w; }
+const spacedOf = new Map(), widths = new Map();
+const spaced = (text) => { let t = spacedOf.get(text); if (t == null) { if (spacedOf.size > 500) spacedOf.clear(); spacedOf.set(text, (t = text.toUpperCase().split('').join(String.fromCharCode(8202)))); } return t; };
+/** Measured again every 2 seconds: the font may still have been loading. */
+function widthOf(t) { let w = widths.get(t); if (w == null) widths.set(t, (w = ctx.measureText(t).width)); return w; }
 
 function draw(now) {
   const dt = Math.min(0.05, (now - (anim.last || now)) / 1000); anim.last = now; anim.t += dt;
-  if (++frames % 120 === 1) readPal();
+  if (++frames % 120 === 1) { readPal(); widths.clear(); }
+  beat = dt * 60;
   readViz();
   const k = 1 - Math.exp(-dt * 18);
   for (const key of ['amp', 'amp2', 'foam', 'blush', 'lamp']) anim[key] += (viz[key] - anim[key]) * k;
   anim.sw[0] += (viz.sw[0] - anim.sw[0]) * k; anim.sw[1] += (viz.sw[1] - anim.sw[1]) * k;
-  const sc = cv.width / W; ctx.setTransform(sc, 0, 0, sc, 0, 0);
+  const sc = sheet.width / W; ctx.setTransform(sc, 0, 0, sc, 0, 0);
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
   hits = []; anchors = {}; labelRects = [];
-  placeBoard();
+  if (frames % 8 === 1 || drag) placeBoard(); // (reads the page's layout)
   BASE = io.base(); S = io.view(); // everything is drawn where it is now (moved by the boxes); labels say what you set
   try {
     const G = geo();
@@ -199,11 +228,12 @@ function drawMods() {
     ctx.save(); rr(b.x, b.y, b.w, b.h, 6); ctx.clip();
     const ly = b.y + b.h - lvl * (b.h - 6) - 3; ctx.fillStyle = col; ctx.globalAlpha = 0.16; ctx.fillRect(b.x, ly, b.w, b.y + b.h - ly);
     neon(col, 1.6, 8, 0.8); line([[b.x, ly], [b.x + b.w, ly]]); ctx.restore(); plain();
+    still('box' + m.id, [sel, ...['A', 'D', 'S', 'R', 's', 'm', 'y'].map((k) => S[m.id + k])], b.x, b.y, b.w, b.h, () => {
     const pts = []; for (let q = 0; q <= 40; q++) { const t = q / 40; pts.push([b.x + 8 + t * (b.w - 16), b.y + b.h - 8 - shapeY(m, t) * (b.h - 28)]); }
     neon(col, 1.4, 6, 0.75); line(pts); plain();
     neon(col, sel ? 2.6 : 1.8, sel ? 16 : 10, 1); rr(b.x, b.y, b.w, b.h, 6); ctx.stroke(); plain();
     label(m.name, b.x + 8, b.y + 16, col, 'left');
-    ctx.save(); ctx.font = `500 10px ${FONT}`; ctx.textAlign = 'right'; ctx.fillStyle = C.mute; ctx.fillText(((S[m.id + 'm'] ? 'free' : 'retrig') + (S[m.id + 'y'] ? ' · sync' : '')).toUpperCase(), b.x + b.w - 8, b.y + 15); ctx.restore();
+    ctx.save(); ctx.font = `500 10px ${FONT}`; ctx.textAlign = 'right'; ctx.fillStyle = C.mute; ctx.fillText(((S[m.id + 'm'] ? 'free' : 'retrig') + (S[m.id + 'y'] ? ' · sync' : '')).toUpperCase(), b.x + b.w - 8, b.y + 15); ctx.restore(); });
     spots['box' + m.id] = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
     hits.push({ x: b.x, y: b.y, w: b.w, h: b.h, cursor: 'grab', modSrc: m.id, targets: modTargets(m),
       tip: `${m.name}|Hold and drop it on anything you drag in the bar: that thing moves with it · click: its settings on the board`,
@@ -287,8 +317,9 @@ function drawLfoBoard(m) {
 }
 
 /* ---------- the room: a wireframe bar in perspective, like Geode's room ---------- */
-function drawRoom(G) {
-  const lit = 0.55 + 0.25 * anim.lamp;
+function drawRoom(G) { still('room', '', 0, 0, W, G.backY + 140, () => paintRoom(G), (0.55 + 0.25 * anim.lamp) / 0.8); } // the lamp's light: how strongly it shows
+function paintRoom(G) {
+  const lit = 0.8;
   const bw = { l: 250, r: 1350, t: 60, b: G.backY }; // the back wall
   neon(C.line, 1.4, 8, 0.5 * lit);
   poly([[bw.l, bw.t], [bw.r, bw.t], [bw.r, bw.b], [bw.l, bw.b]]); ctx.stroke();
@@ -462,15 +493,18 @@ function drawDrinker(G, i) {
   const lit = 0.45 + 0.55 * heard(i); // a quieter drinker glows less
   const amp = i ? anim.amp2 : anim.amp;
   const pivot = [x, headY + R * 0.7], toWorld = (px, py) => [pivot[0] + Math.cos(tilt) * px - Math.sin(tilt) * (py - R * 0.7), pivot[1] + Math.sin(tilt) * px + Math.cos(tilt) * (py - R * 0.7)];
+  const gx = i ? G.g2 : G.g1, gs = S[i ? 'd2g' : 'd1g'], hy = G.counterY - GLASS_H[gs] * 0.45, hx = gx - s * (GLASS_W[gs] / 2 + 6);
+  const bx = Math.min(x - 126, hx - 10), br = Math.max(x + 126, hx + 10);
+  still('body' + i, [x, bodyY, headY, lit, hx, hy], bx, headY, br - bx, G.backY + 60 - headY, () => {
   // torso: a see-through crystal, its bottom hidden behind the counter
   const T = [[-112, bodyY + 18], [-78, bodyY - 6], [78, bodyY - 6], [112, bodyY + 18], [126, G.backY + 20], [-126, G.backY + 20]].map(([a, b]) => [x + a, b]);
   poly(T); ctx.fillStyle = C.bg; ctx.globalAlpha = 0.45; ctx.fill(); plain();
   neon(C.xray, 2, 10 * lit, lit); poly(T); ctx.stroke(); plain();
   // arm towards the glass
-  const gx = i ? G.g2 : G.g1, gs = S[i ? 'd2g' : 'd1g'], hy = G.counterY - GLASS_H[gs] * 0.45, hx = gx - s * (GLASS_W[gs] / 2 + 6);
   neon(C.xray, 2, 8 * lit, lit); line([[x + s * 100, bodyY + 30], [x + s * 128, bodyY + 120], [hx, hy]]); circle(hx, hy, 9); ctx.stroke(); plain();
   // neck
   neon(C.xray, 2, 6 * lit, lit); line([[x - 18, neckY], [x - 14, headY + R * 0.7]]); line([[x + 18, neckY], [x + 14, headY + R * 0.7]]); plain();
+  });
   // the head (drawn under the organs that sit in it)
   ctx.save(); ctx.translate(pivot[0], pivot[1]); ctx.rotate(tilt); ctx.translate(0, -R * 0.7);
   const hp = headShape(i, R);
@@ -548,8 +582,8 @@ function drawInside(G, i, x, bodyY, headY, tilt, lit) {
   const ox = x + (i ? 132 : -132), oal = i ? 'left' : 'right';
   neon(C.xray, 1.4, 6, a * 0.6);
   for (let v = 0; v < 7; v++) { const t = v / 6, vy = bodyY + 8 + t * (G.backY - bodyY - 4), vx = x + Math.sin(tilt) * (1 - t) * 26; rr(vx - 7, vy - 4, 14, 8, 3); ctx.stroke(); }
-  ctx.globalAlpha = a * 0.3; for (let r = 0; r < 3; r++) { const ry = bodyY + 26 + r * 22; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 8, ry); ctx.quadraticCurveTo(x + d * 70, ry - 6, x + d * 84, ry + 18); ctx.stroke(); } }
   plain();
+  still('ribs' + i, [x, bodyY, a], x - 90, bodyY + 10, 180, 90, () => { neon(C.xray, 1.4, 6, a * 0.3); for (let r = 0; r < 3; r++) { const ry = bodyY + 26 + r * 22; for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 8, ry); ctx.quadraticCurveTo(x + d * 70, ry - 6, x + d * 84, ry + 18); ctx.stroke(); } } plain(); });
   const wav = i ? viz.wb : viz.wa, wy = bodyY + 98, ww = 150;
   neon(drinkCol(k), 2, 12, a); ctx.beginPath();
   for (let j = 0; j <= 48; j++) { const v = io.held() || amp > 0.01 ? (wav[(j + 8) % 64] || 0) : Math.sin(j / 48 * Math.PI * 4) * 0.3; const px = x - ww / 2 + j / 48 * ww; j ? ctx.lineTo(px, wy - v * 18) : ctx.moveTo(px, wy - v * 18); }
@@ -558,13 +592,15 @@ function drawInside(G, i, x, bodyY, headY, tilt, lit) {
   const fo = anim.foam * S.foam;
   if (fo > 0.02) { neon(C.foamLine, 1.4, 8, a * clamp(fo * 2)); for (let b = 0; b < 5; b++) { const t = (anim.t * 1.4 + b / 5) % 1; circle(x + Math.sin(b * 2.1 + anim.t * 3) * 6, bodyY - t * (bodyY - headY - HEAD_R * 0.7), 3 + fo * 3); ctx.stroke(); } plain(); }
   const bz = clamp(anim.blush * S.blush * 1.4);
+  still('veins' + i, [x, bodyY, headY, a, bz.toFixed(2)], x - 100, headY, 200, G.backY - headY, () => {
   neon(C.buzz, 1.4, 10 * bz, a * (0.1 + 0.8 * bz)); ctx.setLineDash([3, 6]);
   for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(x + d * 60, G.backY - 10); ctx.bezierCurveTo(x + d * 95, bodyY + 120, x + d * 50, bodyY + 10, x + d * 10, headY + HEAD_R * 0.6); ctx.stroke(); }
-  plain();
+  plain(); });
   labelA('buzz', ox, bodyY + 22, i, ['blush', 'bA', 'bD', 'bS', 'bR'], C.mute);
 }
 
-function drawCounter(G) {
+function drawCounter(G) { still('counter', '', 0, G.backY, W, H - G.backY, () => paintCounter(G)); }
+function paintCounter(G) {
   // the counter: its top in perspective, its front a dark panel with a few lines
   const top = [[-20, G.frontY], [W + 20, G.frontY], [W - 60, G.backY], [60, G.backY]];
   ctx.fillStyle = C.bg; poly(top); ctx.fill(); ctx.fillRect(0, G.frontY, W, H - G.frontY);
@@ -591,8 +627,8 @@ function drawGlass(G, i) {
   ctx.lineTo(gx + wl(bot) / 2 - 4, bot - 4); ctx.closePath(); ctx.fillStyle = liq; ctx.globalAlpha = 0.28 * lit; ctx.fill();
   ctx.clip();
   const B = bubbles[i];
-  if (Math.random() < fizz * 0.9 + anim.amp * 0.2) B.push({ x: gx + (Math.random() - 0.5) * (gw - 16), y: bot - 6, r: 1.5 + Math.random() * 2.5 });
-  for (const b of B) b.y -= (0.6 + fizz * 3.2);
+  if (Math.random() < (fizz * 0.9 + anim.amp * 0.2) * beat) B.push({ x: gx + (Math.random() - 0.5) * (gw - 16), y: bot - 6, r: 1.5 + Math.random() * 2.5 });
+  for (const b of B) b.y -= (0.6 + fizz * 3.2) * beat;
   bubbles[i] = B.filter((b) => b.y > lt - 4).slice(-80);
   neon(liq, 1.2, 4, 0.8 * lit); for (const b of bubbles[i]) { circle(b.x, b.y, b.r); ctx.stroke(); }
   ctx.restore(); plain();
@@ -750,9 +786,28 @@ function tileIcon(c, id) {
 }
 const spotsOut = spots;
 let raf = 0, alive = true;
-const loop = (now) => { if (!alive) return; raf = requestAnimationFrame(loop); if (io.still() && now - (anim.lastDraw || 0) < 500) return; anim.lastDraw = now; if (!ctx) return; /* no 2D canvas (jsdom, a lost context): nothing to draw on */ size(); draw(now); };
+/** The bar's share of the page's time stays under about 45%, on any computer: when a frame costs more, it draws every
+    2nd (3rd, 4th) one, so the knobs, the other panels and the pointer never wait for the picture. */
+let cost = 0, every = 1, turn = 0;
+function pace(ms) {
+  cost += (Math.min(ms, 60) - cost) * 0.1;
+  const need = cost / 0.45 / 16.7;
+  if (need > every || need < every - 1.25) every = Math.max(1, Math.min(4, Math.ceil(need)));
+}
+const loop = (now) => {
+  if (!alive) return;
+  raf = requestAnimationFrame(loop);
+  if (io.still() ? now - (anim.lastDraw || 0) < 500 : ++turn % every) return;
+  anim.lastDraw = now;
+  if (!ctx) return; // no 2D canvas (jsdom, a lost context): nothing to draw on
+  const t = performance.now();
+  if (io.still() || frames % 8 === 0) size();
+  draw(now);
+  out.drawImage(sheet, 0, 0);
+  pace(performance.now() - t);
+};
 /** The canvas's own resolution follows its size on screen (drawing only: the layout stays in bar pixels). */
-function size() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } }
+function size() { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d)); if (cv.width !== w || cv.height !== h) { cv.width = sheet.width = w; cv.height = sheet.height = h; } }
 readPal();
 raf = requestAnimationFrame(loop);
 return {
