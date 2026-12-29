@@ -31,7 +31,7 @@ const SHARE = 0.45;
 /** Show every how many-th screen frame, when one picture costs `cost` ms? `now`: what it is (it changes back late, so it does not flicker). */
 export function paceOf(cost: number, now: number): number {
   const need = cost / SHARE / 16.7;
-  return need > now || need < now - 1.25 ? Math.max(1, Math.min(4, Math.ceil(need))) : now;
+  return need > now || need < now - 1.1 ? Math.max(1, Math.min(4, Math.ceil(need))) : now;
 }
 
 export function createScene(cv: HTMLCanvasElement, o: SceneOptions): Scene {
@@ -102,4 +102,31 @@ export function createScene(cv: HTMLCanvasElement, o: SceneOptions): Scene {
     },
     destroy: () => cancelAnimationFrame(raf),
   };
+}
+
+/** Fingers can't point without touching: what a click opens is then marked all the time (contract P10). */
+export const noHover = () => typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+
+/**
+ * The mark of a thing in a drawn face that opens more when clicked: ⋯ in a pill (contract P10, UI rule 9). Show it on the
+ * thing under the pointer, and faintly on all of them when `noHover()`. Keep it inside the thing's own hit area.
+ * `scale`: the scene's, so it is still readable in a small panel. Colours are CSS colours from the face's tokens.
+ */
+export function moreDots(g: CanvasRenderingContext2D, x: number, y: number, scale: number, ink: string, paper: string, alpha = 1): void {
+  const k = Math.max(1, Math.min(1.8, 0.75 / (scale || 1)));
+  g.save();
+  g.globalAlpha = alpha;
+  g.shadowBlur = 0;
+  g.beginPath();
+  g.roundRect(x - 18 * k, y - 10 * k, 36 * k, 20 * k, 10 * k);
+  g.fillStyle = paper;
+  g.fill();
+  g.strokeStyle = ink;
+  g.lineWidth = 1.5 * k;
+  g.stroke();
+  g.beginPath();
+  for (const d of [-9, 0, 9]) { g.moveTo(x + (d + 2.4) * k, y); g.arc(x + d * k, y, 2.4 * k, 0, 7); }
+  g.fillStyle = ink;
+  g.fill();
+  g.restore();
 }

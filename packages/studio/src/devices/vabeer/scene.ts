@@ -6,7 +6,7 @@
 //
 // The scene draws in its own 1600 × 900 pixels; the core scales the face (contract G1) and the pointer is read in
 // those pixels (G7). Colours are the --dev-vabeer-* tokens (skins/vabeer.css), the font is --fwm-font-ui (N6).
-import { createScene } from '../../primitives/scene';
+import { createScene, moreDots, noHover } from '../../primitives/scene';
 import { pointerSpace } from '../../primitives/space';
 import type { Bar, BarIO } from './bar-types';
 
@@ -125,6 +125,18 @@ function draw(now) {
     ctx.restore();
   } finally { S = BASEP; }
   if (drag && drag.hit.preview) drag.hit.preview();
+  drawHint();
+}
+
+/** ⋯ on the thing under the pointer when a click on it opens choices (contract P10); on all of them where nothing can point. */
+let ptr = null, hinted = null;
+function drawHint() {
+  const seen = ptr && !drag ? hitAt(ptr) : null;
+  hinted = seen && seen.click ? seen : null;
+  if (io.still()) return;
+  const dots = (h, a) => { const b = boxOf(h), r = h.r != null ? h.r * 0.3 : 12; moreDots(ctx, Math.min(W - 24, b.x + b.w - Math.min(b.w / 2, r + 8)), Math.max(14, b.y + r), scene.scale(), C.line, C.bg, a); };
+  if (noHover()) for (const h of hits) if (h.click) dots(h, 0.4);
+  if (hinted) dots(hinted, 1);
 }
 
 const MODS = [
@@ -717,7 +729,7 @@ const onDown = (e) => {
   if (h.targets && h.drag) io.touch(h.targets[0]);
 };
 const onMove = (e) => {
-  const p = toLocal(e);
+  const p = ptr = toLocal(e);
   if (drag) {
     if (!drag.moved && Math.hypot(p.x - drag.x0, p.y - drag.y0) > 5) drag.moved = true;
     if (drag.moved && drag.hit.drag) drag.hit.drag(p, drag.st);
@@ -732,7 +744,7 @@ const onUp = (e) => {
   if (d.moved && d.hit.end) d.hit.end(p, d.st);
   else if (!d.moved && d.hit.click) d.hit.click(p);
 };
-const onLeave = () => hideTip();
+const onLeave = () => { ptr = null; hideTip(); };
 const onDbl = (e) => { const h = hitAt(toLocal(e)); if (h && h.dbl) { h.dbl(); hideTip(); } };
 cv.addEventListener('pointerdown', onDown);
 cv.addEventListener('pointermove', onMove);
@@ -777,6 +789,7 @@ return {
   geo: () => { const s = S; S = io.base(); try { return geo(); } finally { S = s; } },
   setBoard: (t) => { boardTab = t; },
   tileIcon,
+  hint: () => !!hinted,
   hitAt: (x, y) => { const h = hitAt({ x, y }); return h ? { tip: h.tip, targets: h.targets } : null; },
   destroy() {
     scene.destroy();

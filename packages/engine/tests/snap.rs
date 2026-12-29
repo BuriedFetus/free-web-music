@@ -1,7 +1,7 @@
 //! SNAP tests: what docs/SNAP.md promises about its sound and its playing.
 //! `cargo test --release --test snap -- --nocapture` prints the numbers.
 
-use fwm_engine::device::Device;
+use fwm_engine::device::{Device, ModSource};
 use fwm_engine::devices::snap::{chord, p, pd, Snap, CHOICES, DEFAULTS, IDS};
 use fwm_engine::BLOCK;
 
@@ -62,7 +62,7 @@ fn db(x: f32) -> f32 {
 #[test]
 fn matches_its_manifest() {
     let j = include_str!("../devices/snap.json");
-    let ids: Vec<&str> = j.lines().filter_map(|l| l.trim().strip_prefix("\"id\": \"")).map(|l| l.trim_end_matches(['"', ','])).skip(1).collect();
+    let ids: Vec<&str> = j.lines().filter_map(|l| l.trim().strip_prefix("\"id\": \"")).map(|l| l.trim_end_matches(['"', ','])).skip(1).filter(|x| !matches!(*x, "e1" | "e2" | "l1" | "l2")).collect();
     assert_eq!(ids, IDS);
     let d: Vec<f32> = j.lines().filter_map(|l| l.trim().strip_prefix("\"default\": ")).map(|l| l.trim_end_matches(',').parse().unwrap()).collect();
     assert_eq!(d, DEFAULTS);
@@ -94,7 +94,7 @@ fn nothing_blows_up() {
     for plant in 0..2 {
         for wave in 0..if plant == 1 { 8 } else { 1 } {
             for cut in [0.3, 0.9] {
-                let mut v = snap(&[(p::PLANT, plant as f32), (p::WAVE, wave as f32), (p::CUT, cut), (p::RES, 1.0), (p::HEAT, 1.0), (p::BLOOM, 1.0), (p::BRING, 1.0), (p::DRIP, 1.0), (p::DFB, 1.0), (p::SPORES, 1.0), (p::FOG, 1.0),
+                let mut v = snap(&[(p::PLANT, plant as f32), (p::WAVE, wave as f32), (p::CUT, cut), (p::RES, 1.0), (p::HEAT, 1.0), (p::BLOOM, 1.0), (p::BRING, 1.0), (p::DRIP, 1.0), (p::DFB, 1.0), (p::SPORES, 1.0), (p::FOG, 1.0), (p::WELL, 1.0), (p::WSIZE, 1.0),
                     (p::BITE, 1.0), (p::THICK, 1.0), (p::TONE, 1.0), (p::AIR, 1.0), (p::SUS, 1.0), (p::LVL, 1.0)]);
                 for n in [45u8, 52, 57, 60, 64, 67, 72, 76] {
                     v.note_on(n, 1.0);
@@ -346,7 +346,7 @@ fn the_snap_bites_and_stealing_does_not_click() {
 #[test]
 fn cpu_budget() {
     for (what, plant) in [("Flytrap", 0.0), ("Pitcher", 1.0)] {
-        let mut v = snap(&[(p::PLANT, plant), (p::THICK, 1.0), (p::SUS, 1.0), (p::FOG, 0.5), (p::BLOOM, 0.6), (p::DRIP, 0.5), (p::SPORES, 1.0), (p::TONE, 0.6)]);
+        let mut v = snap(&[(p::PLANT, plant), (p::THICK, 1.0), (p::SUS, 1.0), (p::FOG, 0.5), (p::BLOOM, 0.6), (p::DRIP, 0.5), (p::SPORES, 1.0), (p::TONE, 0.6), (p::WELL, 0.6)]);
         for n in 0..10u8 {
             v.note_on(48 + 3 * n, 0.9);
         }
@@ -357,4 +357,76 @@ fn cpu_budget() {
         assert!(share < 0.35);
     }
     assert_eq!(CHOICES.len(), p::COUNT);
+}
+
+#[test]
+fn the_well_echoes_and_runs_dry() {
+    let after = |well: f32, size: f32| {
+        let mut v = plain(&[(p::WELL, well), (p::WSIZE, size), (p::REL, 0.0)]);
+        v.note_on(69, 1.0);
+        render(&mut v, 0.5);
+        v.note_off(69);
+        render(&mut v, 0.7);
+        let near = rms(&render(&mut v, 0.3).0);
+        render(&mut v, 16.0);
+        (near, peak(&render(&mut v, 0.5).0))
+    };
+    let (dry, small, big) = (after(0.0, 0.5), after(0.7, 0.1), after(0.7, 0.8));
+    println!("0.7 s after the note: dry {:.1} dB, small well {:.1}, big well {:.1}; 17 s later {:.1}", db(dry.0), db(small.0), db(big.0), db(big.1));
+    assert!(dry.0 < 1e-5 && big.0 > 0.003 && big.0 > 5.0 * small.0 && big.1 < 1e-6);
+}
+
+#[test]
+fn links_move_what_they_should() {
+    let lowest_highest = |v: &mut Snap, i: usize, secs: f32| {
+        let (mut lo, mut hi) = (1.0f32, 0.0f32);
+        for _ in 0..(secs * 200.0) as usize {
+            render(v, 0.005);
+            lo = lo.min(v.effective()[i]);
+            hi = hi.max(v.effective()[i]);
+        }
+        (lo, hi)
+    };
+    // an LFO swings both ways around the knob, an envelope pushes up and comes back
+    let mut v = plain(&[(p::CUT, 0.5), (p::L1R, 0.7)]);
+    v.set_route(0, ModSource::Lfo1, p::CUT, 0.4).unwrap();
+    let (lo, hi) = lowest_highest(&mut v, p::CUT, 2.0);
+    assert!((lo - 0.3).abs() < 0.02 && (hi - 0.7).abs() < 0.02, "{lo} {hi}");
+    v.clear_route(0);
+    render(&mut v, 0.1);
+    assert!((v.effective()[p::CUT] - 0.5).abs() < 1e-3);
+    v.set_route(1, ModSource::Env1, p::TONE, 0.3).unwrap();
+    let rest = v.effective()[p::TONE];
+    v.note_on(60, 0.8);
+    let (_, hi) = lowest_highest(&mut v, p::TONE, 0.2);
+    v.note_off(60);
+    render(&mut v, 12.0);
+    assert!((hi - rest - 0.3).abs() < 0.03 && (v.effective()[p::TONE] - rest).abs() < 0.01, "{rest} {hi}");
+    // not itself, not a choice, not a source it has not; another bug's settings are fine
+    for (s, t) in [(ModSource::Lfo1, p::L1R), (ModSource::Env2, p::E2S), (ModSource::Lfo1, p::PLANT), (ModSource::Lfo3, p::CUT), (ModSource::Lfo, p::CUT)] {
+        assert!(v.set_route(2, s, t, 0.5).is_err());
+    }
+    assert!(v.set_route(2, ModSource::Lfo2, p::L1R, 0.5).is_ok());
+}
+
+#[test]
+fn an_lfo_in_time_is_on_the_songs_grid_and_a_square_does_not_click() {
+    let mut v = plain(&[(p::L1W, 2.0), (p::L1Y, 1.0), (p::L1D, 4.0)]); // a falling saw, one beat long
+    for _ in 0..4 {
+        song(&mut v, 120.0, 0.1, 8.0);
+        assert!(v.mod_source_value(ModSource::Lfo1) > 0.9);
+        song(&mut v, 120.0, 0.05, 11.9);
+        assert!(v.mod_source_value(ModSource::Lfo1) < -0.9);
+    }
+    // a square on the level: the loudest step stays near the wave's own
+    let step = |depth: f32| {
+        let mut v = plain(&[(p::CUT, 0.2), (p::L1W, 3.0), (p::L1R, 0.8), (p::LVL, 0.6)]);
+        v.set_route(0, ModSource::Lfo1, p::LVL, depth).unwrap();
+        v.note_on(48, 0.8);
+        render(&mut v, 0.3);
+        let (l, _) = render(&mut v, 1.0);
+        l.windows(2).fold(0.0f32, |a, w| a.max((w[1] - w[0]).abs())) / peak(&l)
+    };
+    println!("largest step / peak: still {:.4}, square on the level {:.4}", step(0.0), step(0.6));
+    assert!(step(0.6) < 1.6 * step(0.0));
 }

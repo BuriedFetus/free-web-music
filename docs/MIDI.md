@@ -564,8 +564,8 @@ Presets (Program Change): 0 Basement · 1 Chrome · 2 Static · 3 Dusty · 4 Fou
 
 ### 7. SNAP (`snap`)
 
-42 parameters. 
-Presets (Program Change): 0 Midnight snap · 1 Slug trap keys · 2 Spore choir · 3 Moon moss · 4 Rotten stabs · 5 Firefly arp · 6 Glass pitcher · 7 Tine garden · 8 Midnight bells · 9 Carnivore · 10 Dew strings · 11 One finger, late · 12 Moth harp · 13 Rain on the roof
+66 parameters. 
+Presets (Program Change): 0 Midnight snap · 1 Slug trap keys · 2 Spore choir · 3 Moon moss · 4 Rotten stabs · 5 Firefly arp · 6 Glass pitcher · 7 Tine garden · 8 Midnight bells · 9 Carnivore · 10 Dew strings · 11 One finger, late · 12 Moth harp · 13 Rain on the roof · 14 Down the well · 15 Cricket choir · 16 Snail trail
 
 | CC | NRPN | id | Name | Section | Values | Default CC |
 |---|---|---|---|---|---|---|
@@ -611,3 +611,27 @@ Presets (Program Change): 0 Midnight snap · 1 Slug trap keys · 2 Spore choir �
 | 43 | 39 | `hold` | Arp hold | arp | 32 = Off, 96 = On | 32 |
 | 44 | 40 | `lowcut` | Low cut | out | 20 to 400 Hz (exp) | 73 |
 | 3 | 41 | `lvl` | Level | out | 0 to 100 % | 89 |
+| 45 | 42 | `well` | Well | well | 0 to 100 % | 0 |
+| 46 | 43 | `wsize` | Size | well | 400 to 10000 ms (exp) | 70 |
+| 47 | 44 | `wtone` | Brightness | well | 0 to 100 % | 51 |
+| 48 | 45 | `wpre` | Depth | well | 2 to 100 ms (exp) | 45 |
+| 49 | 46 | `l1w` | LFO 1 shape | lfo1 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
+| 50 | 47 | `l1r` | LFO 1 speed | lfo1 | 0.05 to 20 Hz (exp) | 58 |
+| 51 | 48 | `l1y` | LFO 1 clock | lfo1 | 32 = Free, 96 = In time | 32 |
+| 52 | 49 | `l1d` | LFO 1 length | lfo1 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 40 |
+| 53 | 50 | `l1m` | LFO 1 start | lfo1 | 32 = Runs on, 96 = Each note | 32 |
+| 54 | 51 | `l2w` | LFO 2 shape | lfo2 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
+| 55 | 52 | `l2r` | LFO 2 speed | lfo2 | 0.05 to 20 Hz (exp) | 38 |
+| 56 | 53 | `l2y` | LFO 2 clock | lfo2 | 32 = Free, 96 = In time | 32 |
+| 57 | 54 | `l2d` | LFO 2 length | lfo2 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 72 |
+| 58 | 55 | `l2m` | LFO 2 start | lfo2 | 32 = Runs on, 96 = Each note | 32 |
+| 59 | 56 | `e1A` | ENV 1 attack | env1 | 1 to 5000 ms (exp) | 13 |
+| 60 | 57 | `e1D` | ENV 1 decay | env1 | 20 to 8000 ms (exp) | 70 |
+| 61 | 58 | `e1S` | ENV 1 sustain | env1 | 0 to 100 % | 0 |
+| 62 | 59 | `e1R` | ENV 1 release | env1 | 20 to 8000 ms (exp) | 58 |
+| 63 | 60 | `e1m` | ENV 1 start | env1 | 32 = Each note, 96 = First note | 32 |
+| 65 | 61 | `e2A` | ENV 2 attack | env2 | 1 to 5000 ms (exp) | 89 |
+| 66 | 62 | `e2D` | ENV 2 decay | env2 | 20 to 8000 ms (exp) | 70 |
+| 67 | 63 | `e2S` | ENV 2 sustain | env2 | 0 to 100 % | 89 |
+| 68 | 64 | `e2R` | ENV 2 release | env2 | 20 to 8000 ms (exp) | 58 |
+| 69 | 65 | `e2m` | ENV 2 start | env2 | 32 = Each note, 96 = First note | 32 |

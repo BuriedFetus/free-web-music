@@ -91,3 +91,13 @@ Basalt's sections, and the fitting code measured with the previous view's scale,
 at different sizes depending on what was shown before.
 **The rule.** When a change has an unexpected effect, find why before shipping, and write the cause down (issue
 #11). An instrument in a panel is scaled, never reflowed (`docs/UI-RULES.md` rule 5).
+
+## Hidden clicks (2026-12-29, SNAP)
+The first person to play SNAP did not find that things open: only the tooltips said so, and the oscillator was behind the moon.
+Now rule 9 and contract `P10`: ⋯ on what opens, from the core (`moreDots`), in every drawn face.
+
+## Fast faces, part 2 (2026-12-29, SNAP)
+With links moving things, `still` pictures were repainted every time. What helped on the Raspberry Pi: soft light painted once and
+shown with `still`'s `alpha`; what never moves merged into one background picture (each big picture costs, even an empty
+one); nothing laid over the room that is too faint to see. Measure each drawing step before changing any: two guesses out of
+three gained nothing.

@@ -6,12 +6,14 @@ a still for screenshots). The instrument: `packages/engine/src/devices/snap.rs`,
 
 ## Where it stands (2026-12-29)
 Built in one go, all three steps of the plan, straight in the engine (the maintainer's choice). The mock-up had the look and the
-interaction approved, but was too limited in sound. **Not judged by ear yet**: that is the next step.
+interaction approved, but was too limited in sound. First listen (2026-12-29): approved so far; the overlap with Opal is fine, the two
+are used differently. Asked for and added since: a reverb, envelopes and LFOs, and a sign on what can be clicked.
 
 | Object | Drag | Click |
 |---|---|---|
 | plants on the shelf | (hold = play; higher = harder snap, Shift = accent) | |
-| moon | tone | the plant (Flytrap / Pitcher and its eight waves), thick, sub, air, snap |
+| ⋯ at the end of the shelf | | how the plants sound: Flytrap / Pitcher and its eight waves, thick, sub, air, snap |
+| moon | tone | |
 | mushrooms | cutoff; sideways resonance | envelope, breath (slow LFO) and its rate |
 | vines | note length: attack, decay, sustain, release, filter decay together | each of them |
 | heat lamp | drive | low cut, level |
@@ -22,7 +24,13 @@ interaction approved, but was too limited in sound. **Not judged by ear yet**: t
 | puffball | chorus; sideways width | chorus I / II / I+II |
 | sundew | bloom (sympathetic strings) | their tuning (chord / fifths / octaves) and ring time |
 | bucket under the cracked roof | echo; sideways repeats | echo time |
+| stone well | reverb; sideways size | size, brightness, depth (pre-delay) |
 | fog | tape age | |
+| snails (ENV 1, 2) | drop one on a thing: its envelope moves that knob | start (each / first note), attack, decay, sustain, release |
+| crickets (LFO 1, 2) | the same, up and down | shape, start, free or in time, speed or length |
+| a link's round mark | how much (below 0 = the other way); double-click removes it | |
+
+A thing that opens more shows ⋯ under the pointer (contract `P10`).
 
 New since the mock-up: the bucket, the sundew, the voicing and Smooth tags, the Pitcher. The puffball moved left to make room, one
 vine went.
@@ -80,7 +88,8 @@ sound sit next to an analog bass and lead. They are the three engines below.
 - Gap: nothing specific turned up on plucks over an analog bass in the mid range. Decide that by ear, with Band.
 
 ## Next
-- [ ] The maintainer's ears: the fourteen sounds, then the ranges of the big drags.
+- [ ] The maintainer's ears: the well, the links and the three new sounds (*Down the well*, *Cricket choir*, *Snail trail*).
+- [ ] The envelopes and LFOs are one set for the whole instrument, as VA_BEER's; one per note would let each note of a chord move on its own.
 - [ ] The chorus rates (0.51, 0.86 and 9.75 Hz) and delays (1.65–5.35 ms) are the commonly quoted ones, not measured on hardware.
 - [ ] Ideas not built: two Pitcher waves at once, a Breath synced to the song, a duck under VA_BEER by default (today: the
       Mixer's sidechain).

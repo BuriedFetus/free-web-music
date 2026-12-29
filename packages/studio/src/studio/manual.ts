@@ -293,10 +293,11 @@ export const MANUAL: Chapter[] = [
     pages: [
       {
         title: 'Meet the greenhouse',
-        body: ['SNAP plays chords, keys and plucks from a greenhouse at midnight. The twelve plants on the shelf are the twelve notes.', 'Everything is a control. Hover anything to see what it does, drag it to change it, click it for its small settings.'],
+        body: ['SNAP plays chords, keys and plucks from a greenhouse at midnight. The twelve plants on the shelf are the twelve notes.', 'Everything is a control. Hover anything to see what it does, drag it to change it. If it shows ⋯, click it for more.'],
         spots: [
           { at: '.fwm-snap__scene@0.500,0.578', title: 'The plants', text: 'Hold one to play it: higher up on the plant is a harder snap, Shift is an accent. They snap for every note you hear.' },
-          { at: '.fwm-snap__scene@0.694,0.167', title: 'The moon', text: 'The tone: a thin crescent is hollow, a full moon is rich. Click it for a different plant (Flytrap: warm and analog, Pitcher: glassy and digital) and its layers.' },
+          { at: '.fwm-snap__scene@0.694,0.167', title: 'The moon', text: 'The tone: a thin crescent is hollow, a full moon is rich.' },
+          { at: '.fwm-snap__scene@0.810,0.656', title: 'What grows here', text: 'Click ⋯: Flytrap (warm and analog) or Pitcher (glassy and digital, with eight waves), and the layers of the sound.' },
           { at: '.fwm-snap__dock', title: 'The dock', text: 'Sounds (the preset icon), which plant grows on the shelf, and Hold for the firefly.' },
           SOUNDS,
         ],
@@ -327,7 +328,17 @@ export const MANUAL: Chapter[] = [
           { at: '.fwm-snap__scene@0.675,0.811', title: 'The puffball', text: 'Chorus: a cloud of spores, lush and moving. Sideways: how wide.' },
           { at: '.fwm-snap__scene@0.325,0.767', title: 'The sundew', text: 'Bloom: hidden strings that ring along after your notes, tuned to your chord.' },
           { at: '.fwm-snap__scene@0.882,0.800', title: 'The bucket', text: 'Echo: the rain drips in time with the song. Up for more echo, sideways for more repeats, click for its time.' },
+          { at: '.fwm-snap__scene@0.401,0.794', title: 'The well', text: 'Reverb: your notes fall in and come back. Sideways: how big it is.' },
           { at: '.fwm-snap__scene@0.188,0.939', title: 'The fog', text: 'Tape age: a worn tape that wavers, dulls and crackles under your notes.' },
+        ],
+      },
+      {
+        title: 'Snails and crickets',
+        body: ['These four make things move by themselves. Pick one up and drop it on anything you can drag.'],
+        spots: [
+          { at: '.fwm-snap__scene@0.300,0.933', title: 'The snails', text: 'Two envelopes: they push a thing up and let it back along their curve, on every note. Click one for its curve.' },
+          { at: '.fwm-snap__scene@0.700,0.933', title: 'The crickets', text: 'Two LFOs: they swing a thing up and down, at their own speed or in time with the song. Click one for its wave and speed.' },
+          { at: '.fwm-snap__scene@0.756,0.131', title: 'A link', text: 'A small round mark appears next to what moves. Drag it for how much (below zero turns it around), double-click it to remove it.' },
         ],
       },
     ],

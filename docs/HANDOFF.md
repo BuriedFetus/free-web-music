@@ -16,8 +16,9 @@ under way. `main` has everything up to PR #47:
   Geode sound different (in tune, louder). Merged without a listen: the sound is not judged by ear yet.
 
 **In progress: SNAP** (working name), a chords / keys / plucks synth in a dark greenhouse, VA_BEER's sibling. Built whole on branch
-`snap-synth` (on top of `desktop`, not pushed): engine, greenhouse face, fourteen sounds, MIDI map, manual, tests. What each object
-does and what is left: `docs/SNAP.md`. Nobody has listened to it yet. Branch `snap` holds only the mock-up, now copied here.
+`snap-synth` (on top of `desktop`, not pushed): engine, greenhouse face, seventeen sounds, MIDI map, manual, tests. First listen went well;
+then a well (reverb), two envelopes and two LFOs (snails, crickets) and ⋯ on what opens (contract `P10`, VA_BEER too) were added.
+What each object does and what is left: `docs/SNAP.md`.
 
 **In progress: MIDI** (branch `midi`, draft PR #48): a phone or controller plays the instruments (instrument n = channel n) and
 gets their current values when it asks. The map and the phone's rules: `docs/MIDI.md`. The maintainer's phone app is
@@ -30,7 +31,7 @@ browser storage, not beside the songs. It speaks native MIDI 2.0 on Linux (`docs
 pretend controllers only: no real MIDI 2.0 device has been tried. Every new instrument needs its MIDI map (contract `P9`).
 
 ## Next
-1. SNAP: the maintainer plays it; then the sounds and ranges are tuned, and a review round for the two new objects (bucket, sundew).
+1. SNAP: the maintainer tries the well, the snails and the crickets; then tuning, and its real name.
 2. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
 
 ## Waiting on the maintainer

@@ -108,6 +108,9 @@
   --dev-snap-moth: #f0e2c0;        /* moth (strum) */
   --dev-snap-water: #6fb8ff;       /* rain and bucket (echo) */
   --dev-snap-dew: #ff9ad8;         /* sundew (bloom) */
+  --dev-snap-stone: #aebccb;       /* the well (reverb) */
+  --dev-snap-snail: #ffab78;       /* snails (envelopes) */
+  --dev-snap-cricket: #c8ff5e;     /* crickets (LFOs) */
   --dev-snap-panel: rgba(3,8,6,.92);/* the dock and the small settings */
   --dev-snap-edge: #173326;        /* their edges */
   --dev-snap-hi: #0f2219;          /* a switch that is on */

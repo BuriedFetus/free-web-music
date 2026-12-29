@@ -6,16 +6,18 @@
 //!     filter envelope, like a lid that opens and shuts.
 //! Every note starts with a snap (a click of noise and a pitch blip), so plucks bite without velocity.
 //! Then: Bloom (six sympathetic strings tuned to the chord), the chorus (a mono sum through two short delays that move
-//! in opposite directions), tape age, a synced echo whose repeats get darker, a low cut, the level.
+//! in opposite directions), tape age, a synced echo whose repeats get darker, the well (a plate reverb), a low cut, the level.
+//! Modulation: two envelopes and two LFOs, one set for the whole instrument, move any continuous param but their own.
 //! Chords (the seed jars), voice leading, strum and the arpeggiator run here too, on time to 16 samples.
 
-use crate::device::{Device, ModSource, RouteError};
+use crate::device::{Device, ModSource, RouteError, MAX_ROUTES};
 use crate::dsp::env::{Adsr, AdsrCoefs, AdsrTimes};
 use crate::dsp::osc::{blep4, crossed, Sub};
 use crate::dsp::rng::Rng;
 use crate::dsp::svf::Svf;
 use crate::dsp::{clamp01, cosf, exp2, flush, note_hz, one_pole_coef, sat, sinf, tanf, PI, TAU};
 use crate::fx::line::{self, lp_coef, one_pole, Line};
+use crate::fx::reverb::Reverb;
 
 pub const VOICES: usize = 10;
 const STRINGS: usize = 6;
@@ -28,7 +30,9 @@ const ECHO_MAX: f32 = 1.5;
 pub const CHORD_MAX: usize = 5;
 /// A voice the arpeggiator started (no key lets it go: its gate does).
 const ARP_KEY: u8 = 255;
-pub const VIZ: usize = 24;
+pub const VIZ: usize = 28;
+/// Modulation and the shared settings move every this many samples.
+const CHUNK: usize = 32;
 
 pub mod p {
     pub const PLANT: usize = 0;
@@ -73,27 +77,56 @@ pub mod p {
     pub const HOLD: usize = 39;
     pub const LOWCUT: usize = 40;
     pub const LVL: usize = 41;
-    pub const COUNT: usize = 42;
+    pub const WELL: usize = 42;
+    pub const WSIZE: usize = 43;
+    pub const WTONE: usize = 44;
+    pub const WPRE: usize = 45;
+    pub const L1W: usize = 46;
+    pub const L1R: usize = 47;
+    pub const L1Y: usize = 48;
+    pub const L1D: usize = 49;
+    pub const L1M: usize = 50;
+    pub const L2W: usize = 51;
+    pub const L2R: usize = 52;
+    pub const L2Y: usize = 53;
+    pub const L2D: usize = 54;
+    pub const L2M: usize = 55;
+    pub const E1A: usize = 56;
+    pub const E1D: usize = 57;
+    pub const E1S: usize = 58;
+    pub const E1R: usize = 59;
+    pub const E1M: usize = 60;
+    pub const E2A: usize = 61;
+    pub const E2D: usize = 62;
+    pub const E2S: usize = 63;
+    pub const E2R: usize = 64;
+    pub const E2M: usize = 65;
+    pub const COUNT: usize = 66;
 }
 
 /// Parameter ids, in index order (they match `devices/snap.json`).
 pub const IDS: [&str; p::COUNT] = [
-    "plant", "wave", "tone", "thick", "sub", "air", "bite", "cut", "res", "fenv", "fdec", "breath", "brate", "atk", "dec", "sus", "rel", "drift", "vib", "heat", "chorus", "spores", "width", "fog", "drip", "dtime", "dfb", "bloom", "bring", "btune", "chord", "voicing", "lead", "strum", "arp", "mode", "rate", "oct", "gate", "hold", "lowcut", "lvl",
+    "plant", "wave", "tone", "thick", "sub", "air", "bite", "cut", "res", "fenv", "fdec", "breath", "brate", "atk", "dec", "sus", "rel", "drift", "vib", "heat", "chorus", "spores", "width", "fog", "drip", "dtime", "dfb", "bloom", "bring", "btune", "chord", "voicing", "lead", "strum", "arp", "mode", "rate", "oct", "gate", "hold", "lowcut", "lvl", "well", "wsize", "wtone", "wpre", "l1w", "l1r", "l1y", "l1d", "l1m", "l2w", "l2r", "l2y", "l2d", "l2m", "e1A", "e1D", "e1S", "e1R", "e1m", "e2A", "e2D", "e2S", "e2R", "e2m",
 ];
 
 /// "Midnight snap", stored values (enums: their index).
 pub const DEFAULTS: [f32; p::COUNT] = [
-    0.0, 0.0, 0.62, 0.35, 0.3, 0.0, 0.5, 0.5, 0.2, 0.55, 0.45, 0.1, 0.35, 0.13, 0.52, 0.15, 0.45, 0.3, 0.1, 0.25, 1.0, 0.45, 0.6, 0.15, 0.2, 3.0, 0.4, 0.15, 0.6, 0.0, 0.0, 0.0, 1.0, 0.12, 0.0, 0.0, 1.0, 0.0, 0.5, 0.0, 0.57, 0.7,
+    0.0, 0.0, 0.62, 0.35, 0.3, 0.0, 0.5, 0.5, 0.2, 0.55, 0.45, 0.1, 0.35, 0.13, 0.52, 0.15, 0.45, 0.3, 0.1, 0.25, 1.0, 0.45, 0.6, 0.15, 0.2, 3.0, 0.4, 0.15, 0.6, 0.0, 0.0, 0.0, 1.0, 0.12, 0.0, 0.0, 1.0, 0.0, 0.5, 0.0, 0.57, 0.7, 0.0, 0.55, 0.4, 0.35, 0.0, 0.45, 0.0, 2.0, 0.0, 0.0, 0.3, 0.0, 4.0, 0.0, 0.1, 0.55, 0.0, 0.45, 0.0, 0.7, 0.55, 0.7, 0.45, 0.0,
 ];
 
 /// Number of choices (0 = a continuous param).
 pub const CHOICES: [u8; p::COUNT] = [
-    2, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 7, 0, 0, 0, 3, 7, 3, 2, 0, 2, 4, 4, 3, 0, 2, 0, 0,
+    2, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 7, 0, 0, 0, 3, 7, 3, 2, 0, 2, 4, 4, 3, 0, 2, 0, 0, 0, 0, 0, 0, 5, 0, 2, 8, 2, 5, 0, 2, 8, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2,
 ];
 
 const JARS: [&[i32]; 7] = [&[0], &[0, 4, 7], &[0, 3, 7], &[0, 4, 7, 10], &[0, 5, 7], &[0, 4, 7, 14], &[0, 3, 7, 10]];
 /// Lengths in 16th notes.
 const ARP_LEN: [f64; 4] = [2.0, 1.0, 2.0 / 3.0, 0.5];
+/// The LFOs' lengths in time with the song.
+const LFO_LEN: [f64; 8] = [64.0, 32.0, 16.0, 8.0, 4.0, 2.0, 4.0 / 3.0, 1.0];
+/// Each LFO's params: shape, speed, clock, length, start. Each envelope's: A, D, S, R, start.
+const LFO_P: [[usize; 5]; 2] = [[p::L1W, p::L1R, p::L1Y, p::L1D, p::L1M], [p::L2W, p::L2R, p::L2Y, p::L2D, p::L2M]];
+const ENV_P: [[usize; 5]; 2] = [[p::E1A, p::E1D, p::E1S, p::E1R, p::E1M], [p::E2A, p::E2D, p::E2S, p::E2R, p::E2M]];
 const ECHO_LEN: [f32; 7] = [1.0, 4.0 / 3.0, 2.0, 3.0, 4.0, 6.0, 8.0];
 
 #[inline]
@@ -111,6 +144,11 @@ pub fn phys(i: usize, v: f32) -> f32 {
         p::REL => exp_map(v, 0.02, 6.0),
         p::BRING => exp_map(v, 0.3, 8.0),
         p::LOWCUT => exp_map(v, 20.0, 400.0),
+        p::WSIZE => exp_map(v, 0.4, 10.0),
+        p::WPRE => exp_map(v, 0.002, 0.1),
+        p::L1R | p::L2R => exp_map(v, 0.05, 20.0),
+        p::E1A | p::E2A => exp_map(v, 0.001, 5.0),
+        p::E1D | p::E1R | p::E2D | p::E2R => exp_map(v, 0.02, 8.0),
         _ => v,
     }
 }
@@ -339,6 +377,34 @@ struct Pend {
     vel: f32,
 }
 
+#[derive(Clone, Copy)]
+struct Lfo {
+    ph: f32,
+    held: f32,
+    out: f32,
+}
+#[derive(Clone, Copy)]
+struct Route {
+    src: usize, // 0, 1: the envelopes; 2, 3: the LFOs
+    target: usize,
+    depth: f32,
+}
+fn source_index(src: ModSource) -> Option<usize> {
+    match src {
+        ModSource::Env1 => Some(0),
+        ModSource::Env2 => Some(1),
+        ModSource::Lfo1 => Some(2),
+        ModSource::Lfo2 => Some(3),
+        _ => None,
+    }
+}
+/// Any continuous param but the source's own.
+pub fn route_allowed(src: ModSource, target: usize) -> bool {
+    let Some(s) = source_index(src) else { return false };
+    let own = if s < 2 { ENV_P[s] } else { LFO_P[s - 2] };
+    target < p::COUNT && CHOICES[target] == 0 && !own.contains(&target)
+}
+
 struct Str {
     line: Line,
     note: f32,
@@ -351,6 +417,14 @@ pub struct Snap {
     fs: f32,
     params: [f32; p::COUNT],
     eff: [f32; p::COUNT],
+    /// What is set, eased; `eff` adds the links.
+    base: [f32; p::COUNT],
+    routes: [Option<Route>; MAX_ROUTES],
+    menv: [Adsr; 2],
+    lfo: [Lfo; 2],
+    /// What each source puts out now: ENV 1, 2 (0..1), LFO 1, 2 (-1..1).
+    src: [f32; 4],
+    gain: f32,
     primed: bool,
     v: [Voice; VOICES],
     clock: u32,
@@ -397,11 +471,18 @@ pub struct Snap {
     echo: [Line; 2],
     echo_d: f32,
     echo_lp: [f32; 2],
+    well: Reverb,
+    /// Samples the well still has to run after its last sound.
+    well_tail: i32,
+    well_lvl: f32,
     hp: [Svf; 2],
     lvl: [f32; 2],
     drip_ph: f32,
     viz: [f32; VIZ],
 }
+
+/// What a `Reverb` needs, seconds (its lines: 0.1 s + 26 158 samples at 29 761 Hz).
+const WELL_S: f32 = 0.1 + 26_300.0 / 29_761.0;
 
 fn sizes(fs: f32) -> (usize, usize, usize, usize) {
     let s = |x: f32| (x * fs) as usize + 8;
@@ -410,7 +491,7 @@ fn sizes(fs: f32) -> (usize, usize, usize, usize) {
 /// Delay memory one SNAP needs (floats).
 pub fn mem_size(fs: f32) -> usize {
     let (a, b, c, d) = sizes(fs);
-    a * STRINGS + b + 2 * c + 2 * d + 32
+    a * STRINGS + b + 2 * c + 2 * d + (WELL_S * fs) as usize + 256
 }
 
 impl Snap {
@@ -421,21 +502,24 @@ impl Snap {
     pub fn with_memory(mem: &'static mut [f32], fs: f32) -> Snap {
         let (a, b, c, d) = sizes(fs);
         let z = AdsrCoefs::new(&AdsrTimes { a: 0.01, d: 0.1, s: 1.0, r: 0.1 }, fs);
-        let ((strings, chorus, tape, echo), _) = line::with_arena(mem, || {
+        let ((strings, chorus, tape, echo, well), fits) = line::with_arena(mem, || {
             (
                 core::array::from_fn(|i| Str { line: Line::new(a), note: 57.0 + 7.0 * i as f32, d: 100.0, lp: 0.0, fb: 0.0 }),
                 Line::new(b),
                 [Line::new(c), Line::new(c)],
                 [Line::new(d), Line::new(d)],
+                Reverb::new(fs),
             )
         });
+        debug_assert!(fits, "mem_size is too small");
+        let _ = fits;
         Snap {
-            fs, params: DEFAULTS, eff: DEFAULTS, primed: false, v: [Voice::new(); VOICES], clock: 0, rng: Rng::new(0x54A9), ctl_n: 0, amp_c: z, filt_c: z,
+            fs, params: DEFAULTS, eff: DEFAULTS, base: DEFAULTS, routes: [None; MAX_ROUTES], menv: [Adsr::new(); 2], lfo: [Lfo { ph: 0.0, held: 0.0, out: 0.0 }; 2], src: [0.0; 4], gain: 0.0, primed: false, v: [Voice::new(); VOICES], clock: 0, rng: Rng::new(0x54A9), ctl_n: 0, amp_c: z, filt_c: z,
             sway_ph: [0.0, 0.16], sway: 0.0, breath_ph: 0.0, breath: 0.0, vib_ph: 0.0,
             held: [Held::default(); MAX_HELD], held_n: 0, latched: [Held::default(); MAX_HELD], latched_n: 0, pend: [Pend::default(); MAX_PEND], pend_n: 0, prev: None,
             bpm: 120.0, pos: 0.0, playing: false, arp_i: 0, arp_wait: 0.0, arp_step: i64::MIN, arp_last: -1,
             strings, next_string: 0, str_hp: 0.0, chorus, ch_ph: 0.0, ch_wet: 0.0, ch_mode: 1, ch_lp: [0.0; 2], tape, tape_ph: [0.0, 0.2, 0.0], tape_lp: [0.0; 2], follow: 0.0, pop: 0.0,
-            echo, echo_d: 0.25 * fs, echo_lp: [0.0; 2], hp: [Svf::new(); 2], lvl: [0.0; 2], drip_ph: 0.0, viz: [0.0; VIZ],
+            echo, echo_d: 0.25 * fs, echo_lp: [0.0; 2], well, well_tail: 0, well_lvl: 0.0, hp: [Svf::new(); 2], lvl: [0.0; 2], drip_ph: 0.0, viz: [0.0; VIZ],
         }
     }
     fn choice(&self, i: usize) -> usize {
@@ -463,6 +547,16 @@ impl Snap {
     // ---- playing ----
     fn start(&mut self, note: i32, vel: f32, key: u8, gate: i32) {
         let note = note.clamp(0, 127);
+        let fresh = !self.v.iter().any(|v| v.live && v.held);
+        for i in 0..2 {
+            if fresh || self.choice(ENV_P[i][4]) == 0 {
+                self.menv[i].gate_on();
+            }
+            if self.choice(LFO_P[i][4]) == 1 {
+                self.lfo[i].ph = 0.0;
+                self.lfo[i].held = self.rng.bipolar();
+            }
+        }
         let find = |f: &dyn Fn(&Voice) -> bool| (0..VOICES).filter(|&i| f(&self.v[i])).min_by_key(|&i| self.v[i].age);
         let i = find(&|v| v.live && v.note == note).or_else(|| find(&|v| !v.live)).or_else(|| find(&|v| !v.held)).or_else(|| find(&|_| true)).unwrap_or(0);
         self.clock = self.clock.wrapping_add(1);
@@ -602,6 +696,69 @@ impl Snap {
         }
     }
 
+    // ---- the envelopes and LFOs, and what they move ----
+    fn modulate(&mut self, n: usize) {
+        let fs = self.fs;
+        let held = self.v.iter().any(|v| v.live && v.held);
+        for i in 0..2 {
+            let [a, d, s, r, _] = ENV_P[i];
+            let c = AdsrCoefs::new(&AdsrTimes { a: phys(a, self.eff[a]), d: phys(d, self.eff[d]), s: self.eff[s], r: phys(r, self.eff[r]) }, fs);
+            let e = &mut self.menv[i];
+            if !held {
+                e.gate_off();
+            }
+            for _ in 0..n {
+                e.next(&c);
+            }
+            self.src[i] = e.level;
+            let [w, r, y, len, start] = LFO_P[i];
+            let (w, sync, own) = (self.choice(w), self.choice(y) == 1, self.choice(start) == 1);
+            let len = LFO_LEN[self.choice(len)];
+            let was = self.lfo[i].ph;
+            let ph = if sync && self.playing && !own {
+                let x = self.pos / len;
+                (x - libm::floor(x)) as f32
+            } else {
+                let hz = if sync { self.bpm / 15.0 / len as f32 } else { phys(r, self.eff[r]) };
+                (was + hz * n as f32 / fs) % 1.0
+            };
+            if ph < was {
+                self.lfo[i].held = self.rng.bipolar();
+            }
+            let l = &mut self.lfo[i];
+            l.ph = ph;
+            l.out = match w {
+                0 => sinf(TAU * ph),
+                1 => 1.0 - 4.0 * ((ph + 0.25) % 1.0 - 0.5).abs(),
+                2 => 1.0 - 2.0 * ph,
+                3 => if ph < 0.5 { 1.0 } else { -1.0 },
+                _ => l.held,
+            };
+            if w == 1 {
+                l.out = -l.out;
+            }
+            self.src[2 + i] = l.out;
+        }
+        let per = fs / n.max(1) as f32;
+        let (k, fast) = if self.primed { (one_pole_coef(0.012, per), one_pole_coef(0.002, per)) } else { (1.0, 1.0) };
+        let mut moved = [0.0f32; p::COUNT];
+        let mut linked = [false; p::COUNT];
+        for r in self.routes.iter().flatten() {
+            moved[r.target] += r.depth * self.src[r.src] * if r.src >= 2 { 0.5 } else { 1.0 };
+            linked[r.target] = true;
+        }
+        for i in 0..p::COUNT {
+            if CHOICES[i] > 0 {
+                self.eff[i] = self.params[i];
+                continue;
+            }
+            self.base[i] = flush(self.base[i] + (self.params[i] - self.base[i]) * k);
+            let to = clamp01(self.base[i] + moved[i]);
+            // a square LFO's jump is eased over 2 ms: no click
+            self.eff[i] = if linked[i] { flush(self.eff[i] + (to - self.eff[i]) * fast) } else { to };
+        }
+    }
+
     // ---- every 16 samples ----
     fn control(&mut self) {
         let fs = self.fs;
@@ -725,12 +882,23 @@ impl Device for Snap {
     fn effective(&self) -> &[f32] {
         &self.eff
     }
-    fn set_route(&mut self, _slot: usize, _src: ModSource, _target: usize, _depth: f32) -> Result<(), RouteError> {
-        Err(RouteError::NotAllowed) // no links: its movement is in the garden (breath, drift, vibrato)
+    fn set_route(&mut self, slot: usize, src: ModSource, target: usize, depth: f32) -> Result<(), RouteError> {
+        if slot >= MAX_ROUTES {
+            return Err(RouteError::NoSlot);
+        }
+        if !route_allowed(src, target) || !depth.is_finite() {
+            return Err(RouteError::NotAllowed);
+        }
+        self.routes[slot] = Some(Route { src: source_index(src).unwrap_or(0), target, depth: depth.clamp(-1.0, 1.0) });
+        Ok(())
     }
-    fn clear_route(&mut self, _slot: usize) {}
-    fn mod_source_value(&self, _src: ModSource) -> f32 {
-        0.0
+    fn clear_route(&mut self, slot: usize) {
+        if slot < MAX_ROUTES {
+            self.routes[slot] = None;
+        }
+    }
+    fn mod_source_value(&self, src: ModSource) -> f32 {
+        source_index(src).map_or(0.0, |s| self.src[s])
     }
     fn note_on(&mut self, note: u8, velocity: f32) {
         if velocity <= 0.0 {
@@ -818,7 +986,8 @@ impl Device for Snap {
         VIZ
     }
     /// 0–11 each note name's snap, 12 the firefly's note (-1 none), 13 sway, 14 voices, 15 echo level, 16 bloom level,
-    /// 17 where the drip is (0..1), 18 breath, 19 the filter envelope of the loudest voice, 20 keys held or latched.
+    /// 17 where the drip is (0..1), 18 breath, 19 the filter envelope of the loudest voice, 20 keys held or latched,
+    /// 21–24 the envelopes and LFOs, 25 the well's level.
     fn viz(&mut self) -> &[f32] {
         self.viz = [0.0; VIZ];
         let mut top = 0.0;
@@ -839,16 +1008,23 @@ impl Device for Snap {
         self.viz[17] = self.drip_ph;
         self.viz[18] = self.breath;
         self.viz[20] = (self.held_n + self.latched_n) as f32;
+        self.viz[21..25].copy_from_slice(&self.src);
+        self.viz[25] = self.well_lvl;
         &self.viz
     }
 
     fn render(&mut self, left: &mut [f32], right: &mut [f32]) {
+        for (l, r) in left.chunks_mut(CHUNK).zip(right.chunks_mut(CHUNK)) {
+            self.modulate(l.len());
+            self.render_chunk(l, r);
+        }
+    }
+}
+
+impl Snap {
+    fn render_chunk(&mut self, left: &mut [f32], right: &mut [f32]) {
         let n = left.len().min(right.len());
         let fs = self.fs;
-        let k = if self.primed { one_pole_coef(0.012, fs / n.max(1) as f32) } else { 1.0 };
-        for i in 0..p::COUNT {
-            self.eff[i] = if CHOICES[i] > 0 { self.params[i] } else { flush(self.eff[i] + (self.params[i] - self.eff[i]) * k) };
-        }
         self.ctl_n = 0;
         let e = self.eff;
         let step16 = self.bpm as f64 / 15.0 / fs as f64;
@@ -881,7 +1057,11 @@ impl Device for Snap {
         let bloom = e[p::BLOOM] * e[p::BLOOM];
         let hpg = tanf(PI * phys(p::LOWCUT, e[p::LOWCUT]) / fs);
         let str_hp = lp_coef(160.0, fs);
-        let gain = e[p::LVL] * e[p::LVL] * 0.9;
+        let gain_to = e[p::LVL] * e[p::LVL] * 0.9;
+        let gain_step = if self.primed { (gain_to - self.gain) / n.max(1) as f32 } else { 0.0 };
+        if !self.primed {
+            self.gain = gain_to;
+        }
         let ms = fs * 0.001;
         for i in 0..n {
             if self.ctl_n == 0 {
@@ -998,11 +1178,52 @@ impl Device for Snap {
                 let x = a.abs() + b.abs();
                 self.lvl[0] = flush(self.lvl[0] + (x - self.lvl[0]) * if x > self.lvl[0] { 0.01 } else { 0.0006 });
             }
+            left[i] = l;
+            right[i] = r;
+        }
+        // the well: what falls in comes back up, from as deep as it is
+        let wet = e[p::WELL];
+        if wet > 1e-4 {
+            self.well_tail = (phys(p::WSIZE, e[p::WSIZE]) * 1.5 * fs) as i32 + (0.2 * fs) as i32;
+        }
+        if self.well_tail > 0 {
+            self.well_tail -= n as i32;
+            let (t60, pre) = (phys(p::WSIZE, e[p::WSIZE]), phys(p::WPRE, e[p::WPRE]));
+            let w = &mut self.well;
+            if (t60 / w.t60.max(0.01) - 1.0).abs() > 0.01 || (pre - w.pre_s).abs() > 2e-4 || (e[p::WTONE] - w.tone).abs() > 0.004 {
+                w.t60 = t60;
+                w.pre_s = pre;
+                w.tone = e[p::WTONE];
+                w.ret = 1.0;
+                w.update();
+            }
+            let (mut il, mut ir) = ([0.0f32; CHUNK], [0.0f32; CHUNK]);
+            let send = wet * wet * 1.1;
+            for i in 0..n {
+                il[i] = left[i] * send;
+                ir[i] = right[i] * send;
+            }
+            let (mut ol, mut or) = ([0.0f32; CHUNK], [0.0f32; CHUNK]);
+            w.process(&il[..n], &ir[..n], &mut ol[..n], &mut or[..n]);
+            let mut a = 0.0f32;
+            for i in 0..n {
+                left[i] = left[i] * (1.0 - 0.3 * wet) + ol[i];
+                right[i] = right[i] * (1.0 - 0.3 * wet) + or[i];
+                a = a.max(ol[i].abs());
+            }
+            self.well_lvl = flush(self.well_lvl + (a - self.well_lvl) * if a > self.well_lvl { 0.3 } else { 0.02 });
+            if self.well_tail <= 0 {
+                w.clear();
+                self.well_lvl = 0.0;
+            }
+        }
+        for i in 0..n {
             // the bass is VA_BEER's
-            l = self.hp[0].tick(l, hpg, 1.41).hp;
-            r = self.hp[1].tick(r, hpg, 1.41).hp;
-            left[i] = 0.98 * sat(l * gain);
-            right[i] = 0.98 * sat(r * gain);
+            let l = self.hp[0].tick(left[i], hpg, 1.41).hp;
+            let r = self.hp[1].tick(right[i], hpg, 1.41).hp;
+            self.gain += gain_step;
+            left[i] = 0.98 * sat(l * self.gain);
+            right[i] = 0.98 * sat(r * self.gain);
         }
         self.primed = true;
     }

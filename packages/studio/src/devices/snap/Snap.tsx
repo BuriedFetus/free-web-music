@@ -9,14 +9,20 @@ import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
 import { useDeviceTokens, usePrimitives } from '../../theme/Theme';
 import { ParamKnob, type DeviceProps, type ParamCtx } from '../basalt/Basalt';
 import { defaultsOf } from '../garnet/Garnet';
+import { canRoute } from '../../model/deviceStore';
 import { formatParam } from '../../model/params';
 import { showRegionTip } from '../../studio/Tips';
-import { createGarden, W, type Detail, type Garden, type GardenIO } from './scene';
+import { createGarden, W, type Bug, type Detail, type Garden, type GardenIO } from './scene';
 import { SNAP_PRESETS } from './presets';
 
 /** What a click on each thing opens. */
 const DETAIL: Record<Detail, { name: string; ids: string[] }> = {
-  moon: { name: 'The plant', ids: ['tone', 'thick', 'sub', 'air', 'bite'] },
+  plants: { name: 'The plants', ids: ['plant', 'wave', 'thick', 'sub', 'air', 'bite'] },
+  well: { name: 'Reverb', ids: ['well', 'wsize', 'wtone', 'wpre'] },
+  e1: { name: 'ENV 1', ids: ['e1m', 'e1A', 'e1D', 'e1S', 'e1R'] },
+  e2: { name: 'ENV 2', ids: ['e2m', 'e2A', 'e2D', 'e2S', 'e2R'] },
+  l1: { name: 'LFO 1', ids: ['l1w', 'l1m', 'l1y', 'l1d', 'l1r'] },
+  l2: { name: 'LFO 2', ids: ['l2w', 'l2m', 'l2y', 'l2d', 'l2r'] },
   glow: { name: 'Filter', ids: ['cut', 'res', 'fenv', 'fdec', 'breath', 'brate'] },
   vines: { name: 'Note length', ids: ['atk', 'dec', 'sus', 'rel'] },
   heat: { name: 'Drive and level', ids: ['heat', 'lowcut', 'lvl'] },
@@ -39,7 +45,8 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
   const m = store.manifest;
 
   const presetIx = state.preset % SNAP_PRESETS.length;
-  const edited = Object.entries({ ...defaultsOf(store), ...SNAP_PRESETS[presetIx].params }).some(([id, v]) => Math.abs((state.params[id] ?? 0) - v) > 1e-6);
+  const links = (rs: readonly { src: string; target: string; depth: number }[]) => rs.map((r) => r.src + r.target + r.depth.toFixed(3)).sort().join();
+  const edited = links(state.routes) !== links(SNAP_PRESETS[presetIx].routes) || Object.entries({ ...defaultsOf(store), ...SNAP_PRESETS[presetIx].params }).some(([id, v]) => Math.abs((state.params[id] ?? 0) - v) > 1e-6);
   const loadPreset = (i: number) => {
     const n = (i + SNAP_PRESETS.length) % SNAP_PRESETS.length;
     store.load(SNAP_PRESETS[n], n);
@@ -52,7 +59,10 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
 
   const wrap = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
-  const [pop, setPop] = useState<{ what: Detail; at: { x: number; y: number } } | null>(null);
+  /** A bug dropped on a knob: a link of a third of its range (already linked: it stays as it is). */
+  const link = (src: Bug, target: string) => store.addRoute({ src, target, depth: 0.35 });
+  // a thing's settings, or which of a thing's knobs a dropped bug moves
+  const [pop, setPop] = useState<{ what: Detail; at: { x: number; y: number }; pick?: string[] } | null>(null);
   const now = useRef({ live, slot, host, status, set, start });
   now.current = { live, slot, host, status, set, start };
   useEffect(() => {
@@ -72,6 +82,12 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
       set: (id, v) => now.current.set(id, v),
       touch: (id) => now.current.host?.touch(id),
       open: (what, at) => setPop(what && { what, at }),
+      canLink: (src, id) => canRoute(m, src, id),
+      drop: (src, ids, at) => (ids.length === 1 ? link(src, ids[0]) : setPop({ what: src, at, pick: ids })),
+      links: () => store.getState().routes.map((r) => ({ src: r.src as Bug, id: r.target, depth: r.depth })),
+      setDepth: (i, d) => store.setRouteDepth(i, d),
+      unlink: (i) => store.removeRoute(i),
+      name: (id) => spec[id].p.label,
       play: (n, v) => (now.current.host ? now.current.host.noteOn(n, v) : now.current.live?.noteOn(now.current.slot, n, v)),
       stop: (n) => (now.current.host ? now.current.host.noteOff(n) : now.current.live?.noteOff(now.current.slot, n)),
       low: () => now.current.host?.octave?.low ?? 60,
@@ -105,7 +121,7 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
     const sw = w.offsetWidth, sh = w.offsetHeight, k = sw / W; // layout pixels (contract N1, N2)
     const above = pop.at.y * k - p.offsetHeight - 10;
     setPos({ left: Math.max(6, Math.min(sw - p.offsetWidth - 6, pop.at.x * k - p.offsetWidth / 2)), top: Math.max(6, Math.min(sh - p.offsetHeight - 66, above < 6 ? pop.at.y * k + 90 : above)) });
-  }, [pop, plant]);
+  }, [pop, plant, state.params.l1y, state.params.l2y]);
   useEffect(() => {
     if (!pop) return setPos({ visibility: 'hidden' });
     const down = (e: PointerEvent) => {
@@ -134,7 +150,9 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
       ))}
     </div>
   );
-  const shown = pop ? [...(pop.what === 'moon' ? ['plant', ...(plant === 1 ? ['wave'] : [])] : []), ...DETAIL[pop.what].ids] : [];
+  const inTime = (l: string) => (state.params[l + 'y'] ?? 0) > 0.5;
+  const hide = (id: string) => (id === 'wave' ? plant === 0 : /^l\dd$/.test(id) ? !inTime(id.slice(0, 2)) : /^l\dr$/.test(id) ? inTime(id.slice(0, 2)) : false);
+  const shown = pop ? DETAIL[pop.what].ids.filter((id) => !hide(id)) : [];
   return (
     <Shell device="snap" className="fwm-snap" tokens={tokens as CSSProperties} store={store} host={host} user={user}
       plate={{ name: <>SNA<i>P</i></>, kind: 'Night greenhouse', alone: 'Chords, keys and plucks' }}
@@ -144,8 +162,14 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
           <canvas ref={cv} aria-label="The greenhouse: drag, click or play anything" />
           {pop && (
             <div ref={popEl} className="fwm-snap__pop" role="dialog" aria-label={DETAIL[pop.what].name} style={pos}>
+              {pop.pick ? (
+                <div className="fwm-seg fwm-seg--wrap" role="group" aria-label={`What ${DETAIL[pop.what].name} moves`}>
+                  {pop.pick.map((id) => <Button key={id} variant="seg" label={spec(id).label} onPress={() => { link(pop.what as Bug, id); setPop(null); }}>{spec(id).label}</Button>)}
+                </div>
+              ) : <>
               {shown.filter(isChoice).map(choices)}
               <div className="fwm-snap__knobs">{shown.filter((id) => !isChoice(id)).map((id) => <ParamKnob key={id} ctx={ctx} id={id} />)}</div>
+              </>}
             </div>
           )}
           <div className="fwm-snap__dock" role="toolbar" aria-label="Options">

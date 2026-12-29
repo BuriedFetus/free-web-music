@@ -33,6 +33,9 @@ these, everywhere, not only where a note was pinned. The user is QA: propose, sc
    panel, a drag lands on what it grabs) is made impossible to break in code: bounded where the value is
    computed, owned by the shell and the building blocks, asserted by a test and the automatic checker. A review
    round decides taste; it is not how bugs get caught. Why: `docs/LESSONS.md`.
+9. **What opens, shows it.** A thing you can click for more says so: ⋯ on it when you point at it (always, faintly, on a
+   touch screen). A tooltip that says "click" is not enough. And a setting sits where people look for it: how the plants
+   sound is on the plants' shelf, not behind the moon.
 
 Words: the **badge** is the floating corner of a panel (👁 view, instrument icon, people). The **options zone**
 is an instrument's row of option icons (Geode's dock).

@@ -1,14 +1,17 @@
 // SNAP's greenhouse (mock-up design/kit/snap.html on branch `snap`, approved; the bucket and the sundew are new).
 // 1600 × 900 scene pixels, thin neon lines on black. Everything in it is a control: a drag is the big move, a click
-// opens its small settings (Snap.tsx), the plants play. The core draws the loop (`createScene`, contract G11): what
+// opens its small settings (Snap.tsx; the thing under the pointer shows ⋯), the plants play. The four bugs at the bottom
+// are the envelopes (snails) and LFOs (crickets): dropped on a thing they move it, as VA_BEER's boxes do (the store's routes). The core draws the loop (`createScene`, contract G11): what
 // stands still is kept as a picture, and lines glow by a wide faint stroke under the thin one (no shadowBlur).
-import { createScene } from '../../primitives/scene';
+import { createScene, moreDots, noHover } from '../../primitives/scene';
 import { pointerSpace } from '../../primitives/space';
 import { vines, vinesOf } from './presets';
 
 export const W = 1600, H = 900;
 export interface Box { x: number; y: number; w: number; h: number }
-export type Detail = 'moon' | 'glow' | 'vines' | 'heat' | 'spores' | 'beer' | 'drip' | 'bloom' | 'arp';
+export type Bug = 'e1' | 'e2' | 'l1' | 'l2';
+export const BUGS: Bug[] = ['e1', 'e2', 'l1', 'l2'];
+export type Detail = Bug | 'plants' | 'well' | 'glow' | 'vines' | 'heat' | 'spores' | 'beer' | 'drip' | 'bloom' | 'arp';
 export interface GardenIO {
   root(): HTMLElement;
   /** What you hear now (the engine's eased values), stored 0..1; choices are their index. */
@@ -19,6 +22,13 @@ export interface GardenIO {
   set(id: string, v: number): void;
   touch(id: string | null): void;
   open(what: Detail | null, at: { x: number; y: number }): void;
+  /** Links: which knobs a bug can move, dropping it (one knob: at once; more: the face asks), what is linked. */
+  canLink(src: Bug, id: string): boolean;
+  drop(src: Bug, ids: string[], at: { x: number; y: number }): void;
+  links(): { src: Bug; id: string; depth: number }[];
+  setDepth(i: number, depth: number): void;
+  unlink(i: number): void;
+  name(id: string): string;
   play(note: number, vel: number): void;
   stop(note: number): void;
   /** The C the first plant plays. */
@@ -32,11 +42,13 @@ export interface GardenIO {
 export interface Garden {
   /** Where things are (tests and the manual grab them). */
   spots: Record<string, { x: number; y: number }>;
+  /** The thing that shows its ⋯ now. */
+  hint(): string | null;
   destroy(): void;
 }
 
 type RGB = [number, number, number];
-const TOKENS = ['bg', 'line', 'ink', 'mute', 'glass', 'crack', 'trap', 'jaw', 'tooth', 'pitcher', 'moon', 'mush', 'spore', 'vine', 'leaf', 'fog', 'fly', 'lamp', 'beer', 'slug', 'jar', 'moth', 'water', 'dew'] as const;
+const TOKENS = ['bg', 'line', 'ink', 'mute', 'glass', 'crack', 'trap', 'jaw', 'tooth', 'pitcher', 'moon', 'mush', 'spore', 'vine', 'leaf', 'fog', 'fly', 'lamp', 'beer', 'slug', 'jar', 'moth', 'water', 'dew', 'stone', 'snail', 'cricket'] as const;
 type Token = (typeof TOKENS)[number];
 const NOTE = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const JARS = [['1', 'one note'], ['Maj', 'major'], ['min', 'minor'], ['7', 'seventh'], ['sus', 'suspended fourth'], ['add9', 'add nine'], ['m7', 'minor seventh']];
@@ -51,11 +63,29 @@ const TAU = Math.PI * 2;
 const trapX = (pc: number) => SHELF.x0 + 40 + (pc * (SHELF.x1 - SHELF.x0 - 80)) / 11;
 
 interface Hit { id: string; v?: number; x: number; y: number; w: number; h: number; title: string; more: string; cursor?: string }
+/** A plant on the shelf: its head, its foot, how far it leans, how hard it snaps (0..1). */
+interface Plant { hx: number; hy: number; x: number; y0: number; a: number; s: number }
 /** A drag: `param` up / down, `side` sideways. */
 const DRAG: Record<string, { param?: string; side?: string; detail?: Detail }> = {
-  moon: { param: 'tone', detail: 'moon' }, glow: { param: 'cut', side: 'res', detail: 'glow' }, vines: { detail: 'vines' }, heat: { param: 'heat', detail: 'heat' }, moth: { side: 'strum' },
+  moon: { param: 'tone' }, plants: { detail: 'plants' }, well: { param: 'well', side: 'wsize', detail: 'well' }, glow: { param: 'cut', side: 'res', detail: 'glow' }, vines: { detail: 'vines' }, heat: { param: 'heat', detail: 'heat' }, moth: { side: 'strum' },
   spores: { param: 'spores', side: 'width', detail: 'spores' }, beer: { param: 'drift', detail: 'beer' }, fog: { param: 'fog' }, drip: { param: 'drip', side: 'dfb', detail: 'drip' }, bloom: { param: 'bloom', detail: 'bloom' },
 };
+
+/** What a bug dropped on a thing can move there (its choices are left out: `canLink`). */
+const HOLDS: Record<string, string[]> = {
+  moon: ['tone'], plants: ['thick', 'sub', 'air', 'bite'], glow: ['cut', 'res', 'fenv', 'fdec', 'breath', 'brate'], vines: ['atk', 'dec', 'sus', 'rel'], heat: ['heat', 'lowcut', 'lvl'], moth: ['strum'],
+  spores: ['spores', 'width'], beer: ['drift', 'vib'], fog: ['fog'], drip: ['drip', 'dfb'], bloom: ['bloom', 'bring'], well: ['well', 'wsize', 'wtone', 'wpre'], lantern: ['gate'],
+  e1: ['e1A', 'e1D', 'e1S', 'e1R'], e2: ['e2A', 'e2D', 'e2S', 'e2R'], l1: ['l1r'], l2: ['l2r'],
+};
+const SAME: Record<string, string> = { trap: 'plants', rate: 'lantern' };
+const HOME = Object.fromEntries(Object.entries(HOLDS).flatMap(([k, ids]) => ids.map((id) => [id, k])));
+/** Where each thing's links sit; more of them line up to the right. */
+const LINKS_AT: Record<string, [number, number]> = {
+  moon: [1196, 118], plants: [1292, 626], glow: [150, 783], vines: [752, 285], heat: [1356, 300], moth: [1356, 386], spores: [1040, 783], beer: [760, 783], fog: [34, 783], drip: [1376, 783], bloom: [462, 783], well: [606, 783],
+  lantern: [646, 283], e1: [444, 880], e2: [604, 880], l1: [1084, 880], l2: [1244, 880],
+};
+const BUG_X = [400, 560, 1040, 1200], BUG_Y = 838;
+const LFO_WAVE = [(p: number) => Math.sin(p * TAU), (p: number) => 1 - 4 * Math.abs(((p + 0.75) % 1) - 0.5), (p: number) => 1 - 2 * p, (p: number) => (p < 0.5 ? 1 : -1), (p: number) => [0.5, -0.7, 0.9, -0.2][Math.floor(p * 4) % 4]];
 
 export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
   const C = {} as Record<Token, RGB>;
@@ -120,12 +150,13 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
     g.textAlign = align;
     g.fillText(t, x, y);
   };
-  const still = (name: string, key: (string | number)[], b: Box, paint: () => void) =>
+  /** With `alpha`: painted once and shown that strongly. For soft light, whose gradients are dear to repaint when a bug moves them. */
+  const still = (name: string, key: (string | number)[], b: Box, paint: () => void, alpha?: number) =>
     scene.still(name, [look, ...key].map((v) => (typeof v === 'number' ? v.toFixed(3) : v)).join('|'), b.x, b.y, b.w, b.h, (pic) => {
       const was = g;
       g = pic;
       try { paint(); } finally { g = was; }
-    });
+    }, alpha == null ? undefined : Math.min(0.999, alpha));
 
   // ---- what moves ----
   const snap = new Array<number>(12).fill(0);
@@ -137,7 +168,10 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
   const spore = Array.from({ length: 46 }, (_, i) => ({ a: rnd(i) * TAU, r: 40 + rnd(i + 99) * 170, s: 0.3 + rnd(i + 200), y: rnd(i + 300) }));
   const spots: Garden['spots'] = {};
   let hits: Hit[] = [], last = 0, frames = 0, t = 0;
-  let drag: null | { hit: Hit; x: number; y: number; from: Record<string, number>; vine: number; moved: boolean; note?: number } = null;
+  /** The pointer over the greenhouse. */
+  let ptr: { x: number; y: number } | null = null, hinted: string | null = null;
+  const heard = [0, 0], rising = [false, false];
+  let drag: null | { depth?: number; hit: Hit; x: number; y: number; from: Record<string, number>; vine: number; moved: boolean; note?: number } = null;
   const hit = (h: Hit) => {
     hits.push(h);
     spots[h.v == null ? h.id : h.id + h.v] = { x: h.x + h.w / 2, y: h.y + h.h / 2 };
@@ -183,6 +217,10 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
         poly([1385, 232], [1412, 248], [1400, 262]); // where the rain comes in
         poly([1412, 248], [1440, 246]);
       });
+      // the shelf and its pots: they never move, so they are part of this one picture
+      neon(C.glass, 2.5, 6, 0.9, () => { poly([SHELF.x0, SHELF.y], [SHELF.x1, SHELF.y]); poly([SHELF.x0 + 20, SHELF.y], [SHELF.x0 + 20, FLOOR]); poly([SHELF.x1 - 20, SHELF.y], [SHELF.x1 - 20, FLOOR]); });
+      neon(C.glass, 1.4, 0, 0.9, () => { for (let i = 0; i < 12; i++) { const x = trapX(i); poly([x - 16, SHELF.y], [x - 22, SHELF.y - 30], [x + 22, SHELF.y - 30], [x + 16, SHELF.y]); } });
+      NOTE.forEach((n, i) => word(n, trapX(i), SHELF.y + 26, C.mute, 21));
     });
 
     // ---- the moon: tone ----
@@ -202,21 +240,24 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
         for (let k = 0; k < 12; k++) { const a = (k / 12) * TAU; poly([x + Math.cos(a) * 57, y + Math.sin(a) * 57], [x + Math.cos(a) * 74, y + Math.sin(a) * 74]); }
       });
     });
-    round('moon', 1110, 150, 74, `Moon: tone ${io.text('tone')}`, 'Drag up / down: a thin crescent (hollow) → full (rich) → a glassy shine. Click: the plant, its layers and the snap of each note');
+    round('moon', 1110, 150, 74, `Moon: tone ${io.text('tone')}`, 'Drag up / down: a thin crescent (hollow) → full (rich) → a glassy shine');
 
     // ---- the vines: note length ----
-    const len = vinesOf(io.base('dec'));
+    const len = vinesOf(L('dec'));
+    const hanging: [number, number][][] = [];
     VINE_X.forEach((x0, k) => {
       const y0 = 262, l = (50 + len * 285) * (0.75 + 0.28 * rnd(k + 7)), pts: [number, number][] = [];
       for (let s = 0; s <= 10; s++) { const u = s / 10; pts.push([x0 + Math.sin(u * 4 + k + t * 0.8) * 10 * u + sway(k) * u * 1.4, y0 + u * l]); }
-      neon(C.vine, 2, 7, 0.85, () => poly(...pts));
-      neon(C.leaf, 1.4, 0, 0.8, () => { for (let s = 2; s <= 10; s += 2) { const side = s % 4 ? 1 : -1; oval(pts[s][0] + side * 9, pts[s][1], 9, 4, side * 0.6); } });
+      hanging.push(pts);
       hit({ id: 'vines', x: x0 - 22, y: y0, w: 44, h: l + 10, title: 'Vines: note length', more: 'Drag up / down: cut back = short plucks · grown = keys · overgrown = pads that swell in. Click: attack, decay, sustain, release' });
     });
 
+    neon(C.vine, 2, 7, 0.85, () => hanging.forEach((pts) => poly(...pts)));
+    neon(C.leaf, 1.4, 0, 0.8, () => { for (const pts of hanging) for (let s = 2; s <= 10; s += 2) { const side = s % 4 ? 1 : -1; oval(pts[s][0] + side * 9, pts[s][1], 9, 4, side * 0.6); } });
+
     // ---- the heat lamp: drive, and the moth around it: strum ----
     const heat = L('heat'), lx = 1300 + sway(3) * 0.8, ly = 330;
-    still('warmth', [heat], { x: 1090, y: 130, w: 420, h: 420 }, () => pool(C.lamp, 0.3 * heat, 1300, 340, 210));
+    if (heat > 0.01) still('warmth', [], { x: 1090, y: 130, w: 420, h: 420 }, () => pool(C.lamp, 0.3, 1300, 340, 210), heat);
     neon(C.lamp, 2, 6, 0.95, () => { poly([1300, 262], [lx, ly - 30]); poly([lx - 34, ly], [lx - 16, ly - 30], [lx + 16, ly - 30], [lx + 34, ly], [lx - 34, ly]); });
     fill(C.lamp, 0.25 + 0.75 * heat, () => oval(lx, ly + 8, 10 + 6 * heat));
     round('heat', lx, ly - 6, 40, `Heat lamp: drive ${io.text('heat')}`, 'Drag up / down: cool → hot. The hotter, the warmer and dirtier. Click: low cut and level too');
@@ -265,19 +306,17 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
     hit({ id: 'lantern', x: nx - 30, y: ny - 52, w: 60, h: 80, title: `Firefly: arpeggiator ${arp ? 'on' : 'off'}`, more: 'Click: let it out, and it plays the notes you hold one by one. Drag up / down: faster or slower' });
     hit({ id: 'rate', x: nx + 31, y: ny - 24, w: 62, h: 30, title: 'Arpeggio: ' + RATE[rate], more: 'Drag up / down: faster or slower. Click: gate, octaves, hold' });
 
-    // ---- the shelf and the twelve plants ----
-    still('shelf', [], { x: 320, y: 540, w: 960, h: 225 }, () => {
-      neon(C.glass, 2.5, 6, 0.9, () => { poly([SHELF.x0, SHELF.y], [SHELF.x1, SHELF.y]); poly([SHELF.x0 + 20, SHELF.y], [SHELF.x0 + 20, FLOOR]); poly([SHELF.x1 - 20, SHELF.y], [SHELF.x1 - 20, FLOOR]); });
-      neon(C.glass, 1.4, 0, 0.9, () => { for (let i = 0; i < 12; i++) { const x = trapX(i); poly([x - 16, SHELF.y], [x - 22, SHELF.y - 30], [x + 22, SHELF.y - 30], [x + 16, SHELF.y]); } });
-      NOTE.forEach((n, i) => word(n, trapX(i), SHELF.y + 26, C.mute, 21));
-    });
+    // ---- the twelve plants ----
+    hit({ id: 'plants', x: 1274, y: 578, w: 44, h: 24, title: 'The plants: how they sound', more: 'Click: Flytrap (warm, analog) or Pitcher (glassy, digital) and its waves, a second voice, sub, air, and the snap of each note', cursor: 'pointer' });
+    const row: Plant[] = [];
     for (let pc = 0; pc < 12; pc++) {
       const x = trapX(pc), y0 = SHELF.y - 30, s = clamp(snap[pc]), a = (sway(pc * 0.7) * Math.PI) / 180, hx = x + Math.sin(a) * 70, hy = y0 - 78 * Math.cos(a);
       if (s > 0.05) { pool(C.jaw, 0.35 * s, hx, hy - 20, 68); word(NOTE[pc], x, SHELF.y + 26, C.jaw, 21); }
-      if (pitcher) drawPitcher(hx, hy, x, y0, a, s);
-      else drawTrap(hx, hy, x, y0, a, s);
+      row.push({ hx, hy, x, y0, a, s });
       hit({ id: 'trap', v: pc, x: x - 36, y: hy - 56, w: 72, h: SHELF.y - hy + 56, title: (pitcher ? 'Pitcher ' : 'Flytrap ') + NOTE[pc], more: 'Hold it to play. Higher up on the plant = a harder snap; Shift = an accent', cursor: 'pointer' });
     }
+
+    drawPlants(row, pitcher);
 
     // ---- the firefly: from its lantern to the plant it plays ----
     const note = arp ? (v?.[12] ?? -1) : -1;
@@ -290,8 +329,8 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
 
     // ---- the mushrooms: filter ----
     const cut = L('cut'), res = L('res');
-    still('glow', [cut, res], { x: 0, y: 480, w: 520, h: 420 }, () => {
-      pool(C.mush, 0.32 * cut, 240, 720, 100 + 160 * cut);
+    if (cut > 0.01) still('mushlight', [], { x: 0, y: 480, w: 480, h: 420 }, () => pool(C.mush, 0.32, 240, 720, 215), cut);
+    still('glow', [cut, res], { x: 130, y: 650, w: 220, h: 112 }, () => {
       for (const [x, y, r] of [[180, 757, 46], [252, 758, 32], [306, 757, 40], [222, 722, 24]]) {
         const tall = r * (0.55 + 0.4 * res);
         neon(C.mush, 2, 0, 0.7, () => { poly([x - 4, y], [x - 3, y - r * 0.95]); poly([x + 4, y], [x + 3, y - r * 0.95]); });
@@ -319,6 +358,24 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
     if (ring > 0.03) pool(C.dew, 0.5 * ring, sx, sy, 80);
     fill(C.dew, 0.4 + 0.6 * Math.max(bloom * 0.6, ring), () => dew.forEach(([x, y], k) => oval(x, y, 2.4 + 2.4 * ring * (0.6 + 0.4 * Math.sin(t * 9 + k)))));
     hit({ id: 'bloom', x: sx - 62, y: sy - 46, w: 124, h: FLOOR - sy + 46, title: `Sundew: bloom ${io.text('bloom')}`, more: 'Drag up / down: hidden strings that ring after your notes, tuned to your chord. Click: how long they ring, and their tuning' });
+
+    // ---- the stone well: reverb ----
+    const wl = L('well'), wz = L('wsize'), back = clamp((v?.[25] ?? 0) * 6), wx = 642, wy = 706;
+    still('well', [wl], { x: 584, y: 640, w: 116, h: 124 }, () => {
+      fill(C.stone, 0.08 + 0.1 * wl, () => { poly([wx - 44, wy], [wx - 40, FLOOR - 2], [wx + 40, FLOOR - 2], [wx + 44, wy]); g.closePath(); });
+      neon(C.stone, 2, 5, 0.9, () => {
+        oval(wx, wy, 44, 10);
+        poly([wx - 44, wy], [wx - 40, FLOOR - 2], [wx + 40, FLOOR - 2], [wx + 44, wy]);
+        poly([wx - 36, wy - 6], [wx - 36, 668]);
+        poly([wx + 36, wy - 6], [wx + 36, 668]);
+        poly([wx - 50, 670], [wx, 646], [wx + 50, 670], [wx - 50, 670]);
+      });
+      neon(C.stone, 1.1, 0, 0.5, () => { for (const [y, o] of [[727, 0], [744, 14]]) { poly([wx - 42, y], [wx + 42, y]); for (let k = -28; k <= 28; k += 28) if (Math.abs(k + o) < 40) poly([wx + k + o, y], [wx + k + o, y + 15]); } });
+    });
+    fill(C.water, 0.1 + 0.5 * wl, () => oval(wx, wy + 1, 38, 7.5));
+    if (wl > 0.01) neon(C.water, 1.4, 5 * back, 0.25 + 0.75 * back, () => { for (let k = 0; k < 3; k++) { const u = (t * (0.9 - 0.6 * wz) + k / 3) % 1; oval(wx, wy + 1, 5 + 33 * u * (0.5 + 0.5 * wz), 1 + 6.5 * u * (0.5 + 0.5 * wz)); } });
+    if (back > 0.03) pool(C.water, 0.4 * back, wx, wy - 14, 60);
+    hit({ id: 'well', x: 590, y: 642, w: 104, h: FLOOR - 642, title: `Stone well: reverb ${io.text('well')}`, more: 'Your notes fall in and come back. Drag up / down: how much. Drag sideways: how big it is. Click: size, brightness and depth' });
 
     // ---- the beer saucer: drift ----
     const bx = 800, by = 728;
@@ -359,49 +416,155 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
     const fog = L('fog');
     if (fog > 0.01) {
       const top = FLOOR - 230 * fog;
-      still('fog', [fog], { x: 0, y: top, w: W, h: H - top }, () => {
-        const gr = g.createLinearGradient(0, top, 0, H);
+      if (fog > 0.2) still('fog', [], { x: 0, y: FLOOR - 230, w: W, h: H - FLOOR + 230 }, () => {
+        const y0 = FLOOR - 230, gr = g.createLinearGradient(0, y0, 0, H);
         gr.addColorStop(0, css(C.fog, 0));
-        gr.addColorStop(1, css(C.fog, 0.32 * fog));
+        gr.addColorStop(1, css(C.fog, 0.32));
         g.fillStyle = gr;
-        g.fillRect(-40, top, W + 80, H - top + 40);
-        for (const [x0, x1] of [[0, 170], [W, W - 170]]) { // it thins out before the picture ends
+        g.fillRect(0, y0, W, H - y0);
+        g.globalCompositeOperation = 'destination-out'; // it thins out before the picture ends
+        for (const [x0, x1] of [[0, 170], [W, W - 170]]) {
           const e = g.createLinearGradient(x0, 0, x1, 0);
           e.addColorStop(0, css(C.bg, 1));
           e.addColorStop(1, css(C.bg, 0));
           g.fillStyle = e;
-          g.fillRect(Math.min(x0, x1), top, 170, H - top + 40);
+          g.fillRect(Math.min(x0, x1), y0, 170, H - y0);
         }
-      });
+      }, (fog - 0.2) * 1.25); // thinner than that nobody sees it, and it costs a picture as wide as the room
       neon(C.fog, 1.2, 4, 0.35 * fog, () => { for (let k = 0; k < 8; k++) { const x = ((k * 225 + t * (8 + 14 * rnd(k))) % (W + 240)) - 20, y = top + 40 + 26 * rnd(k + 40); g.moveTo(x - 160, y); g.quadraticCurveTo(x - 110, y - 16, x - 60, y); g.quadraticCurveTo(x - 20, y + 10, x + 20, y - 4); } });
     }
-    for (const x of [0, 1010]) hit({ id: 'fog', v: x ? 1 : 0, x, y: 790, w: 590, h: 110, title: `Fog: tape age ${io.text('fog')}`, more: 'Drag up / down: clear → thick: a worn tape that wavers, dulls and crackles under your notes' });
-    if (drag?.moved && drag.hit.id !== 'vines') {
+    for (const x of [0, 1290]) hit({ id: 'fog', v: x ? 1 : 0, x, y: 796, w: 310, h: 104, title: `Fog: tape age ${io.text('fog')}`, more: 'Drag up / down: clear → thick: a worn tape that wavers, dulls and crackles under your notes' });
+    drawBugs(v);
+    drawLinks();
+    // the thing under the pointer, or under a carried bug, lights up; ⋯ = a click opens more
+    const seen = ptr && under(ptr), carry = drag?.moved && drag.hit.id === 'bug' ? BUGS[drag.hit.v!] : null;
+    const dots = (h: Hit, a: number) => moreDots(g, h.id === 'plants' ? h.x + h.w / 2 : h.x + h.w - 14, h.id === 'plants' ? h.y + h.h / 2 : h.y + 12, scene.scale(), css(C.ink), css(C.bg), a);
+    const opens = (h: Hit) => h.id === 'lantern' || h.id === 'rate' || h.id === 'bug' || !!DRAG[h.id]?.detail;
+    hinted = null;
+    const door = hits.find((h) => h.id === 'plants')!, lamp = hits.find((h) => h.id === 'lantern')!;
+    if (!carry && !io.calm()) {
+      dots(door, seen?.id === 'plants' ? 1 : 0.6); // always there: a plant itself plays
+      if (noHover()) for (const h of hits.filter((h, i) => opens(h) && h.id !== 'plants' && h.id !== 'rate' && hits.findIndex((q) => q.id === h.id && q.v === h.v) === i)) dots(h, 0.4);
+      if (seen && opens(seen) && !drag) {
+        hinted = seen.id;
+        if (seen.id !== 'plants' && seen.id !== 'rate') {
+          neon(C.ink, 1.2, 5, 0.35, () => g.roundRect(seen.x, seen.y, seen.w, seen.h, 14));
+          dots(seen, 1);
+        }
+      }
+      hit({ id: 'arpmore', x: lamp.x + lamp.w - 34, y: lamp.y, w: 40, h: 24, title: 'Arpeggiator settings', more: 'Click: rate, octaves, gate and hold', cursor: 'pointer' });
+    }
+    if (carry && ptr) {
+      const ids = seen ? targets(carry, seen) : [];
+      if (ids.length) {
+        neon(C.ink, 2, 12, 0.9, () => g.roundRect(seen!.x - 4, seen!.y - 4, seen!.w + 8, seen!.h + 8, 14));
+        word(ids.map(io.name).join(' · '), clamp(ptr.x, 200, W - 200), Math.max(30, ptr.y - 40), C.ink, 22);
+      }
+      drawBug(BUGS.indexOf(carry), ptr.x, ptr.y, 0);
+    }
+    if (drag?.moved && DRAG[drag.hit.id]) {
       const d = DRAG[drag.hit.id], b = hits.find((h) => h.id === drag!.hit.id && h.v === drag!.hit.v);
       if (d && b) word([d.param, d.side].filter((x) => x && (x === d.param || Math.abs(io.base(x) - drag!.from[x]) > 0.005)).map((x) => io.text(x!)).join(' · '), b.x + b.w / 2, Math.max(24, b.y - 10), C.ink, 24);
     }
   }
 
-  function drawTrap(hx: number, hy: number, x: number, y0: number, a: number, s: number) {
-    neon(C.trap, 2, 5, 0.9, () => { g.moveTo(x, y0); g.quadraticCurveTo(x - 12, (y0 + hy) / 2, hx, hy); });
-    const open = (1 - s) * 0.55 + 0.03, L = 40, c = s > 0.05 ? C.jaw : C.trap;
-    // both lobes in one path, turned by hand: two strokes for a plant, not ten
-    const at = (side: number, px: number, py: number): [number, number] => { const r = a + side * open; return [hx + px * Math.cos(r) - py * Math.sin(r), hy + px * Math.sin(r) + py * Math.cos(r)]; };
-    const jaws = () => { for (const q of [-1, 1]) { const [, b1, b2, e] = [at(q, 0, 0), at(q, q * L * 0.72, -L * 0.12), at(q, q * L * 0.72, -L * 0.92), at(q, 0, -L)]; g.moveTo(hx, hy); g.bezierCurveTo(...b1, ...b2, ...e); g.closePath(); } };
-    fill(C.jaw, 0.18 + 0.5 * s, jaws);
-    neon(c, 2, 5 + 12 * s, 0.95, jaws);
-    neon(C.tooth, 1.1, 0, 0.8, () => { for (const q of [-1, 1]) for (let k = 1; k <= 6; k++) poly(at(q, 0, (-L * k) / 7), at(q, -q * 9, (-L * k) / 7 - 5)); });
+  const targets = (src: Bug, h: Hit) => (HOLDS[h.id === 'bug' ? BUGS[h.v!] : (SAME[h.id] ?? h.id)] ?? []).filter((id) => io.canLink(src, id));
+  /** A snail (envelope) or a cricket (LFO), its feet at x, y. `chirp` 0..1: how loud it sings. */
+  function drawBug(i: number, x: number, y: number, chirp: number) {
+    if (i < 2) {
+      neon(C.snail, 2, 5, 0.95, () => {
+        g.moveTo(x - 20, y);
+        g.quadraticCurveTo(x + 8, y + 1, x + 15, y - 4);
+        g.quadraticCurveTo(x + 24, y - 8, x + 21, y - 15);
+        poly([x + 21, y - 15], [x + 18, y - 23]);
+        poly([x + 22, y - 15], [x + 26, y - 23]);
+        oval(x - 2, y - 12, 12);
+        for (let k = 0; k <= 14; k++) { const a = k * 0.62, r = 10 - k * 0.68, p: [number, number] = [x - 2 + Math.cos(a) * r, y - 12 + Math.sin(a) * r]; if (k) g.lineTo(...p); else g.moveTo(...p); }
+      });
+    } else {
+      neon(C.cricket, 2, 5 + 8 * chirp, 0.95, () => {
+        oval(x, y - 10, 16, 5.5, -0.12);
+        oval(x + 19, y - 13, 4.5);
+        poly([x - 4, y - 11], [x - 15, y - 25], [x - 21, y]);
+        poly([x + 4, y - 5], [x + 7, y]);
+        poly([x + 12, y - 6], [x + 16, y]);
+        g.moveTo(x + 21, y - 17);
+        g.quadraticCurveTo(x + 27, y - 32, x + 38, y - 30);
+      });
+      if (chirp > 0.05) neon(C.cricket, 1.4, 0, chirp, () => { for (const r of [12, 19]) oval(x - 12, y - 28, r * (0.8 + 0.3 * chirp), undefined, 0, -2.4, -0.8); });
+    }
   }
-  /** A pitcher: a jug whose lid lifts as far as the sound opens. */
-  function drawPitcher(hx: number, hy: number, x: number, y0: number, a: number, s: number) {
-    const at = (px: number, py: number): [number, number] => [hx + px * Math.cos(a) - py * Math.sin(a), hy + px * Math.sin(a) + py * Math.cos(a)];
-    const c = s > 0.05 ? C.jaw : C.pitcher, lid = -0.15 - 1.05 * s;
-    neon(C.trap, 2, 4, 0.9, () => { g.moveTo(x, y0); g.quadraticCurveTo(x + 16, (y0 + hy) / 2 + 20, ...at(0, 26)); });
-    const jug = () => { g.moveTo(...at(-15, -20)); g.bezierCurveTo(...at(-12, -4), ...at(-24, 24), ...at(0, 27)); g.bezierCurveTo(...at(24, 24), ...at(12, -4), ...at(15, -20)); g.quadraticCurveTo(...at(0, -13), ...at(-15, -20)); };
-    fill(c, 0.14 + 0.5 * s, jug);
-    neon(c, 2, 5 + 12 * s, 0.95, jug);
-    neon(c, 1.8, 3, 0.95, () => { const e = (l: number, k: number) => at(-15 + l * Math.cos(lid + k), -20 + l * Math.sin(lid + k)); g.moveTo(...at(-15, -20)); g.quadraticCurveTo(...e(20, -0.45), ...e(33, 0)); g.quadraticCurveTo(...e(18, 0.1), ...at(-15, -20)); });
-    neon(C.tooth, 1, 0, 0.55, () => { poly(at(-6, -8), at(-8, 14)); poly(at(4, -8), at(5, 18)); });
+  /** The bugs, each on the line it follows: the envelope's shape, the LFO's wave. */
+  function drawBugs(v: Float32Array | null) {
+    BUGS.forEach((b, i) => {
+      const x0 = BUG_X[i] - 58, out = v?.[21 + i] ?? 0, L = io.live;
+      if (i < 2) {
+        const [A, D, S, R] = 'ADSR'.split('').map((k) => L(b + k)), wa = 6 + 28 * A, wd = 6 + 28 * D, ws = 14, wr = 6 + 28 * R, top = BUG_Y - 32, sy = BUG_Y - 32 * S;
+        neon(C.snail, 1.3, 0, 0.5, () => poly([x0, BUG_Y], [x0 + wa, top], [x0 + wa + wd, sy], [x0 + wa + wd + ws, sy], [x0 + wa + wd + ws + wr, BUG_Y]));
+        if (out > heard[i] + 1e-4) rising[i] = true;
+        else if (out < heard[i] - 1e-4) rising[i] = false;
+        heard[i] = out;
+        const held = (v?.[20] ?? 0) > 0, x = out < 0.002 ? 0 : rising[i] ? wa * out : held ? wa + (S < 0.99 ? wd * clamp((1 - out) / (1 - S)) : wd) : wa + wd + ws + wr * (1 - clamp(out / Math.max(S, out)));
+        drawBug(i, x0 + 14 + x * 0.85, BUG_Y - 32 * out, 0);
+      } else {
+        const wave = LFO_WAVE[Math.round(io.base(b + 'w'))];
+        neon(C.cricket, 1.3, 0, 0.5, () => { for (let k = 0; k <= 48; k++) { const p: [number, number] = [x0 + (k / 48) * 116, BUG_Y - 14 - 13 * wave(((k / 48) * 2) % 1)]; if (k) g.lineTo(...p); else g.moveTo(...p); } });
+        drawBug(i, x0 + 58, BUG_Y - 8 - 13 * out, clamp(out * 3 - 2));
+      }
+      const name = (i < 2 ? 'ENV ' : 'LFO ') + ((i % 2) + 1);
+      word(name, BUG_X[i] - 20, BUG_Y + 34, i < 2 ? C.snail : C.cricket, 18);
+      hit({ id: 'bug', v: i, x: BUG_X[i] - 68, y: 794, w: 136, h: 84, title: i < 2 ? `Snail: ${name}` : `Cricket: ${name}`, more: 'Pick it up and drop it on anything you can drag: it moves that thing ' + (i < 2 ? 'along its curve, on every note' : 'up and down, at its own speed') + '. Click: its settings', cursor: 'grab' });
+    });
+  }
+  /** Each link: a small round mark in its bug's colour next to what it moves, filled as far as the amount. */
+  function drawLinks() {
+    const used: Record<string, number> = {};
+    io.links().forEach((l, i) => {
+      const home = HOME[l.id], [x0, y] = LINKS_AT[home] ?? [40, 40], x = x0 + 32 * (used[home] = (used[home] ?? -1) + 1), n = BUGS.indexOf(l.src), c = n < 2 ? C.snail : C.cricket;
+      fill(C.bg, 0.9, () => oval(x, y, 13));
+      neon(c, 1.2, 0, 0.5, () => oval(x, y, 12));
+      neon(c, 3, 4, 1, () => { const a = Math.max(0.04, Math.abs(l.depth)) * TAU; g.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + (l.depth < 0 ? -a : a), l.depth < 0); });
+      word(String((n % 2) + 1), x, y + 6, c, 17);
+      hit({ id: 'link', v: i, x: x - 16, y: y - 16, w: 32, h: 32, title: `${n < 2 ? 'ENV' : 'LFO'} ${(n % 2) + 1} → ${io.name(l.id)}: ${Math.round(l.depth * 100)}%`, more: 'Drag up / down: how much (below 0 = the other way). Double-click: remove it' });
+      if (drag?.hit.id === 'link' && drag.hit.v === i && drag.moved) word(`${io.name(l.id)} ${Math.round(l.depth * 100)}%`, clamp(x, 110, W - 110), y - 24, C.ink, 22);
+    });
+  }
+
+  /** The shelf's plants. The quiet ones are one line together (a Raspberry Pi draws 5 lines much faster than 60). */
+  function drawPlants(row: Plant[], pitcher: boolean) {
+    const body = pitcher ? jug : jaws, quiet = row.filter((p) => p.s <= 0.05), loud = row.filter((p) => p.s > 0.05);
+    neon(C.trap, 2, 5, 0.9, () => { for (const p of row) { g.moveTo(p.x, p.y0); if (pitcher) g.quadraticCurveTo(p.x + 16, (p.y0 + p.hy) / 2 + 20, ...turned(p, 0, 26)); else g.quadraticCurveTo(p.x - 12, (p.y0 + p.hy) / 2, p.hx, p.hy); } });
+    fill(pitcher ? C.pitcher : C.jaw, pitcher ? 0.14 : 0.18, () => quiet.forEach(body));
+    neon(pitcher ? C.pitcher : C.trap, 2, 5, 0.95, () => quiet.forEach(body));
+    for (const p of loud) {
+      fill(C.jaw, 0.18 + 0.5 * p.s, () => body(p));
+      neon(C.jaw, 2, 5 + 12 * p.s, 0.95, () => body(p));
+    }
+    if (pitcher) {
+      neon(C.pitcher, 1.8, 3, 0.95, () => quiet.forEach(lid));
+      if (loud.length) neon(C.jaw, 1.8, 3, 0.95, () => loud.forEach(lid));
+      neon(C.tooth, 1, 0, 0.55, () => { for (const p of row) { poly(turned(p, -6, -8), turned(p, -8, 14)); poly(turned(p, 4, -8), turned(p, 5, 18)); } });
+    } else neon(C.tooth, 1.1, 0, 0.8, () => { for (const p of row) for (const q of [-1, 1]) for (let k = 1; k <= 6; k++) poly(lobe(p, q, 0, (-40 * k) / 7), lobe(p, q, -q * 9, (-40 * k) / 7 - 5)); });
+  }
+  const turned = (p: Plant, x: number, y: number, a = p.a): [number, number] => [p.hx + x * Math.cos(a) - y * Math.sin(a), p.hy + x * Math.sin(a) + y * Math.cos(a)];
+  /** A point on one half of a trap, as far open as it is. */
+  const lobe = (p: Plant, side: number, x: number, y: number) => turned(p, x, y, p.a + side * ((1 - p.s) * 0.55 + 0.03));
+  function jaws(p: Plant) {
+    for (const q of [-1, 1]) { g.moveTo(p.hx, p.hy); g.bezierCurveTo(...lobe(p, q, q * 28.8, -4.8), ...lobe(p, q, q * 28.8, -36.8), ...lobe(p, q, 0, -40)); g.closePath(); }
+  }
+  function jug(p: Plant) {
+    const at = (x: number, y: number) => turned(p, x, y);
+    g.moveTo(...at(-15, -20));
+    g.bezierCurveTo(...at(-12, -4), ...at(-24, 24), ...at(0, 27));
+    g.bezierCurveTo(...at(24, 24), ...at(12, -4), ...at(15, -20));
+    g.quadraticCurveTo(...at(0, -13), ...at(-15, -20));
+  }
+  /** Its lid lifts as far as the sound opens. */
+  function lid(p: Plant) {
+    const open = -0.15 - 1.05 * p.s, e = (l: number, k: number) => turned(p, -15 + l * Math.cos(open + k), -20 + l * Math.sin(open + k));
+    g.moveTo(...turned(p, -15, -20));
+    g.quadraticCurveTo(...e(20, -0.45), ...e(33, 0));
+    g.quadraticCurveTo(...e(18, 0.1), ...turned(p, -15, -20));
   }
 
   // ---- the pointer ----
@@ -414,6 +577,7 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
     tipped = k;
     io.tip(h && { title: h.title, more: h.more, box: h });
   };
+  const linkAt = (h: Hit | null) => (h?.id === 'link' ? io.links()[h.v!] : undefined);
   const flip = (id: string, n: number) => io.set(id, (Math.round(io.base(id)) + 1) % n);
   const down = (e: PointerEvent) => {
     if (e.button || drag) return;
@@ -425,7 +589,9 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
     try { cv.setPointerCapture(e.pointerId); } catch { /* a pretend pointer in a test */ }
     const d = DRAG[h.id];
     drag = { hit: h, x: p.x, y: p.y, moved: false, vine: vinesOf(io.base('dec')), from: Object.fromEntries([d?.param, d?.side, 'rate'].filter(Boolean).map((id) => [id, io.base(id!)])) };
-    if (h.id === 'trap') {
+    if (h.id === 'link') drag.depth = linkAt(h)?.depth ?? 0;
+    else if (h.id === 'bug' || h.id === 'arpmore' || h.id === 'plants') { /* waits for a move or a click */ }
+    else if (h.id === 'trap') {
       const n = io.low() + h.v!;
       drag.note = n;
       mine.set(h.v!, n);
@@ -438,7 +604,7 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
     else io.touch(h.id === 'vines' ? 'dec' : (d?.param ?? d?.side ?? 'rate'));
   };
   const move = (e: PointerEvent) => {
-    const p = toLocal(e);
+    const p = (ptr = toLocal(e));
     if (!drag) {
       const h = under(p);
       cv.style.cursor = h ? (h.cursor ?? 'ns-resize') : '';
@@ -447,7 +613,9 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
     const dx = p.x - drag.x, dy = drag.y - p.y, d = DRAG[drag.hit.id];
     if (!drag.moved && Math.hypot(dx, dy) < 9) return;
     drag.moved = true;
-    if (drag.hit.id === 'lantern' || drag.hit.id === 'rate') {
+    if (drag.hit.id === 'bug') cv.style.cursor = 'grabbing';
+    else if (drag.hit.id === 'link') io.setDepth(drag.hit.v!, clamp(drag.depth! + dy / 150, -1, 1));
+    else if (drag.hit.id === 'lantern' || drag.hit.id === 'rate') {
       const r = clamp(Math.round(drag.from.rate + dy / 70), 0, 3);
       if (r !== Math.round(io.base('rate'))) io.set('rate', r);
     } else if (drag.hit.id === 'vines') {
@@ -459,19 +627,29 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
   };
   const up = (e: PointerEvent) => {
     if (!drag) return;
-    const { hit: h, moved, note } = drag;
+    const { hit: h, moved, note } = drag, p = toLocal(e);
     drag = null;
+    if (e.pointerType === 'touch') ptr = null; // the finger is gone
     if (note != null) {
       mine.delete(h.v!);
       return io.stop(note);
     }
     io.touch(null);
+    if (h.id === 'bug' && moved && e.type !== 'pointercancel') {
+      const src = BUGS[h.v!], to = under(p), ids = to ? targets(src, to) : [];
+      if (ids.length) io.drop(src, ids, p);
+      return;
+    }
     if (moved || e.type === 'pointercancel') return;
-    if (h.id === 'lantern') flip('arp', 2);
+    if (h.id === 'bug') io.open(BUGS[h.v!], { x: h.x + h.w / 2, y: h.y });
+    else if (h.id === 'arpmore') io.open('arp', { x: h.x, y: h.y + 40 });
+    else if (h.id === 'lantern') flip('arp', 2);
     else if (h.id === 'rate') io.open('arp', { x: h.x + h.w / 2, y: h.y + h.h });
     else if (DRAG[h.id]?.detail) io.open(DRAG[h.id].detail!, { x: h.x + h.w / 2, y: h.y });
   };
-  const leave = () => { if (!drag) tip(null); };
+  const leave = () => { if (!drag) { ptr = null; tip(null); } };
+  const dbl = (e: MouseEvent) => { const h = under(toLocal(e as PointerEvent)); if (linkAt(h)) { tip(null); io.unlink(h!.v!); } };
+  cv.addEventListener('dblclick', dbl);
   cv.addEventListener('pointerdown', down);
   cv.addEventListener('pointermove', move);
   cv.addEventListener('pointerup', up);
@@ -481,6 +659,7 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
   const scene = createScene(cv, { width: W, calm: () => io.calm(), draw: (pic, now) => { g = pic; draw(now); } });
   return {
     spots,
+    hint: () => hinted,
     destroy() {
       if (drag?.note != null) io.stop(drag.note); // the panel goes away under a held hand
       scene.destroy();
@@ -489,6 +668,7 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
       cv.removeEventListener('pointerup', up);
       cv.removeEventListener('pointercancel', up);
       cv.removeEventListener('pointerleave', leave);
+      cv.removeEventListener('dblclick', dbl);
     },
   };
 }

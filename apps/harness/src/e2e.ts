@@ -1882,7 +1882,7 @@ async function runVaBeer(p: Project, engineRef: { current: Engine | null }, ok: 
     const man = deviceEntry('vabeer')!.manifest!;
     const dev = () => p.deviceStore(vid, man)!;
     const val = (id: string) => dev().getState().params[id] ?? man.params.find((q) => q.id === id)!.default;
-    type BarT = { spots: Record<string, { x: number; y: number }>; labels(): { x: number; y: number; w: number; h: number; text: string }[]; board: { x: number; y: number; w: number; h: number }; geo(): { frontY: number } };
+    type BarT = { hint(): boolean; spots: Record<string, { x: number; y: number }>; labels(): { x: number; y: number; w: number; h: number; text: string }[]; board: { x: number; y: number; w: number; h: number }; geo(): { frontY: number } };
     const cv = () => $('.fwm-devwrap canvas[aria-label="The bar: drag or click anything"]') as HTMLCanvasElement & { fwmBar?: BarT };
     await until('the bar', () => !!cv()?.fwmBar && cv().clientWidth > 0, 3000);
     const scr = (x: number, y: number) => { const r = cv().getBoundingClientRect(); return [r.left + (x / 1600) * r.width, r.top + (y / 900) * r.height]; };
@@ -1911,6 +1911,7 @@ async function runVaBeer(p: Project, engineRef: { current: Engine | null }, ok: 
         const v1 = val(id);
         ok(Math.sign(v1 - v0) === dir, `${where}: ${what} (${id} ${v0.toFixed(2)} → ${v1.toFixed(2)})`);
       };
+      { const g = spot('organ10'); for (let i = 0; i < 20 && !cv().fwmBar!.hint(); i++) { ev('pointermove', g.x, g.y); await frame(); } ok(cv().fwmBar!.hint(), `${where}: ⋯ on the organ under the pointer`); }
       await chk('the left meter\'s bar down = quieter', 'v1', 'meter0', 0, 60, -1);
       await chk('the right sunglasses sideways = brighter', 'cut2', 'glasses1', 90, 0, 1);
       await chk('the left sunglasses up the forehead = drier', 'wet1', 'glasses0', 0, -60, -1);
@@ -2365,7 +2366,7 @@ async function runSnap(p: Project, engineRef: { current: Engine | null }, ok: (c
     const man = deviceEntry('snap')!.manifest!;
     const dev = () => p.deviceStore(id, man)!;
     const val = (k: string) => dev().getState().params[k] ?? man.params.find((q) => q.id === k)!.default;
-    type G = { spots: Record<string, { x: number; y: number }> };
+    type G = { spots: Record<string, { x: number; y: number }>; hint(): string | null };
     const cv = () => $('.fwm-devwrap .fwm-snap__scene canvas') as HTMLCanvasElement & { fwmGarden?: G };
     await until('the greenhouse', () => !!cv()?.fwmGarden?.spots.moon, 4000);
     const ev = (type: string, x: number, y: number, shiftKey = false) => {
@@ -2408,6 +2409,8 @@ async function runSnap(p: Project, engineRef: { current: Engine | null }, ok: (c
       await chk('the fog up = older tape', 'fog', 'fog0', 0, -60, 1);
       await chk('the bucket up = more echo', 'drip', 'drip', 0, -60, 1);
       await chk('the sundew up = more bloom', 'bloom', 'bloom', 0, -60, 1);
+      await chk('the well up = more reverb', 'well', 'well', 0, -60, 1);
+      await chk('the well sideways = bigger', 'wsize', 'well', 140, 0, 1);
       await chk('the lantern up = a faster firefly', 'rate', 'lantern', 0, -80, 1);
       await drag('lantern', 0, 0);
       ok(val('arp') === 1, `${where}: a click on the lantern lets the firefly out`);
@@ -2420,7 +2423,7 @@ async function runSnap(p: Project, engineRef: { current: Engine | null }, ok: (c
       ok(val('chord') === 2 && val('voicing') === 1 && val('lead') === 0, `${where}: the minor jar, open, not smoothed`);
       // every click opens its own small settings, inside the greenhouse
       const bad: string[] = [];
-      for (const [k, n] of [['moon', 5], ['glow', 6], ['vines', 4], ['heat', 3], ['spores', 2], ['beer', 2], ['drip', 2], ['bloom', 2], ['rate', 1]] as const) {
+      for (const [k, n] of [['plants', 4], ['well', 4], ['arpmore', 1], ['bug0', 4], ['bug1', 4], ['bug2', 1], ['bug3', 1], ['glow', 6], ['vines', 4], ['heat', 3], ['spores', 2], ['beer', 2], ['drip', 2], ['bloom', 2], ['rate', 1]] as const) {
         await drag(k, 0, 0);
         const el = $('.fwm-devwrap .fwm-snap__pop'), r = el?.getBoundingClientRect(), s = cv().getBoundingClientRect();
         if (!r || r.left < s.left - 1 || r.right > s.right + 1 || r.top < s.top - 1 || r.bottom > s.bottom + 1) bad.push(`${k}: ${r ? 'sticks out' : 'nothing opened'}`);
@@ -2430,12 +2433,36 @@ async function runSnap(p: Project, engineRef: { current: Engine | null }, ok: (c
         await sleep(60);
         if ($('.fwm-devwrap .fwm-snap__pop')) bad.push(`${k}: Esc left it open`);
       }
-      ok(!bad.length, `${where}: nine things open their settings, all inside${bad.length ? ': ' + bad.join('; ') : ''}`);
+      ok(!bad.length, `${where}: fifteen things open their settings, all inside${bad.length ? ': ' + bad.join('; ') : ''}`);
+      // pointing at a thing that opens more shows it; at one that does not, nothing
+      const points = async (k: string) => { const s = cv().fwmGarden!.spots[k]; for (let i = 0; i < 20; i++) { ev('pointermove', s.x, s.y); await sleep(60); if (cv().fwmGarden!.hint() === (k === 'moon' ? null : k.replace(/\d$/, ''))) break; } return cv().fwmGarden!.hint(); };
+      ok((await points('glow')) === 'glow' && (await points('bug2')) === 'bug' && (await points('moon')) === null, `${where}: ⋯ on the mushrooms and the cricket, not on the moon`);
+      // links: a cricket on the moon (one knob: at once), a snail on the mushrooms (asks which), amount, removal
+      const rs = () => dev().getState().routes;
+      const drop = async (bug: string, on: string) => { const g = cv().fwmGarden!.spots, a = g[bug], b = g[on]; await drag(bug, b.x - a.x, b.y - a.y); };
+      await drop('bug2', 'moon');
+      ok(rs().length === 1 && rs()[0].src === 'l1' && rs()[0].target === 'tone', `${where}: cricket 1 dropped on the moon moves the tone`);
+      const d0 = rs()[0]?.depth ?? 0;
+      await drag('link0', 0, -45);
+      ok((rs()[0]?.depth ?? 0) > d0, `${where}: its mark dragged up = more (${d0.toFixed(2)} → ${rs()[0]?.depth.toFixed(2)})`);
+      await drop('bug1', 'glow');
+      const asks = [...document.querySelectorAll('.fwm-devwrap .fwm-snap__pop button')] as HTMLButtonElement[];
+      ok(asks.length === 6 && asks.every((b) => b.scrollWidth <= b.clientWidth + 1), `${where}: snail 2 on the mushrooms asks which knob (${asks.map((b) => b.textContent).join(', ')})`);
+      asks[0]?.click();
+      await sleep(80);
+      ok(rs().some((r) => r.src === 'e2' && r.target === 'cut'), `${where}: … cutoff, linked`);
+      await drop('bug2', 'jar2');
+      await drop('bug2', 'bug2');
+      ok(rs().length === 2, `${where}: a jar, or itself, takes no cricket`);
+      await sleep(80);
+      { const l = cv().fwmGarden!.spots.link0, r = cv().getBoundingClientRect(); cv().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + (l.x / 1600) * r.width, clientY: r.top + (l.y / 900) * r.height })); }
+      await sleep(60);
+      ok(rs().length === 1 && rs()[0].src === 'e2', `${where}: a double-click on the mark removes the link`);
       ($('.fwm-devwrap .fwm-snap__dock button[aria-label^="Plant"]') as HTMLButtonElement)?.click();
-      await drag('moon', 0, 0);
+      await drag('plants', 0, 0);
       { const waves = [...document.querySelectorAll('.fwm-devwrap .fwm-snap__pop [aria-label^="Pitcher wave"] button')] as HTMLElement[];
         const r = $('.fwm-devwrap .fwm-snap__pop')?.getBoundingClientRect(), s = cv().getBoundingClientRect();
-        ok(val('plant') === 1 && waves.length === 8 && waves.every((b) => b.scrollWidth <= b.clientWidth + 1) && !!r && r.left >= s.left - 1 && r.right <= s.right + 1, `${where}: the pitcher is planted; the moon shows its waves, all inside (${waves.length})`); }
+        ok(val('plant') === 1 && waves.length === 8 && waves.every((b) => b.scrollWidth <= b.clientWidth + 1) && !!r && r.left >= s.left - 1 && r.right <= s.right + 1, `${where}: the pitcher is planted; the shelf's ⋯ shows its waves, all inside (${waves.length})`); }
       dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     }
     // the sound: a plant plays, snaps, and lets go
@@ -2451,6 +2478,12 @@ async function runSnap(p: Project, engineRef: { current: Engine | null }, ok: (c
     for (let i = 0; i < 20; i++) { pk = Math.max(pk, ...Array.from(engineRef.current!.last!.scope).map(Math.abs)); sn = Math.max(sn, viz()[4]); await sleep(30); }
     ev('pointerup', t.x, t.y);
     ok(pk > 0.02 && pk <= 1 && sn > 0.1, `the E plant plays an E (peak ${pk.toFixed(3)}, its snap ${sn.toFixed(2)})`);
+    // a fast cricket on the tone is heard: the engine's own tone moves
+    dev().setParam('l1r', 0.8);
+    dev().addRoute({ src: 'l1', target: 'tone', depth: 0.6 });
+    { const ix = man.params.findIndex((q) => q.id === 'tone'); let lo = 1, hi = 0; for (let i = 0; i < 25; i++) { await sleep(25); const x = engineRef.current!.last!.devices[slot].eff[ix]; lo = Math.min(lo, x); hi = Math.max(hi, x); }
+      ok(hi - lo > 0.25, `a cricket moves the engine's tone (${lo.toFixed(2)} … ${hi.toFixed(2)})`); }
+    dev().removeRoute(0);
     dev().setParam('arp', 1);
     dev().setParam('hold', 1);
     await sleep(200);

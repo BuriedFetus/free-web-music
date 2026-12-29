@@ -146,7 +146,7 @@ const DEV_TOKENS: [string, string][] = [
   ['--dev-vabeer-ui-hi, --dev-vabeer-panel, --dev-vabeer-edge', 'VA_BEER: a switch that is on; the dock and tiles and their edges'],
   ['--dev-snap-bg, --dev-snap-line, --dev-snap-ink, --dev-snap-mute, --dev-snap-glass, --dev-snap-crack', 'SNAP: the night, icons, text, quiet text, the greenhouse, its cracks'],
   ['--dev-snap-trap, --dev-snap-jaw, --dev-snap-tooth, --dev-snap-pitcher, --dev-snap-vine, --dev-snap-leaf', 'SNAP: flytraps, a plant that plays, teeth, pitchers, vines, leaves'],
-  ['--dev-snap-moon, --dev-snap-mush, --dev-snap-spore, --dev-snap-fog, --dev-snap-fly, --dev-snap-lamp, --dev-snap-beer, --dev-snap-slug, --dev-snap-jar, --dev-snap-moth, --dev-snap-water, --dev-snap-dew', 'SNAP: moon, mushrooms, puffball, fog, firefly, heat lamp, beer saucer, slugs, seed jar, moth, rain and bucket, sundew'],
+  ['--dev-snap-moon, --dev-snap-mush, --dev-snap-spore, --dev-snap-fog, --dev-snap-fly, --dev-snap-lamp, --dev-snap-beer, --dev-snap-slug, --dev-snap-jar, --dev-snap-moth, --dev-snap-water, --dev-snap-dew, --dev-snap-stone, --dev-snap-snail, --dev-snap-cricket', 'SNAP: moon, mushrooms, puffball, fog, firefly, heat lamp, beer saucer, slugs, seed jar, moth, rain and bucket, sundew, well, snails, crickets'],
   ['--dev-snap-panel, --dev-snap-edge, --dev-snap-hi', 'SNAP: the dock and small settings, their edges, a switch that is on'],
 ];
 const AREAS: [string, string][] = [

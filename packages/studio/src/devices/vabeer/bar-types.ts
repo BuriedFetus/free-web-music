@@ -64,6 +64,8 @@ export interface Bar {
   geo(): { x1: number; x2: number; g1: number; g2: number; headY: number; bodyY: number; counterY: number; backY: number; frontY: number };
   /** Which page the board shows: 0–3 the beers, foam, buzz; 'e1' … 'l3' a box's settings. */
   setBoard(tab: number | string): void;
+  /** Something under the pointer shows its ⋯ (tests). */
+  hint(): boolean;
   tileIcon(canvas: HTMLCanvasElement, id?: string): void;
   hitAt(x: number, y: number): { tip?: string; targets?: string[] } | null;
   destroy(): void;

@@ -100,7 +100,7 @@ milestones):
 |---|---|---|
 | 1 | **Core guarantees: a new instrument can't break the UI** | the instrument contract (#32, `docs/INSTRUMENT-CONTRACT.md`) ✅, safe building blocks (#31, `primitives/space.ts`, `primitives/trace.ts`) ✅, the instrument shell (#12, `devices/Shell.tsx`) ✅, an automatic checker every instrument must pass (#24, `?e2e=check`) ✅ for instruments, tests in line (#25) ✅. ✅ merged (PR #37) |
 | 2 | UI revamp: the instrument is the star | ✅ review rounds 9–11 (#21–#23) and the designer decisions (#16–#20), merged (PR #39, 2026-12-01); the Piano roll's ⚙ and help text (#14, #15) in PR #41 |
-| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33). VA_BEER ✅ (PR #42), SNAP built (branch `snap-synth`), waiting for the maintainer's ears |
+| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33). VA_BEER ✅ (PR #42), SNAP built (branch `snap-synth`), first listen done, extended after it |
 | 4 | Hardware screen 800×480 (later) | #27, once the feature set is final |
 
 No new instruments or big features before step 1 is done. Bugs found meanwhile are fixed by the core when they

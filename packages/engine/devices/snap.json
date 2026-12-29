@@ -4,10 +4,60 @@
   "kind": "instrument",
   "version": 1,
   "voices": 10,
-  "description": "Chords, keys and plucks in a night greenhouse: two plants (Flytrap = analog polysynth, Pitcher = phase distortion), a snap at every note, seed-jar chords with voice leading, strum, arpeggiator, chorus, tape age, sympathetic strings and a dripping echo.",
-  "modSources": [],
+  "description": "Chords, keys and plucks in a night greenhouse: two plants (Flytrap = analog polysynth, Pitcher = phase distortion), a snap at every note, seed-jar chords with voice leading, strum, arpeggiator, chorus, tape age, sympathetic strings, a dripping echo and a stone well (reverb). Two envelopes and two LFOs move anything.",
+  "modSources": [
+    {
+      "id": "e1",
+      "label": "ENV 1",
+      "bipolar": false,
+      "noTargets": [
+        "e1A",
+        "e1D",
+        "e1S",
+        "e1R",
+        "e1m"
+      ]
+    },
+    {
+      "id": "e2",
+      "label": "ENV 2",
+      "bipolar": false,
+      "noTargets": [
+        "e2A",
+        "e2D",
+        "e2S",
+        "e2R",
+        "e2m"
+      ]
+    },
+    {
+      "id": "l1",
+      "label": "LFO 1",
+      "bipolar": true,
+      "noTargets": [
+        "l1w",
+        "l1r",
+        "l1y",
+        "l1d",
+        "l1m"
+      ]
+    },
+    {
+      "id": "l2",
+      "label": "LFO 2",
+      "bipolar": true,
+      "noTargets": [
+        "l2w",
+        "l2r",
+        "l2y",
+        "l2d",
+        "l2m"
+      ]
+    }
+  ],
   "notes": {
     "values": "Every param is stored normalised 0..1 (enums as their index). lin = min + v*(max-min); exp = min*(max/min)^v.",
+    "modulation": "Links add depth * source to the normalised value, then clamp to 0..1. LFOs swing both ways (half the range at depth 1), envelopes push up. A source cannot move its own settings; it can move another one's.",
     "voices": "Ten voices. A re-pressed note takes its own voice back; otherwise a free voice, else the oldest released, else the oldest.",
     "sync": "The arpeggiator and the echo follow the tempo. While the song plays, the arpeggiator is on its grid."
   },
@@ -49,7 +99,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "thick",
@@ -60,7 +111,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "sub",
@@ -71,7 +123,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "air",
@@ -82,7 +135,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "bite",
@@ -93,7 +147,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "cut",
@@ -104,7 +159,8 @@
       "unit": "Hz",
       "map": "exp",
       "min": 80,
-      "max": 16000
+      "max": 16000,
+      "mod": true
     },
     {
       "id": "res",
@@ -115,7 +171,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "fenv",
@@ -126,7 +183,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "fdec",
@@ -137,7 +195,8 @@
       "unit": "ms",
       "map": "exp",
       "min": 20,
-      "max": 4000
+      "max": 4000,
+      "mod": true
     },
     {
       "id": "breath",
@@ -148,7 +207,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "brate",
@@ -159,7 +219,8 @@
       "unit": "Hz",
       "map": "exp",
       "min": 0.05,
-      "max": 8
+      "max": 8,
+      "mod": true
     },
     {
       "id": "atk",
@@ -170,7 +231,8 @@
       "unit": "ms",
       "map": "exp",
       "min": 1,
-      "max": 3000
+      "max": 3000,
+      "mod": true
     },
     {
       "id": "dec",
@@ -181,7 +243,8 @@
       "unit": "ms",
       "map": "exp",
       "min": 20,
-      "max": 5000
+      "max": 5000,
+      "mod": true
     },
     {
       "id": "sus",
@@ -192,7 +255,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "rel",
@@ -203,7 +267,8 @@
       "unit": "ms",
       "map": "exp",
       "min": 20,
-      "max": 6000
+      "max": 6000,
+      "mod": true
     },
     {
       "id": "drift",
@@ -214,7 +279,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "vib",
@@ -225,7 +291,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "heat",
@@ -236,7 +303,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "chorus",
@@ -260,7 +328,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "width",
@@ -271,7 +340,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "fog",
@@ -282,7 +352,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "drip",
@@ -293,7 +364,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "dtime",
@@ -320,7 +392,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "bloom",
@@ -331,7 +404,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "bring",
@@ -342,7 +416,8 @@
       "unit": "ms",
       "map": "exp",
       "min": 300,
-      "max": 8000
+      "max": 8000,
+      "mod": true
     },
     {
       "id": "btune",
@@ -404,7 +479,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "arp",
@@ -464,7 +540,8 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
     },
     {
       "id": "hold",
@@ -486,7 +563,8 @@
       "unit": "Hz",
       "map": "exp",
       "min": 20,
-      "max": 400
+      "max": 400,
+      "mod": true
     },
     {
       "id": "lvl",
@@ -497,7 +575,304 @@
       "unit": "%",
       "map": "lin",
       "min": 0,
-      "max": 100
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "well",
+      "label": "Well",
+      "section": "well",
+      "type": "float",
+      "default": 0,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "wsize",
+      "label": "Size",
+      "section": "well",
+      "type": "float",
+      "default": 0.55,
+      "unit": "ms",
+      "map": "exp",
+      "min": 400,
+      "max": 10000,
+      "mod": true
+    },
+    {
+      "id": "wtone",
+      "label": "Brightness",
+      "section": "well",
+      "type": "float",
+      "default": 0.4,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "wpre",
+      "label": "Depth",
+      "section": "well",
+      "type": "float",
+      "default": 0.35,
+      "unit": "ms",
+      "map": "exp",
+      "min": 2,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "l1w",
+      "label": "LFO 1 shape",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Sine",
+        "Triangle",
+        "Saw",
+        "Square",
+        "Random"
+      ]
+    },
+    {
+      "id": "l1r",
+      "label": "LFO 1 speed",
+      "section": "lfo1",
+      "type": "float",
+      "default": 0.45,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 0.05,
+      "max": 20,
+      "mod": true
+    },
+    {
+      "id": "l1y",
+      "label": "LFO 1 clock",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Free",
+        "In time"
+      ]
+    },
+    {
+      "id": "l1d",
+      "label": "LFO 1 length",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 2,
+      "options": [
+        "4 bars",
+        "2 bars",
+        "1 bar",
+        "1/2",
+        "1/4",
+        "1/8",
+        "1/8 T",
+        "1/16"
+      ]
+    },
+    {
+      "id": "l1m",
+      "label": "LFO 1 start",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Runs on",
+        "Each note"
+      ]
+    },
+    {
+      "id": "l2w",
+      "label": "LFO 2 shape",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Sine",
+        "Triangle",
+        "Saw",
+        "Square",
+        "Random"
+      ]
+    },
+    {
+      "id": "l2r",
+      "label": "LFO 2 speed",
+      "section": "lfo2",
+      "type": "float",
+      "default": 0.3,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 0.05,
+      "max": 20,
+      "mod": true
+    },
+    {
+      "id": "l2y",
+      "label": "LFO 2 clock",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Free",
+        "In time"
+      ]
+    },
+    {
+      "id": "l2d",
+      "label": "LFO 2 length",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 4,
+      "options": [
+        "4 bars",
+        "2 bars",
+        "1 bar",
+        "1/2",
+        "1/4",
+        "1/8",
+        "1/8 T",
+        "1/16"
+      ]
+    },
+    {
+      "id": "l2m",
+      "label": "LFO 2 start",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Runs on",
+        "Each note"
+      ]
+    },
+    {
+      "id": "e1A",
+      "label": "ENV 1 attack",
+      "section": "env1",
+      "type": "float",
+      "default": 0.1,
+      "unit": "ms",
+      "map": "exp",
+      "min": 1,
+      "max": 5000,
+      "mod": true
+    },
+    {
+      "id": "e1D",
+      "label": "ENV 1 decay",
+      "section": "env1",
+      "type": "float",
+      "default": 0.55,
+      "unit": "ms",
+      "map": "exp",
+      "min": 20,
+      "max": 8000,
+      "mod": true
+    },
+    {
+      "id": "e1S",
+      "label": "ENV 1 sustain",
+      "section": "env1",
+      "type": "float",
+      "default": 0.0,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "e1R",
+      "label": "ENV 1 release",
+      "section": "env1",
+      "type": "float",
+      "default": 0.45,
+      "unit": "ms",
+      "map": "exp",
+      "min": 20,
+      "max": 8000,
+      "mod": true
+    },
+    {
+      "id": "e1m",
+      "label": "ENV 1 start",
+      "section": "env1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Each note",
+        "First note"
+      ]
+    },
+    {
+      "id": "e2A",
+      "label": "ENV 2 attack",
+      "section": "env2",
+      "type": "float",
+      "default": 0.7,
+      "unit": "ms",
+      "map": "exp",
+      "min": 1,
+      "max": 5000,
+      "mod": true
+    },
+    {
+      "id": "e2D",
+      "label": "ENV 2 decay",
+      "section": "env2",
+      "type": "float",
+      "default": 0.55,
+      "unit": "ms",
+      "map": "exp",
+      "min": 20,
+      "max": 8000,
+      "mod": true
+    },
+    {
+      "id": "e2S",
+      "label": "ENV 2 sustain",
+      "section": "env2",
+      "type": "float",
+      "default": 0.7,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "e2R",
+      "label": "ENV 2 release",
+      "section": "env2",
+      "type": "float",
+      "default": 0.45,
+      "unit": "ms",
+      "map": "exp",
+      "min": 20,
+      "max": 8000,
+      "mod": true
+    },
+    {
+      "id": "e2m",
+      "label": "ENV 2 start",
+      "section": "env2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Each note",
+        "First note"
+      ]
     }
   ]
 }
