@@ -26,8 +26,8 @@ are used differently. Asked for and added since: a reverb, envelopes and LFOs, a
 | bucket under the cracked roof | echo; sideways repeats | echo time |
 | stone well | reverb; sideways size | size, brightness, depth (pre-delay) |
 | fog | tape age | |
-| snails (ENV 1, 2) | drop one on a thing: its envelope moves that knob | start (each / first note), attack, decay, sustain, release |
-| crickets (LFO 1, 2) | the same, up and down | shape, start, free or in time, speed or length |
+| snails (ENV 1, 2) | drop one on a thing: its envelope moves that knob | trigger (each note / free run = loops), tempo (seconds / sync), attack, decay, sustain, release |
+| crickets (LFO 1, 2) | the same, up and down | shape, trigger (each note / free run), tempo (Hz / sync), speed or length |
 | a link's round mark | how much (below 0 = the other way); double-click removes it | |
 
 A thing that opens more shows ⋯ under the pointer (contract `P10`).

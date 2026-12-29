@@ -654,13 +654,13 @@
     },
     {
       "id": "l1y",
-      "label": "LFO 1 clock",
+      "label": "LFO 1 tempo",
       "section": "lfo1",
       "type": "enum",
       "default": 0,
       "options": [
-        "Free",
-        "In time"
+        "Hz",
+        "Sync"
       ]
     },
     {
@@ -682,12 +682,12 @@
     },
     {
       "id": "l1m",
-      "label": "LFO 1 start",
+      "label": "LFO 1 trigger",
       "section": "lfo1",
       "type": "enum",
       "default": 0,
       "options": [
-        "Runs on",
+        "Free run",
         "Each note"
       ]
     },
@@ -719,13 +719,13 @@
     },
     {
       "id": "l2y",
-      "label": "LFO 2 clock",
+      "label": "LFO 2 tempo",
       "section": "lfo2",
       "type": "enum",
       "default": 0,
       "options": [
-        "Free",
-        "In time"
+        "Hz",
+        "Sync"
       ]
     },
     {
@@ -747,12 +747,12 @@
     },
     {
       "id": "l2m",
-      "label": "LFO 2 start",
+      "label": "LFO 2 trigger",
       "section": "lfo2",
       "type": "enum",
       "default": 0,
       "options": [
-        "Runs on",
+        "Free run",
         "Each note"
       ]
     },
@@ -806,13 +806,13 @@
     },
     {
       "id": "e1m",
-      "label": "ENV 1 start",
+      "label": "ENV 1 trigger",
       "section": "env1",
       "type": "enum",
       "default": 0,
       "options": [
         "Each note",
-        "First note"
+        "Free run"
       ]
     },
     {
@@ -865,13 +865,35 @@
     },
     {
       "id": "e2m",
-      "label": "ENV 2 start",
+      "label": "ENV 2 trigger",
       "section": "env2",
       "type": "enum",
       "default": 0,
       "options": [
         "Each note",
-        "First note"
+        "Free run"
+      ]
+    },
+    {
+      "id": "e1y",
+      "label": "ENV 1 tempo",
+      "section": "env1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Seconds",
+        "Sync"
+      ]
+    },
+    {
+      "id": "e2y",
+      "label": "ENV 2 tempo",
+      "section": "env2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Seconds",
+        "Sync"
       ]
     }
   ]

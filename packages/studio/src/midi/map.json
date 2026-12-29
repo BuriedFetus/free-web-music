@@ -333,14 +333,14 @@
     },
     {
      "id": "lmode",
-     "label": "LFO mode",
+     "label": "LFO 1 trigger",
      "section": "lfo",
      "cc": 19,
      "nrpn": 19,
      "type": "list",
      "options": [
-      "Free",
-      "Retrig",
+      "Free run",
+      "Each note",
       "Poly"
      ],
      "optionCC": [
@@ -3633,14 +3633,14 @@
     },
     {
      "id": "e1m",
-     "label": "ENV 1: run",
+     "label": "ENV 1 trigger",
      "section": "mods",
      "cc": 67,
      "nrpn": 63,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -3651,7 +3651,7 @@
     },
     {
      "id": "e1y",
-     "label": "ENV 1: time",
+     "label": "ENV 1 tempo",
      "section": "mods",
      "cc": 68,
      "nrpn": 64,
@@ -3739,14 +3739,14 @@
     },
     {
      "id": "e2m",
-     "label": "ENV 2: run",
+     "label": "ENV 2 trigger",
      "section": "mods",
      "cc": 80,
      "nrpn": 70,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -3757,7 +3757,7 @@
     },
     {
      "id": "e2y",
-     "label": "ENV 2: time",
+     "label": "ENV 2 tempo",
      "section": "mods",
      "cc": 81,
      "nrpn": 71,
@@ -3845,14 +3845,14 @@
     },
     {
      "id": "e3m",
-     "label": "ENV 3: run",
+     "label": "ENV 3 trigger",
      "section": "mods",
      "cc": 87,
      "nrpn": 77,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -3863,7 +3863,7 @@
     },
     {
      "id": "e3y",
-     "label": "ENV 3: time",
+     "label": "ENV 3 tempo",
      "section": "mods",
      "cc": 88,
      "nrpn": 78,
@@ -3933,14 +3933,14 @@
     },
     {
      "id": "l1m",
-     "label": "LFO 1: run",
+     "label": "LFO 1 trigger",
      "section": "mods",
      "cc": 93,
      "nrpn": 82,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -3951,7 +3951,7 @@
     },
     {
      "id": "l1y",
-     "label": "LFO 1: speed in",
+     "label": "LFO 1 tempo",
      "section": "mods",
      "cc": 95,
      "nrpn": 83,
@@ -4021,14 +4021,14 @@
     },
     {
      "id": "l2m",
-     "label": "LFO 2: run",
+     "label": "LFO 2 trigger",
      "section": "mods",
      "cc": 105,
      "nrpn": 87,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -4039,7 +4039,7 @@
     },
     {
      "id": "l2y",
-     "label": "LFO 2: speed in",
+     "label": "LFO 2 tempo",
      "section": "mods",
      "cc": 106,
      "nrpn": 88,
@@ -4109,14 +4109,14 @@
     },
     {
      "id": "l3m",
-     "label": "LFO 3: run",
+     "label": "LFO 3 trigger",
      "section": "mods",
      "cc": 110,
      "nrpn": 92,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -4127,7 +4127,7 @@
     },
     {
      "id": "l3y",
-     "label": "LFO 3: speed in",
+     "label": "LFO 3 tempo",
      "section": "mods",
      "cc": 111,
      "nrpn": 93,
@@ -6594,14 +6594,14 @@
     },
     {
      "id": "l1y",
-     "label": "LFO 1 clock",
+     "label": "LFO 1 tempo",
      "section": "lfo1",
      "cc": 51,
      "nrpn": 48,
      "type": "list",
      "options": [
-      "Free",
-      "In time"
+      "Hz",
+      "Sync"
      ],
      "optionCC": [
       32,
@@ -6642,13 +6642,13 @@
     },
     {
      "id": "l1m",
-     "label": "LFO 1 start",
+     "label": "LFO 1 trigger",
      "section": "lfo1",
      "cc": 53,
      "nrpn": 50,
      "type": "list",
      "options": [
-      "Runs on",
+      "Free run",
       "Each note"
      ],
      "optionCC": [
@@ -6698,14 +6698,14 @@
     },
     {
      "id": "l2y",
-     "label": "LFO 2 clock",
+     "label": "LFO 2 tempo",
      "section": "lfo2",
      "cc": 56,
      "nrpn": 53,
      "type": "list",
      "options": [
-      "Free",
-      "In time"
+      "Hz",
+      "Sync"
      ],
      "optionCC": [
       32,
@@ -6746,13 +6746,13 @@
     },
     {
      "id": "l2m",
-     "label": "LFO 2 start",
+     "label": "LFO 2 trigger",
      "section": "lfo2",
      "cc": 58,
      "nrpn": 55,
      "type": "list",
      "options": [
-      "Runs on",
+      "Free run",
       "Each note"
      ],
      "optionCC": [
@@ -6820,14 +6820,14 @@
     },
     {
      "id": "e1m",
-     "label": "ENV 1 start",
+     "label": "ENV 1 trigger",
      "section": "env1",
      "cc": 63,
      "nrpn": 60,
      "type": "list",
      "options": [
       "Each note",
-      "First note"
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -6894,14 +6894,50 @@
     },
     {
      "id": "e2m",
-     "label": "ENV 2 start",
+     "label": "ENV 2 trigger",
      "section": "env2",
      "cc": 69,
      "nrpn": 65,
      "type": "list",
      "options": [
       "Each note",
-      "First note"
+      "Free run"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "e1y",
+     "label": "ENV 1 tempo",
+     "section": "env1",
+     "cc": 70,
+     "nrpn": 66,
+     "type": "list",
+     "options": [
+      "Seconds",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "e2y",
+     "label": "ENV 2 tempo",
+     "section": "env2",
+     "cc": 76,
+     "nrpn": 67,
+     "type": "list",
+     "options": [
+      "Seconds",
+      "Sync"
      ],
      "optionCC": [
       32,
@@ -7272,14 +7308,14 @@
     },
     {
      "id": "l1y",
-     "label": "LFO 1 clock",
+     "label": "LFO 1 tempo",
      "section": "lfo1",
      "cc": 26,
      "nrpn": 22,
      "type": "list",
      "options": [
-      "Free",
-      "In time"
+      "Hz",
+      "Sync"
      ],
      "optionCC": [
       32,
@@ -7320,13 +7356,13 @@
     },
     {
      "id": "l1m",
-     "label": "LFO 1 start",
+     "label": "LFO 1 trigger",
      "section": "lfo1",
      "cc": 28,
      "nrpn": 24,
      "type": "list",
      "options": [
-      "Runs on",
+      "Free run",
       "Each note"
      ],
      "optionCC": [
@@ -7376,14 +7412,14 @@
     },
     {
      "id": "l2y",
-     "label": "LFO 2 clock",
+     "label": "LFO 2 tempo",
      "section": "lfo2",
      "cc": 31,
      "nrpn": 27,
      "type": "list",
      "options": [
-      "Free",
-      "In time"
+      "Hz",
+      "Sync"
      ],
      "optionCC": [
       32,
@@ -7424,13 +7460,13 @@
     },
     {
      "id": "l2m",
-     "label": "LFO 2 start",
+     "label": "LFO 2 trigger",
      "section": "lfo2",
      "cc": 34,
      "nrpn": 29,
      "type": "list",
      "options": [
-      "Runs on",
+      "Free run",
       "Each note"
      ],
      "optionCC": [

@@ -430,3 +430,36 @@ fn an_lfo_in_time_is_on_the_songs_grid_and_a_square_does_not_click() {
     println!("largest step / peak: still {:.4}, square on the level {:.4}", step(0.0), step(0.6));
     assert!(step(0.6) < 1.6 * step(0.0));
 }
+
+#[test]
+fn a_free_running_envelope_loops_in_time_and_each_note_restarts_the_other() {
+    // attack 1/16, decay 1/8, release 1/16, sustain 0: at 120 bpm a loop is 1/16 + 1/8 = 0.375 s, with nothing played
+    let set = [(p::E1M, 1.0), (p::E1Y, 1.0), (p::E1A, 0.2), (p::E1D, 0.3), (p::E1S, 0.0), (p::E1R, 0.2)];
+    let mut v = plain(&set);
+    v.tempo(120.0, 0.0, false);
+    let (mut was, mut tops, mut up) = (0.0, Vec::new(), true);
+    for i in 0..3000 {
+        render(&mut v, 0.001);
+        let x = v.mod_source_value(ModSource::Env1);
+        if up && x < was && was > 0.9 { tops.push(i); }
+        if x != was { up = x > was; }
+        was = x;
+    }
+    println!("tops at {tops:?} ms");
+    assert!(tops.len() >= 6 && tops.windows(2).all(|w| (w[1] - w[0] - 375i32).abs() < 25));
+    // Each note: silent until played, and a second note starts it again under a held one
+    let mut v = plain(&[(p::E1A, 0.0), (p::E1D, 0.3), (p::E1S, 0.0)]);
+    render(&mut v, 0.2);
+    assert_eq!(v.mod_source_value(ModSource::Env1), 0.0);
+    v.note_on(48, 0.8);
+    render(&mut v, 1.0);
+    let low = v.mod_source_value(ModSource::Env1);
+    v.note_on(52, 0.8);
+    let mut top = 0.0f32;
+    for _ in 0..60 {
+        render(&mut v, 0.001);
+        top = top.max(v.mod_source_value(ModSource::Env1));
+    }
+    println!("before the second note {low:.3}, after it {top:.3}");
+    assert!(low < 0.2 && top > 0.6);
+}

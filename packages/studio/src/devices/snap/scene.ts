@@ -434,7 +434,7 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
         if (out > heard[i] + 1e-4) rising[i] = true;
         else if (out < heard[i] - 1e-4) rising[i] = false;
         heard[i] = out;
-        const held = (v?.[20] ?? 0) > 0, x = out < 0.002 ? 0 : rising[i] ? wa * out : held ? wa + (S < 0.99 ? wd * clamp((1 - out) / (1 - S)) : wd) : wa + wd + ws + wr * (1 - clamp(out / Math.max(S, out)));
+        const held = io.base(b + 'm') > 0.5 ? out > S /* it loops: down to the sustain, then away */ : (v?.[20] ?? 0) > 0, x = out < 0.002 ? 0 : rising[i] ? wa * out : held ? wa + (S < 0.99 ? wd * clamp((1 - out) / (1 - S)) : wd) : wa + wd + ws + wr * (1 - clamp(out / Math.max(S, out)));
         drawBug(i, x0 + 14 + x * 0.85, BUG_Y - 32 * out, 0);
       } else {
         const wave = LFO_WAVE[Math.round(io.base(b + 'w'))];

@@ -282,7 +282,7 @@ export const MANUAL: Chapter[] = [
         body: ['Three envelopes on the left, three wobbles (LFOs) on the right. They move other things for you.'],
         spots: [
           { at: '.fwm-vabeer__bar@0.72,0.78', title: 'A box', text: 'Hold it and drop it on anything you drag in the bar: that thing now moves with the box. A small icon in the box\'s colour appears next to it.' },
-          { at: '.fwm-vabeer__bar@0.28,0.78', title: 'Its settings', text: 'Click a box: its shape on the board, with Retrig or Free (start again on every note, or run on) and Hz or Sync (its own speed, or the song\'s).' },
+          { at: '.fwm-vabeer__bar@0.28,0.78', title: 'Its settings', text: 'Click a box: its shape on the board, with Trigger (each note starts it again, or it runs free) and Tempo (its own speed, or Sync with the song).' },
           { at: '.fwm-vabeer__bar@0.17,0.62', title: 'A link\'s icon', text: 'Drag it up or down: how much. Double-click it to remove the link.' },
         ],
       },
@@ -336,7 +336,7 @@ export const MANUAL: Chapter[] = [
         title: 'Snails and crickets',
         body: ['These four make things move by themselves. Pick one up and drop it on anything you can drag.'],
         spots: [
-          { at: '.fwm-snap__scene@0.300,0.933', title: 'The snails', text: 'Two envelopes: they push a thing up and let it back along their curve, on every note. Click one for its curve.' },
+          { at: '.fwm-snap__scene@0.300,0.933', title: 'The snails', text: 'Two envelopes: they push a thing up and let it back along their curve, on each note, or free running, over and over. Click one for its curve, its trigger and its tempo.' },
           { at: '.fwm-snap__scene@0.700,0.933', title: 'The crickets', text: 'Two LFOs: they swing a thing up and down, at their own speed or in time with the song. Click one for its wave and speed.' },
           { at: '.fwm-snap__scene@0.756,0.131', title: 'A link', text: 'A small round mark appears next to what moves. Drag it for how much (below zero turns it around), double-click it to remove it.' },
         ],

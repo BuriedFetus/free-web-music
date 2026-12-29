@@ -22,7 +22,7 @@ Built in one go and measured. **Not judged by ear yet.**
 | burner | drive | warm / fuzz / fold, tone, level |
 | pendulum | echo, sideways repeats | echo time |
 | drain | reverb, sideways size | the same two |
-| flies (LFO 1, 2) | drop one on a thing: it moves that knob | shape, start, free or in time, speed or length |
+| flies (LFO 1, 2) | drop one on a thing: it moves that knob | shape, trigger (each note / free run), tempo (Hz / sync), speed or length |
 
 **The tubes are the open pattern's notes**, the ones the Piano roll shows, through `host.pattern` (`DeviceView.tsx`,
 registry `showsPattern`). There is no second sequencer. Accent = velocity 0.93 and up, so a hard-played MIDI key is one too.

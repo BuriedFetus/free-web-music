@@ -14,7 +14,7 @@ use crate::device::{Device, ModSource, RouteError, MAX_ROUTES};
 use crate::dsp::env::{Adsr, AdsrCoefs, AdsrTimes};
 use crate::dsp::osc::{blep4, crossed, Sub};
 use crate::dsp::rng::Rng;
-use crate::dsp::song_lfo::{SongLfo, SongLfoSet};
+use crate::dsp::song_lfo::{sync_index, SongLfo, SongLfoSet, SYNC_BEATS};
 use crate::dsp::svf::Svf;
 use crate::dsp::{clamp01, cosf, exp2, flush, note_hz, one_pole_coef, sat, sinf, tanf, PI, TAU};
 use crate::fx::line::{self, lp_coef, one_pole, Line};
@@ -102,22 +102,24 @@ pub mod p {
     pub const E2S: usize = 63;
     pub const E2R: usize = 64;
     pub const E2M: usize = 65;
-    pub const COUNT: usize = 66;
+    pub const E1Y: usize = 66;
+    pub const E2Y: usize = 67;
+    pub const COUNT: usize = 68;
 }
 
 /// Parameter ids, in index order (they match `devices/snap.json`).
 pub const IDS: [&str; p::COUNT] = [
-    "plant", "wave", "tone", "thick", "sub", "air", "bite", "cut", "res", "fenv", "fdec", "breath", "brate", "atk", "dec", "sus", "rel", "drift", "vib", "heat", "chorus", "spores", "width", "fog", "drip", "dtime", "dfb", "bloom", "bring", "btune", "chord", "voicing", "lead", "strum", "arp", "mode", "rate", "oct", "gate", "hold", "lowcut", "lvl", "well", "wsize", "wtone", "wpre", "l1w", "l1r", "l1y", "l1d", "l1m", "l2w", "l2r", "l2y", "l2d", "l2m", "e1A", "e1D", "e1S", "e1R", "e1m", "e2A", "e2D", "e2S", "e2R", "e2m",
+    "plant", "wave", "tone", "thick", "sub", "air", "bite", "cut", "res", "fenv", "fdec", "breath", "brate", "atk", "dec", "sus", "rel", "drift", "vib", "heat", "chorus", "spores", "width", "fog", "drip", "dtime", "dfb", "bloom", "bring", "btune", "chord", "voicing", "lead", "strum", "arp", "mode", "rate", "oct", "gate", "hold", "lowcut", "lvl", "well", "wsize", "wtone", "wpre", "l1w", "l1r", "l1y", "l1d", "l1m", "l2w", "l2r", "l2y", "l2d", "l2m", "e1A", "e1D", "e1S", "e1R", "e1m", "e2A", "e2D", "e2S", "e2R", "e2m", "e1y", "e2y",
 ];
 
 /// "Midnight snap", stored values (enums: their index).
 pub const DEFAULTS: [f32; p::COUNT] = [
-    0.0, 0.0, 0.62, 0.35, 0.3, 0.0, 0.5, 0.5, 0.2, 0.55, 0.45, 0.1, 0.35, 0.13, 0.52, 0.15, 0.45, 0.3, 0.1, 0.25, 1.0, 0.45, 0.6, 0.15, 0.2, 3.0, 0.4, 0.15, 0.6, 0.0, 0.0, 0.0, 1.0, 0.12, 0.0, 0.0, 1.0, 0.0, 0.5, 0.0, 0.57, 0.7, 0.0, 0.55, 0.4, 0.35, 0.0, 0.45, 0.0, 2.0, 0.0, 0.0, 0.3, 0.0, 4.0, 0.0, 0.1, 0.55, 0.0, 0.45, 0.0, 0.7, 0.55, 0.7, 0.45, 0.0,
+    0.0, 0.0, 0.62, 0.35, 0.3, 0.0, 0.5, 0.5, 0.2, 0.55, 0.45, 0.1, 0.35, 0.13, 0.52, 0.15, 0.45, 0.3, 0.1, 0.25, 1.0, 0.45, 0.6, 0.15, 0.2, 3.0, 0.4, 0.15, 0.6, 0.0, 0.0, 0.0, 1.0, 0.12, 0.0, 0.0, 1.0, 0.0, 0.5, 0.0, 0.57, 0.7, 0.0, 0.55, 0.4, 0.35, 0.0, 0.45, 0.0, 2.0, 0.0, 0.0, 0.3, 0.0, 4.0, 0.0, 0.1, 0.55, 0.0, 0.45, 0.0, 0.7, 0.55, 0.7, 0.45, 0.0, 0.0, 0.0,
 ];
 
 /// Number of choices (0 = a continuous param).
 pub const CHOICES: [u8; p::COUNT] = [
-    2, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 7, 0, 0, 0, 3, 7, 3, 2, 0, 2, 4, 4, 3, 0, 2, 0, 0, 0, 0, 0, 0, 5, 0, 2, 8, 2, 5, 0, 2, 8, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2,
+    2, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0, 7, 0, 0, 0, 3, 7, 3, 2, 0, 2, 4, 4, 3, 0, 2, 0, 0, 0, 0, 0, 0, 5, 0, 2, 8, 2, 5, 0, 2, 8, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 2, 2,
 ];
 
 const JARS: [&[i32]; 7] = [&[0], &[0, 4, 7], &[0, 3, 7], &[0, 4, 7, 10], &[0, 5, 7], &[0, 4, 7, 14], &[0, 3, 7, 10]];
@@ -125,7 +127,7 @@ const JARS: [&[i32]; 7] = [&[0], &[0, 4, 7], &[0, 3, 7], &[0, 4, 7, 10], &[0, 5,
 const ARP_LEN: [f64; 4] = [2.0, 1.0, 2.0 / 3.0, 0.5];
 /// Each LFO's params: shape, speed, clock, length, start. Each envelope's: A, D, S, R, start.
 const LFO_P: [[usize; 5]; 2] = [[p::L1W, p::L1R, p::L1Y, p::L1D, p::L1M], [p::L2W, p::L2R, p::L2Y, p::L2D, p::L2M]];
-const ENV_P: [[usize; 5]; 2] = [[p::E1A, p::E1D, p::E1S, p::E1R, p::E1M], [p::E2A, p::E2D, p::E2S, p::E2R, p::E2M]];
+const ENV_P: [[usize; 6]; 2] = [[p::E1A, p::E1D, p::E1S, p::E1R, p::E1M, p::E1Y], [p::E2A, p::E2D, p::E2S, p::E2R, p::E2M, p::E2Y]];
 const ECHO_LEN: [f32; 7] = [1.0, 4.0 / 3.0, 2.0, 3.0, 4.0, 6.0, 8.0];
 
 #[inline]
@@ -394,7 +396,7 @@ fn source_index(src: ModSource) -> Option<usize> {
 /// Any continuous param but the source's own.
 pub fn route_allowed(src: ModSource, target: usize) -> bool {
     let Some(s) = source_index(src) else { return false };
-    let own = if s < 2 { ENV_P[s] } else { LFO_P[s - 2] };
+    let own: &[usize] = if s < 2 { &ENV_P[s] } else { &LFO_P[s - 2] };
     target < p::COUNT && CHOICES[target] == 0 && !own.contains(&target)
 }
 
@@ -540,9 +542,8 @@ impl Snap {
     // ---- playing ----
     fn start(&mut self, note: i32, vel: f32, key: u8, gate: i32) {
         let note = note.clamp(0, 127);
-        let fresh = !self.v.iter().any(|v| v.live && v.held);
         for i in 0..2 {
-            if fresh || self.choice(ENV_P[i][4]) == 0 {
+            if self.choice(ENV_P[i][4]) == 0 {
                 self.menv[i].gate_on();
             }
             if self.choice(LFO_P[i][4]) == 1 {
@@ -693,14 +694,17 @@ impl Snap {
         let fs = self.fs;
         let held = self.v.iter().any(|v| v.live && v.held);
         for i in 0..2 {
-            let [a, d, s, r, _] = ENV_P[i];
-            let c = AdsrCoefs::new(&AdsrTimes { a: phys(a, self.eff[a]), d: phys(d, self.eff[d]), s: self.eff[s], r: phys(r, self.eff[r]) }, fs);
+            let [a, d, s, r, m, y] = ENV_P[i];
+            let (free, sync) = (self.choice(m) == 1, self.choice(y) == 1);
+            // Sync: each time is a note length at the song's tempo
+            let time = |k: usize| if sync { SYNC_BEATS[sync_index(self.eff[k])] * 60.0 / self.bpm } else { phys(k, self.eff[k]) };
+            let c = AdsrCoefs::new(&AdsrTimes { a: time(a), d: time(d), s: self.eff[s], r: time(r) }, fs);
             let e = &mut self.menv[i];
-            if !held {
+            if !held && !free {
                 e.gate_off();
             }
             for _ in 0..n {
-                e.next(&c);
+                if free { e.next_free(&c) } else { e.next(&c) };
             }
             self.src[i] = e.level;
             let [w, r, y, d, m] = LFO_P[i];

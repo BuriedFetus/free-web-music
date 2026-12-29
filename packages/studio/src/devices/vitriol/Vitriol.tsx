@@ -6,6 +6,7 @@ import { Shell, ShellPresetIcon } from '../Shell';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
 import { useDeviceTokens, usePrimitives } from '../../theme/Theme';
+import { Choices } from '../Choices';
 import { ParamKnob, type DeviceProps, type ParamCtx, type PatternHost } from '../basalt/Basalt';
 import { defaultsOf } from '../garnet/Garnet';
 import { canRoute } from '../../model/deviceStore';
@@ -121,13 +122,7 @@ export function Vitriol({ store, host, slot, user = { name: 'You', color: 'var(-
   const beside = useBeside({ at: pop?.at ?? null, scene: wrap, canvas: cv, width: W, close: () => setPop(null), sized: `${pop?.what}${state.params.l1y}${state.params.l2y}` });
   const spec = (id: string) => m.params.find((p) => p.id === id)!;
   const isChoice = (id: string) => spec(id).type === 'enum';
-  const choices = (id: string) => (
-    <div key={id} className="fwm-seg fwm-seg--wrap" role="group" aria-label={spec(id).label}>
-      {spec(id).options!.map((o, i) => (
-        <Button key={o} variant="seg" pressed={Math.round(state.params[id] ?? spec(id).default) === i} label={`${spec(id).label}: ${o}`} onPress={() => set(id, i)}>{o}</Button>
-      ))}
-    </div>
-  );
+  const choices = (id: string) => <Choices key={id} spec={spec(id)} value={state.params[id] ?? spec(id).default} onPick={(i) => set(id, i)} />;
   const inTime = (l: string) => (state.params[l + 'y'] ?? spec(l + 'y').default) > 0.5;
   const hide = (id: string) => (/^l\dd$/.test(id) ? !inTime(id.slice(0, 2)) : /^l\dr$/.test(id) ? inTime(id.slice(0, 2)) : false);
   const shown = pop ? DETAIL[pop.what].ids.filter((id) => !hide(id)) : [];

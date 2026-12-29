@@ -23,7 +23,9 @@ What each object does and what is left: `docs/SNAP.md`.
 **In progress: Vitriol**, an acid bassline synth in a night laboratory. Built whole on branch `vitriol` (draft PR, on top
 of #49): engine, face, twelve sounds, MIDI map, manual, tests. Its sixteen test tubes are the open pattern's own notes. Nobody has
 heard it yet. Everything about it: `docs/VITRIOL.md`. SNAP and Vitriol now share their drawing pens (`primitives/pens.ts`), the pop-up's
-place (`primitives/useBeside.ts`) and their LFO (`dsp/song_lfo.rs`).
+place (`primitives/useBeside.ts`) and their LFO (`dsp/song_lfo.rs`). Every envelope and LFO, on every instrument,
+now asks the same two questions: Trigger (Each note / Free run) and Tempo (Hz or Seconds / Sync), UI rule 10. SNAP's envelopes
+gained Free run (they loop) and Sync for it.
 
 **In progress: MIDI** (branch `midi`, draft PR #48): a phone or controller plays the instruments (instrument n = channel n) and
 gets their current values when it asks. The map and the phone's rules: `docs/MIDI.md`. The maintainer's phone app is

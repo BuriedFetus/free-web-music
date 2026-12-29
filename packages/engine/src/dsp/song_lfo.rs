@@ -1,10 +1,18 @@
 //! An LFO that runs free or in time with the song (SNAP's crickets, Vitriol's flies).
 
 use super::rng::Rng;
-use super::{sinf, TAU};
+use super::{clamp01, sinf, TAU};
 
 /// Lengths in 16th notes, as the choices list them: 4 bars, 2 bars, 1 bar, 1/2, 1/4, 1/8, 1/8 T, 1/16.
 pub const LENGTHS: [f64; 8] = [64.0, 32.0, 16.0, 8.0, 4.0, 2.0, 4.0 / 3.0, 1.0];
+
+/// Note lengths an envelope's time (or a synced LFO's cycle) can take, short to long, in beats: 1/64 … 1 bar … 16 bars.
+pub const SYNC_BEATS: [f32; 11] = [1.0 / 16.0, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0];
+/// A synced time (Env box): its normalised setting picks one of the 11 choices across the handle's travel.
+#[inline]
+pub fn sync_index(v: f32) -> usize {
+    libm::roundf(clamp01(v) * 10.0) as usize
+}
 
 #[derive(Clone, Copy)]
 pub struct SongLfo {

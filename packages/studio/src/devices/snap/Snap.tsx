@@ -7,10 +7,11 @@ import { Shell, ShellPresetIcon } from '../Shell';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
 import { useDeviceTokens, usePrimitives } from '../../theme/Theme';
+import { Choices } from '../Choices';
 import { ParamKnob, type DeviceProps, type ParamCtx } from '../basalt/Basalt';
 import { defaultsOf } from '../garnet/Garnet';
 import { canRoute } from '../../model/deviceStore';
-import { formatParam } from '../../model/params';
+import { formatParam, syncName } from '../../model/params';
 import { useBeside } from '../../primitives/useBeside';
 import { showRegionTip } from '../../studio/Tips';
 import { createGarden, W, type Bug, type Detail, type Garden, type GardenIO } from './scene';
@@ -20,8 +21,8 @@ import { SNAP_PRESETS } from './presets';
 const DETAIL: Record<Detail, { name: string; ids: string[] }> = {
   plants: { name: 'The plants', ids: ['plant', 'wave', 'thick', 'sub', 'air', 'bite'] },
   well: { name: 'Reverb', ids: ['well', 'wsize', 'wtone', 'wpre'] },
-  e1: { name: 'ENV 1', ids: ['e1m', 'e1A', 'e1D', 'e1S', 'e1R'] },
-  e2: { name: 'ENV 2', ids: ['e2m', 'e2A', 'e2D', 'e2S', 'e2R'] },
+  e1: { name: 'ENV 1', ids: ['e1m', 'e1y', 'e1A', 'e1D', 'e1S', 'e1R'] },
+  e2: { name: 'ENV 2', ids: ['e2m', 'e2y', 'e2A', 'e2D', 'e2S', 'e2R'] },
   l1: { name: 'LFO 1', ids: ['l1w', 'l1m', 'l1y', 'l1d', 'l1r'] },
   l2: { name: 'LFO 2', ids: ['l2w', 'l2m', 'l2y', 'l2d', 'l2r'] },
   glow: { name: 'Filter', ids: ['cut', 'res', 'fenv', 'fdec', 'breath', 'brate'] },
@@ -113,18 +114,12 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
   }, [m, store]);
 
   const plant = Math.round(state.params.plant ?? 0);
-  const beside = useBeside({ at: pop?.at ?? null, scene: wrap, canvas: cv, width: W, close: () => setPop(null), sized: `${pop?.what}${plant}${state.params.l1y}${state.params.l2y}` });
+  const beside = useBeside({ at: pop?.at ?? null, scene: wrap, canvas: cv, width: W, close: () => setPop(null), sized: `${pop?.what}${plant}${state.params.l1y}${state.params.l2y}${state.params.e1y}${state.params.e2y}` });
 
   const hold = (state.params.hold ?? 0) > 0.5;
   const spec = (id: string) => m.params.find((p) => p.id === id)!;
   const isChoice = (id: string) => spec(id).type === 'enum';
-  const choices = (id: string) => (
-    <div key={id} className="fwm-seg fwm-seg--wrap" role="group" aria-label={spec(id).label}>
-      {spec(id).options!.map((o, i) => (
-        <Button key={o} variant="seg" pressed={Math.round(state.params[id] ?? spec(id).default) === i} label={`${spec(id).label}: ${o}`} onPress={() => set(id, i)}>{o}</Button>
-      ))}
-    </div>
-  );
+  const choices = (id: string) => <Choices key={id} spec={spec(id)} value={state.params[id] ?? spec(id).default} onPick={(i) => set(id, i)} />;
   const inTime = (l: string) => (state.params[l + 'y'] ?? 0) > 0.5;
   const hide = (id: string) => (id === 'wave' ? plant === 0 : /^l\dd$/.test(id) ? !inTime(id.slice(0, 2)) : /^l\dr$/.test(id) ? inTime(id.slice(0, 2)) : false);
   const shown = pop ? DETAIL[pop.what].ids.filter((id) => !hide(id)) : [];
@@ -143,7 +138,7 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
                 </div>
               ) : <>
               {shown.filter(isChoice).map(choices)}
-              <div className="fwm-snap__knobs">{shown.filter((id) => !isChoice(id)).map((id) => <ParamKnob key={id} ctx={ctx} id={id} />)}</div>
+              <div className="fwm-snap__knobs">{shown.filter((id) => !isChoice(id)).map((id) => <ParamKnob key={id} ctx={ctx} id={id} format={/^e\d[ADR]$/.test(id) && inTime(id.slice(0, 2)) ? syncName : undefined} />)}</div>
               </>}
             </div>
           )}

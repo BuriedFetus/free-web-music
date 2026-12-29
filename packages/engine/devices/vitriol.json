@@ -308,13 +308,13 @@
     },
     {
       "id": "l1y",
-      "label": "LFO 1 clock",
+      "label": "LFO 1 tempo",
       "section": "lfo1",
       "type": "enum",
       "default": 1,
       "options": [
-        "Free",
-        "In time"
+        "Hz",
+        "Sync"
       ]
     },
     {
@@ -336,12 +336,12 @@
     },
     {
       "id": "l1m",
-      "label": "LFO 1 start",
+      "label": "LFO 1 trigger",
       "section": "lfo1",
       "type": "enum",
       "default": 0,
       "options": [
-        "Runs on",
+        "Free run",
         "Each note"
       ]
     },
@@ -373,13 +373,13 @@
     },
     {
       "id": "l2y",
-      "label": "LFO 2 clock",
+      "label": "LFO 2 tempo",
       "section": "lfo2",
       "type": "enum",
       "default": 0,
       "options": [
-        "Free",
-        "In time"
+        "Hz",
+        "Sync"
       ]
     },
     {
@@ -401,12 +401,12 @@
     },
     {
       "id": "l2m",
-      "label": "LFO 2 start",
+      "label": "LFO 2 trigger",
       "section": "lfo2",
       "type": "enum",
       "default": 0,
       "options": [
-        "Runs on",
+        "Free run",
         "Each note"
       ]
     }

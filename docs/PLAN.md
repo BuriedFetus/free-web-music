@@ -58,7 +58,7 @@ What the user wants:
 - Note editing: pitch, start, **length**, velocity; draw/move/resize/delete; keyboard nudging.
 - **Live recording** from keys (quantised to steps), overdub while **looping**.
 - **Automation**: per-step parameter lanes, drawn by hand or recorded from knob moves during Rec.
-- LFO modes per modulator: **Free** (runs freely), **Retrig** (restarts per note), **Poly** (one per voice).
+- Every envelope and LFO asks the same two questions (decided 2026-12-29, UI rule 10): **Trigger** (Each note / Free run) and **Tempo** (Hz or Seconds / Sync).
 
 ## Effects & routing
 - Effects (**reverb, delay**, chorus, EQ, compressor, distortion…) are devices of kind `effect`, in the same library.

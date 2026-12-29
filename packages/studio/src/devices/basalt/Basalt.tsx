@@ -18,9 +18,8 @@ import { BASALT_PRESETS } from './presets';
 
 const SRC_LABEL: Partial<Record<ModSourceId, string>> = { lfo: 'LFO 1', amp: 'Amp env', filt: 'Filter env' };
 const LFO_HINT = [
-  'Free: runs on its own, ignores notes',
-  'Retrig: restarts at every new note',
-  'Poly: one LFO per voice, each starts with its note',
+  'Free run: runs on its own, ignores notes',
+  'Each note: restarts at every new note',
 ];
 
 /** The notes of the open pattern: the very ones the Piano roll shows, never a second sequencer. Each change can be undone. */
@@ -258,9 +257,10 @@ export function Basalt({ store, host, slot, computerKeys = true, user = { name: 
             ))}
           </div>
           <div className="fwm-seg">
-            {['Free', 'Retrig', 'Poly'].map((label, i) => (
-              <span key={label} className="fwm-segtip" data-tip={label} data-tip-more={LFO_HINT[i].replace(/^\w+: /, '')}>
-                <P.Button variant="seg" label={label} pressed={lfoMode === i} onPress={() => store.setParam('lmode', i)} />
+            {/* a song may still hold Poly (one LFO per voice): with one voice that is Each note */}
+            {([['Each note', 1], ['Free run', 0]] as const).map(([label, i]) => (
+              <span key={label} className="fwm-segtip" data-tip={label} data-tip-more={LFO_HINT[i].replace(/^[^:]+: /, '')}>
+                <P.Button variant="seg" label={label} pressed={i === 0 ? lfoMode === 0 : lfoMode > 0} onPress={() => store.setParam('lmode', i)} />
               </span>
             ))}
           </div>

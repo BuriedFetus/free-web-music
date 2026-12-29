@@ -36,6 +36,9 @@ these, everywhere, not only where a note was pinned. The user is QA: propose, sc
 9. **What opens, shows it.** A thing you can click for more says so: ⋯ on it when you point at it (always, faintly, on a
    touch screen). A tooltip that says "click" is not enough. And a setting sits where people look for it: how the plants
    sound is on the plants' shelf, not behind the moon.
+10. **One set of words for what moves by itself.** Every envelope and LFO asks the same two questions, in this order:
+   **Trigger**: Each note | Free run · **Tempo**: Hz (an envelope: Seconds) | Sync. Never Retrig, Runs on, In time or Clock.
+   Faces use `devices/Choices.tsx`; a test reads every manifest.
 
 Words: the **badge** is the floating corner of a panel (👁 view, instrument icon, people). The **options zone**
 is an instrument's row of option icons (Geode's dock).

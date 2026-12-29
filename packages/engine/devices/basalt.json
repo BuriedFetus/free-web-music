@@ -25,7 +25,7 @@
     { "id": "filt.S", "label": "Sustain",  "section": "filt", "type": "float", "default": 0.2,  "unit": "%",  "map": "lin", "min": 0, "max": 100, "mod": true },
     { "id": "filt.R", "label": "Release",  "section": "filt", "type": "float", "default": 0.25, "unit": "ms", "map": "exp", "min": 5, "max": 10000, "mod": true },
     { "id": "lwave",  "label": "LFO wave", "section": "lfo",  "type": "enum", "options": ["Sine", "Triangle", "Square", "Sample and hold"], "default": 0 },
-    { "id": "lmode",  "label": "LFO mode", "section": "lfo",  "type": "enum", "options": ["Free", "Retrig", "Poly"], "default": 0 },
+    { "id": "lmode",  "label": "LFO 1 trigger", "section": "lfo",  "type": "enum", "options": ["Free run", "Each note", "Poly"], "default": 0 },
     { "id": "lrate",  "label": "Rate",     "section": "lfo",  "type": "float", "default": 0.45, "unit": "Hz", "map": "exp", "min": 0.1, "max": 20, "mod": true },
     { "id": "lamt",   "label": "Amount",   "section": "lfo",  "type": "float", "default": 0.6,  "unit": "%",  "map": "lin", "min": 0, "max": 100, "mod": true }
   ],

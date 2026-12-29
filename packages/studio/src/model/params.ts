@@ -70,3 +70,8 @@ export function formatParam(spec: ParamSpec, v: number): string {
       return spec.max === 100 ? Math.round(x) + '%' : x.toFixed(2);
   }
 }
+
+/** Note lengths of a synced time, short to long: [name, beats] (the engine's SYNC_BEATS, dsp/song_lfo.rs). */
+export const SYNC_LENGTHS: [string, number][] = [['1/64', 1 / 16], ['1/32', 1 / 8], ['1/16', 1 / 4], ['1/8', 1 / 2], ['1/4', 1], ['1/2', 2], ['1 bar', 4], ['2 bars', 8], ['4 bars', 16], ['8 bars', 32], ['16 bars', 64]];
+/** The note length a synced time's stored value (0..1) means. */
+export const syncName = (v: number) => SYNC_LENGTHS[Math.round(Math.max(0, Math.min(1, v)) * (SYNC_LENGTHS.length - 1))][0];
