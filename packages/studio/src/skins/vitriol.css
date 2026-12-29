@@ -1,0 +1,18 @@
+/* Vitriol: a laboratory at night. A black-violet case around it; the laboratory's own colours are the
+   --dev-vitriol-* tokens (device-base.css). */
+:where(.vitriol, [data-device="vitriol"]) {
+  --dev-case: #130d1a;
+  --dev-case2: #07040a;
+  --dev-edge: #33234a;
+  --dev-silk: #d8cbe8;
+  --dev-acc: #e2ff3d;
+  --dev-lcd: #07040a;
+  --dev-lcdink: #e2ff3d;
+  --dev-btn: #251a33;
+  --dev-btn2: #140d1d;
+  --dev-btnink: #f8f2ff;
+  --dev-btnedge: #000;
+  --dev-sec: rgba(226, 255, 61, .06);
+  --dev-cap: #44315c;
+  --dev-capd: #160e20;
+}

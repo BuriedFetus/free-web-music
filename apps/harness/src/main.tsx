@@ -1,6 +1,6 @@
 // Dev harness: plays the part of the host app.
 //   /             the studio, synced between tabs (open a second tab = a second person)
-//   /?basalt      Phase 1 view: Basalt alone (?opal, ?quartz, ?geode, ?vabeer, ?snap: those alone)
+//   /?basalt      Phase 1 view: Basalt alone (?opal, ?quartz, ?geode, ?vabeer, ?snap, ?vitriol: those alone)
 //   ?selftest     plays a note and POSTs what the engine produced to ./log (headless checks)
 import { StrictMode, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -10,9 +10,10 @@ import quartzManifest from '@fwm/engine/devices/quartz.json';
 import geodeManifest from '@fwm/engine/devices/geode.json';
 import vabeerManifest from '@fwm/engine/devices/vabeer.json';
 import snapManifest from '@fwm/engine/devices/snap.json';
+import vitriolManifest from '@fwm/engine/devices/vitriol.json';
 import flintManifest from '@fwm/engine/devices/flint.json';
 import type { DeviceManifest, Engine } from '@fwm/engine';
-import { Basalt, BASALT_PRESETS, Geode, GEODE_PRESETS, VaBeer, VABEER_PRESETS, Snap, SNAP_PRESETS, Opal, OPAL_PRESETS, Quartz, QUARTZ_PRESETS, FLINT_KITS, EngineProvider, Project, Studio, ThemeRoot, createDeviceStore, useEngine } from '@fwm/studio';
+import { Basalt, BASALT_PRESETS, Geode, GEODE_PRESETS, VaBeer, VABEER_PRESETS, Snap, SNAP_PRESETS, Vitriol, VITRIOL_PRESETS, Opal, OPAL_PRESETS, Quartz, QUARTZ_PRESETS, FLINT_KITS, EngineProvider, Project, Studio, ThemeRoot, createDeviceStore, useEngine } from '@fwm/studio';
 import '@fwm/studio/skins/host-examples.css';
 import { localSongs } from './songStore';
 import { connectTabs, relayInfo, tabUser } from './tabSync';
@@ -38,7 +39,7 @@ function SkinButtons({ skin, setSkin }: { skin: string; setSkin(s: string): void
 }
 
 // ---------- the studio, as the friend's app would mount it ----------
-const session = params.has('basalt') || params.has('opal') || params.has('quartz') || params.has('geode') || params.has('vabeer') || params.has('snap') ? null : connectTabs('fwm-demo' + (params.get('room') ?? ''));
+const session = params.has('basalt') || params.has('opal') || params.has('quartz') || params.has('geode') || params.has('vabeer') || params.has('snap') || params.has('vitriol') ? null : connectTabs('fwm-demo' + (params.get('room') ?? ''));
 const engineRef: { current: Engine | null } = { current: null };
 const me = tabUser(params.has('newuser'));
 
@@ -199,13 +200,14 @@ function BasaltPage() {
   const geodeStore = useMemo(() => createDeviceStore(geodeManifest as unknown as DeviceManifest, GEODE_PRESETS[0]), []);
   const vabeerStore = useMemo(() => createDeviceStore(vabeerManifest as unknown as DeviceManifest, VABEER_PRESETS[0]), []);
   const snapStore = useMemo(() => createDeviceStore(snapManifest as unknown as DeviceManifest, SNAP_PRESETS[0]), []);
+  const vitriolStore = useMemo(() => createDeviceStore(vitriolManifest as unknown as DeviceManifest, VITRIOL_PRESETS[0]), []);
   return (
     <EngineProvider>
       <div className="h-page" data-fwm-theme={skin || undefined}>
         <ThemeRoot>
           <header className="h-top">
             <div>
-              <h1>{params.has('snap') ? 'SNAP' : params.has('vabeer') ? 'VA_BEER' : params.has('geode') ? 'Geode' : params.has('quartz') ? 'Quartz' : params.has('opal') ? 'Opal' : 'Basalt'} · harness</h1>
+              <h1>{params.has('vitriol') ? 'Vitriol' : params.has('snap') ? 'SNAP' : params.has('vabeer') ? 'VA_BEER' : params.has('geode') ? 'Geode' : params.has('quartz') ? 'Quartz' : params.has('opal') ? 'Opal' : 'Basalt'} · harness</h1>
               <p>Phase 1 view. Play with A W S E D F T G Y H U J K O L P ; (Z / X = octave), or the keys.</p>
             </div>
             <div className="h-tools">
@@ -213,7 +215,7 @@ function BasaltPage() {
               <SkinButtons skin={skin} setSkin={setSkin} />
             </div>
           </header>
-          {params.has('snap') ? <Snap store={snapStore} slot={0} /> : params.has('vabeer') ? <VaBeer store={vabeerStore} slot={0} /> : params.has('geode') ? <Geode store={geodeStore} slot={0} /> : params.has('quartz') ? <Quartz store={quartzStore} slot={0} /> : params.has('opal') ? <Opal store={opalStore} slot={0} /> : <Basalt store={store} slot={0} />}
+          {params.has('vitriol') ? <Vitriol store={vitriolStore} slot={0} /> : params.has('snap') ? <Snap store={snapStore} slot={0} /> : params.has('vabeer') ? <VaBeer store={vabeerStore} slot={0} /> : params.has('geode') ? <Geode store={geodeStore} slot={0} /> : params.has('quartz') ? <Quartz store={quartzStore} slot={0} /> : params.has('opal') ? <Opal store={opalStore} slot={0} /> : <Basalt store={store} slot={0} />}
           {params.has('selftest') && <SelfTest />}
         </ThemeRoot>
       </div>
@@ -221,4 +223,4 @@ function BasaltPage() {
   );
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode>{params.has('basalt') || params.has('opal') || params.has('quartz') || params.has('geode') || params.has('vabeer') || params.has('snap') ? <BasaltPage /> : <StudioPage />}</StrictMode>);
+createRoot(document.getElementById('root')!).render(<StrictMode>{params.has('basalt') || params.has('opal') || params.has('quartz') || params.has('geode') || params.has('vabeer') || params.has('snap') || params.has('vitriol') ? <BasaltPage /> : <StudioPage />}</StrictMode>);

@@ -148,6 +148,10 @@ const DEV_TOKENS: [string, string][] = [
   ['--dev-snap-trap, --dev-snap-jaw, --dev-snap-tooth, --dev-snap-pitcher, --dev-snap-vine, --dev-snap-leaf', 'SNAP: flytraps, a plant that plays, teeth, pitchers, vines, leaves'],
   ['--dev-snap-moon, --dev-snap-mush, --dev-snap-spore, --dev-snap-fog, --dev-snap-fly, --dev-snap-lamp, --dev-snap-beer, --dev-snap-slug, --dev-snap-jar, --dev-snap-moth, --dev-snap-water, --dev-snap-dew, --dev-snap-stone, --dev-snap-snail, --dev-snap-cricket', 'SNAP: moon, mushrooms, puffball, fog, firefly, heat lamp, beer saucer, slugs, seed jar, moth, rain and bucket, sundew, well, snails, crickets'],
   ['--dev-snap-panel, --dev-snap-edge, --dev-snap-hi', 'SNAP: the dock and small settings, their edges, a switch that is on'],
+  ['--dev-vitriol-bg, --dev-vitriol-line, --dev-vitriol-ink, --dev-vitriol-mute, --dev-vitriol-glass', 'Vitriol: the night, icons, text, quiet text, glass and bench'],
+  ['--dev-vitriol-acid, --dev-vitriol-accent, --dev-vitriol-slide, --dev-vitriol-toad, --dev-vitriol-mouth, --dev-vitriol-eye', 'Vitriol: the acid (notes), accents, slides, the toad, its mouth, its eyes'],
+  ['--dev-vitriol-flame, --dev-vitriol-spark, --dev-vitriol-scope, --dev-vitriol-clock, --dev-vitriol-duct, --dev-vitriol-fly', 'Vitriol: burner (dirt), coil (accent), scope (wave), pendulum (echo), drain (reverb), flies (LFOs)'],
+  ['--dev-vitriol-panel, --dev-vitriol-edge, --dev-vitriol-hi', 'Vitriol: the dock and small settings, their edges, a switch that is on'],
 ];
 const AREAS: [string, string][] = [
   ['&', 'the studio root: set tokens here'],

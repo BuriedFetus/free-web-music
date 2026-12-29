@@ -6,6 +6,7 @@
 //
 // The scene draws in its own 1600 × 900 pixels; the core scales the face (contract G1) and the pointer is read in
 // those pixels (G7). Colours are the --dev-vabeer-* tokens (skins/vabeer.css), the font is --fwm-font-ui (N6).
+import { SYNC_LENGTHS } from '../../model/params';
 import { createScene, moreDots, noHover } from '../../primitives/scene';
 import { pointerSpace } from '../../primitives/space';
 import type { Bar, BarIO } from './bar-types';
@@ -146,8 +147,8 @@ const MODS = [
 const MOD = Object.fromEntries(MODS.map((m) => [m.id, m]));
 const MOD_SIDES = [['e3', 'e2', 'e1'], ['l1', 'l2', 'l3']]; // nearest the meters first: reads ENV 1, ENV 2, ENV 3 | LFO 1, LFO 2, LFO 3
 const LFO_SHAPES = ['Sine', 'Triangle', 'Square', 'Saw', 'Random'];
-// the sync choices, short to long: [name, beats]. 1/1 = a bar of 4 beats
-const SYNC_DIV = [['1/64', 1 / 16], ['1/32', 1 / 8], ['1/16', 1 / 4], ['1/8', 1 / 2], ['1/4', 1], ['1/2', 2], ['1/1', 4], ['8 beats', 8], ['16 beats', 16], ['32 beats', 32], ['64 beats', 64]];
+// the sync choices, short to long: [name, beats]
+const SYNC_DIV = SYNC_LENGTHS;
 const ND = SYNC_DIV.length;
 /** A value written on the board, on a dark tag so it reads over the lines. */
 function valTag(text, x, y, col) {
@@ -228,7 +229,7 @@ function drawMods() {
     neon(col, 1.4, 6, 0.75); line(pts); plain();
     neon(col, sel ? 2.6 : 1.8, sel ? 16 : 10, 1); rr(b.x, b.y, b.w, b.h, 6); ctx.stroke(); plain();
     label(m.name, b.x + 8, b.y + 16, col, 'left');
-    ctx.save(); ctx.font = `500 10px ${FONT}`; ctx.textAlign = 'right'; ctx.fillStyle = C.mute; ctx.fillText(((S[m.id + 'm'] ? 'free' : 'retrig') + (S[m.id + 'y'] ? ' · sync' : '')).toUpperCase(), b.x + b.w - 8, b.y + 15); ctx.restore(); });
+    ctx.save(); ctx.font = `500 10px ${FONT}`; ctx.textAlign = 'right'; ctx.fillStyle = C.mute; ctx.fillText(((S[m.id + 'm'] ? 'free run' : 'each note') + (S[m.id + 'y'] ? ' · sync' : '')).toUpperCase(), b.x + b.w - 8, b.y + 15); ctx.restore(); });
     spots['box' + m.id] = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
     hits.push({ x: b.x, y: b.y, w: b.w, h: b.h, cursor: 'grab', modSrc: m.id, targets: modTargets(m),
       tip: `${m.name}|Hold and drop it on anything you drag in the bar: that thing moves with it · click: its settings on the board`,
@@ -277,19 +278,19 @@ function drawRouteIcons() {
     }
   }
 }
-/** The board for a box: the shape, its handles, and the two switches (Retrig / Free, Hz / Sync). */
+/** The board for a box: the shape, its handles, and the two switches (Trigger: each note / free run, Tempo: Hz / sync). */
 function drawModSwitches(m) {
   const B = BOARD, col = C[m.col];
   const sw = (y, key, a, b, tipA, tipB) => {
-    const x = B.x + B.w - 132, w = 120, h = 22, on = S[key] ? 1 : 0;
+    const x = B.x + B.w - 178, h = 22, on = S[key] ? 1 : 0;
     for (const k of [0, 1]) {
-      const bx = x + k * w / 2; rr(bx, y, w / 2, h, 6); ctx.fillStyle = on === k ? C.uiHi : C.bg; ctx.fill(); neon(on === k ? col : C.mute, 1.4, on === k ? 8 : 0, on === k ? 1 : 0.6); ctx.stroke(); plain();
-      label(k ? b : a, bx + w / 4, y + 15, on === k ? col : C.mute);
-      hits.push({ x: bx, y, w: w / 2, h, cursor: 'pointer', tip: `${m.name}: ${k ? b : a}|${k ? tipB : tipA}`, click: () => { S[key] = k; } });
+      const bx = x + k * 90, w = k ? 78 : 90; rr(bx, y, w, h, 6); ctx.fillStyle = on === k ? C.uiHi : C.bg; ctx.fill(); neon(on === k ? col : C.mute, 1.4, on === k ? 8 : 0, on === k ? 1 : 0.6); ctx.stroke(); plain();
+      label(k ? b : a, bx + w / 2, y + 15, on === k ? col : C.mute);
+      hits.push({ x: bx, y, w, h, cursor: 'pointer', tip: `${m.name} ${key.endsWith('m') ? 'trigger' : 'tempo'}: ${k ? b : a}|${k ? tipB : tipA}`, click: () => { S[key] = k; } });
     }
   };
-  sw(B.y + 12, m.id + 'm', 'retrig', 'free', m.kind === 'env' ? 'Starts again on every note, lets go when all keys are up' : 'The wave starts again on every note', m.kind === 'env' ? 'Loops on its own: attack, decay, release, again' : 'The wave runs on, whatever you play');
-  sw(B.y + 40, m.id + 'y', m.kind === 'env' ? 'sec' : 'hz', 'sync', m.kind === 'env' ? 'Times in seconds' : 'Speed in Hz', m.kind === 'env' ? 'Times snap to the song’s beats' : 'Speed follows the song: 4 bars … 1/16');
+  sw(B.y + 12, m.id + 'm', 'each note', 'free run', m.kind === 'env' ? 'Starts again on every note, lets go when all keys are up' : 'The wave starts again on every note', m.kind === 'env' ? 'Loops on its own: attack, decay, release, again' : 'The wave runs on, whatever you play');
+  sw(B.y + 40, m.id + 'y', m.kind === 'env' ? 'sec' : 'hz', 'sync', m.kind === 'env' ? 'Times in seconds' : 'Speed in Hz', m.kind === 'env' ? 'Times snap to the song’s beats' : 'Speed follows the song: 16 bars … 1/64');
 }
 function drawLfoBoard(m) {
   const B = BOARD, col = C[m.col], ix = B.x + 30, wv = B.w - 60, half = (B.h - 92) / 2, base = B.y + B.h - 30 - half, amp = half * S[m.id + 'L'];
@@ -396,7 +397,7 @@ function drawBoard() {
   if (bt >= 4) { // a box's envelope: each time written by its dot, so a synced length is always in sight
     const tl = (x, y, k) => valTag(tsec(p + k), clamp(x, B.x + 34, B.x + B.w - 34), clamp(y, B.y + 70, B.y + B.h - 30), col);
     tl(pa[0], pa[1] - 16, 'A'); tl(pd[0] + 4, pd[1] - 16, 'D'); tl(pr[0], pr[1] - 18, 'R'); }
-  if (mod) { label(mod.name + (S[p + 'm'] ? ' · loops' : ' · every note'), B.x + 30, B.y + B.h - 8, col, 'left'); drawModSwitches(mod); }
+  if (mod) { label(mod.name + (S[p + 'm'] ? ' · free run' : ' · each note'), B.x + 30, B.y + B.h - 8, col, 'left'); drawModSwitches(mod); }
 }
 
 /* ---------- the lamp: LFO 1 (global) ---------- */

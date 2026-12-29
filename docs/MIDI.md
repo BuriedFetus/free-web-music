@@ -180,7 +180,7 @@ Presets (Program Change): 0 Lava Bass · 1 Rubber Sub · 2 Acid Rock · 3 Pluck 
 | 16 | 16 | `filt.S` | Sustain | filt | 0 to 100 % | 26 |
 | 17 | 17 | `filt.R` | Release | filt | 5 to 10000 ms (exp) | 32 |
 | 18 | 18 | `lwave` | LFO wave | lfo | 16 = Sine, 48 = Triangle, 80 = Square, 112 = Sample and hold | 16 |
-| 19 | 19 | `lmode` | LFO mode | lfo | 21 = Free, 64 = Retrig, 106 = Poly | 21 |
+| 19 | 19 | `lmode` | LFO 1 trigger | lfo | 21 = Free run, 64 = Each note, 106 = Poly | 21 |
 | 20 | 20 | `lrate` | Rate | lfo | 0.1 to 20 Hz (exp) | 58 |
 | 21 | 21 | `lamt` | Amount | lfo | 0 to 100 % | 77 |
 
@@ -420,37 +420,37 @@ Presets (Program Change): 0 Golden hour · 1 Stout bass · 2 IPA sync lead · 3 
 | 63 | 60 | `e1S` | ENV 1: sustain | mods | 0 to 1 % | 64 |
 | 65 | 61 | `e1R` | ENV 1: release | mods | 0.01 to 16 s (exp) | 71 |
 | 66 | 62 | `e1L` | ENV 1: level | mods | 0 to 1 % | 127 |
-| 67 | 63 | `e1m` | ENV 1: run | mods | 32 = Retrig, 96 = Free | 32 |
-| 68 | 64 | `e1y` | ENV 1: time | mods | 32 = Seconds, 96 = Sync | 32 |
+| 67 | 63 | `e1m` | ENV 1 trigger | mods | 32 = Each note, 96 = Free run | 32 |
+| 68 | 64 | `e1y` | ENV 1 tempo | mods | 32 = Seconds, 96 = Sync | 32 |
 | 69 | 65 | `e2A` | ENV 2: attack | mods | 0.001 to 16 s (exp) | 52 |
 | 70 | 66 | `e2D` | ENV 2: decay | mods | 0.01 to 16 s (exp) | 68 |
 | 76 | 67 | `e2S` | ENV 2: sustain | mods | 0 to 1 % | 64 |
 | 77 | 68 | `e2R` | ENV 2: release | mods | 0.01 to 16 s (exp) | 71 |
 | 78 | 69 | `e2L` | ENV 2: level | mods | 0 to 1 % | 127 |
-| 80 | 70 | `e2m` | ENV 2: run | mods | 32 = Retrig, 96 = Free | 32 |
-| 81 | 71 | `e2y` | ENV 2: time | mods | 32 = Seconds, 96 = Sync | 32 |
+| 80 | 70 | `e2m` | ENV 2 trigger | mods | 32 = Each note, 96 = Free run | 32 |
+| 81 | 71 | `e2y` | ENV 2 tempo | mods | 32 = Seconds, 96 = Sync | 32 |
 | 82 | 72 | `e3A` | ENV 3: attack | mods | 0.001 to 16 s (exp) | 52 |
 | 83 | 73 | `e3D` | ENV 3: decay | mods | 0.01 to 16 s (exp) | 68 |
 | 84 | 74 | `e3S` | ENV 3: sustain | mods | 0 to 1 % | 64 |
 | 85 | 75 | `e3R` | ENV 3: release | mods | 0.01 to 16 s (exp) | 71 |
 | 86 | 76 | `e3L` | ENV 3: level | mods | 0 to 1 % | 127 |
-| 87 | 77 | `e3m` | ENV 3: run | mods | 32 = Retrig, 96 = Free | 32 |
-| 88 | 78 | `e3y` | ENV 3: time | mods | 32 = Seconds, 96 = Sync | 32 |
+| 87 | 77 | `e3m` | ENV 3 trigger | mods | 32 = Each note, 96 = Free run | 32 |
+| 88 | 78 | `e3y` | ENV 3 tempo | mods | 32 = Seconds, 96 = Sync | 32 |
 | 89 | 79 | `l1r` | LFO 1: speed | mods | 0 to 1 % | 58 |
 | 90 | 80 | `l1s` | LFO 1: shape | mods | 12 = Sine, 38 = Triangle, 64 = Square, 89 = Saw, 115 = Random | 12 |
 | 92 | 81 | `l1L` | LFO 1: level | mods | 0 to 1 % | 127 |
-| 93 | 82 | `l1m` | LFO 1: run | mods | 32 = Retrig, 96 = Free | 96 |
-| 95 | 83 | `l1y` | LFO 1: speed in | mods | 32 = Hz, 96 = Sync | 32 |
+| 93 | 82 | `l1m` | LFO 1 trigger | mods | 32 = Each note, 96 = Free run | 96 |
+| 95 | 83 | `l1y` | LFO 1 tempo | mods | 32 = Hz, 96 = Sync | 32 |
 | 102 | 84 | `l2r` | LFO 2: speed | mods | 0 to 1 % | 38 |
 | 103 | 85 | `l2s` | LFO 2: shape | mods | 12 = Sine, 38 = Triangle, 64 = Square, 89 = Saw, 115 = Random | 38 |
 | 104 | 86 | `l2L` | LFO 2: level | mods | 0 to 1 % | 127 |
-| 105 | 87 | `l2m` | LFO 2: run | mods | 32 = Retrig, 96 = Free | 96 |
-| 106 | 88 | `l2y` | LFO 2: speed in | mods | 32 = Hz, 96 = Sync | 32 |
+| 105 | 87 | `l2m` | LFO 2 trigger | mods | 32 = Each note, 96 = Free run | 96 |
+| 106 | 88 | `l2y` | LFO 2 tempo | mods | 32 = Hz, 96 = Sync | 32 |
 | 107 | 89 | `l3r` | LFO 3: speed | mods | 0 to 1 % | 77 |
 | 108 | 90 | `l3s` | LFO 3: shape | mods | 12 = Sine, 38 = Triangle, 64 = Square, 89 = Saw, 115 = Random | 64 |
 | 109 | 91 | `l3L` | LFO 3: level | mods | 0 to 1 % | 127 |
-| 110 | 92 | `l3m` | LFO 3: run | mods | 32 = Retrig, 96 = Free | 96 |
-| 111 | 93 | `l3y` | LFO 3: speed in | mods | 32 = Hz, 96 = Sync | 32 |
+| 110 | 92 | `l3m` | LFO 3 trigger | mods | 32 = Each note, 96 = Free run | 96 |
+| 111 | 93 | `l3y` | LFO 3 tempo | mods | 32 = Hz, 96 = Sync | 32 |
 | 112 | 94 | `swayHz` | Sway speed | back | 0.05 to 4 Hz (exp) | 72 |
 | 113 | 95 | `drive` | Filter drive | back | 0 to 1 % | 19 |
 | 114 | 96 | `keytrack` | Key tracking | back | 0 to 1 % | 64 |
@@ -564,7 +564,7 @@ Presets (Program Change): 0 Basement · 1 Chrome · 2 Static · 3 Dusty · 4 Fou
 
 ### 7. SNAP (`snap`)
 
-66 parameters. 
+68 parameters. 
 Presets (Program Change): 0 Midnight snap · 1 Slug trap keys · 2 Spore choir · 3 Moon moss · 4 Rotten stabs · 5 Firefly arp · 6 Glass pitcher · 7 Tine garden · 8 Midnight bells · 9 Carnivore · 10 Dew strings · 11 One finger, late · 12 Moth harp · 13 Rain on the roof · 14 Down the well · 15 Cricket choir · 16 Snail trail
 
 | CC | NRPN | id | Name | Section | Values | Default CC |
@@ -617,21 +617,61 @@ Presets (Program Change): 0 Midnight snap · 1 Slug trap keys · 2 Spore choir �
 | 48 | 45 | `wpre` | Depth | well | 2 to 100 ms (exp) | 45 |
 | 49 | 46 | `l1w` | LFO 1 shape | lfo1 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
 | 50 | 47 | `l1r` | LFO 1 speed | lfo1 | 0.05 to 20 Hz (exp) | 58 |
-| 51 | 48 | `l1y` | LFO 1 clock | lfo1 | 32 = Free, 96 = In time | 32 |
+| 51 | 48 | `l1y` | LFO 1 tempo | lfo1 | 32 = Hz, 96 = Sync | 32 |
 | 52 | 49 | `l1d` | LFO 1 length | lfo1 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 40 |
-| 53 | 50 | `l1m` | LFO 1 start | lfo1 | 32 = Runs on, 96 = Each note | 32 |
+| 53 | 50 | `l1m` | LFO 1 trigger | lfo1 | 32 = Free run, 96 = Each note | 32 |
 | 54 | 51 | `l2w` | LFO 2 shape | lfo2 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
 | 55 | 52 | `l2r` | LFO 2 speed | lfo2 | 0.05 to 20 Hz (exp) | 38 |
-| 56 | 53 | `l2y` | LFO 2 clock | lfo2 | 32 = Free, 96 = In time | 32 |
+| 56 | 53 | `l2y` | LFO 2 tempo | lfo2 | 32 = Hz, 96 = Sync | 32 |
 | 57 | 54 | `l2d` | LFO 2 length | lfo2 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 72 |
-| 58 | 55 | `l2m` | LFO 2 start | lfo2 | 32 = Runs on, 96 = Each note | 32 |
+| 58 | 55 | `l2m` | LFO 2 trigger | lfo2 | 32 = Free run, 96 = Each note | 32 |
 | 59 | 56 | `e1A` | ENV 1 attack | env1 | 1 to 5000 ms (exp) | 13 |
 | 60 | 57 | `e1D` | ENV 1 decay | env1 | 20 to 8000 ms (exp) | 70 |
 | 61 | 58 | `e1S` | ENV 1 sustain | env1 | 0 to 100 % | 0 |
 | 62 | 59 | `e1R` | ENV 1 release | env1 | 20 to 8000 ms (exp) | 58 |
-| 63 | 60 | `e1m` | ENV 1 start | env1 | 32 = Each note, 96 = First note | 32 |
+| 63 | 60 | `e1m` | ENV 1 trigger | env1 | 32 = Each note, 96 = Free run | 32 |
 | 65 | 61 | `e2A` | ENV 2 attack | env2 | 1 to 5000 ms (exp) | 89 |
 | 66 | 62 | `e2D` | ENV 2 decay | env2 | 20 to 8000 ms (exp) | 70 |
 | 67 | 63 | `e2S` | ENV 2 sustain | env2 | 0 to 100 % | 89 |
 | 68 | 64 | `e2R` | ENV 2 release | env2 | 20 to 8000 ms (exp) | 58 |
-| 69 | 65 | `e2m` | ENV 2 start | env2 | 32 = Each note, 96 = First note | 32 |
+| 69 | 65 | `e2m` | ENV 2 trigger | env2 | 32 = Each note, 96 = Free run | 32 |
+| 70 | 66 | `e1y` | ENV 1 tempo | env1 | 32 = Seconds, 96 = Sync | 32 |
+| 76 | 67 | `e2y` | ENV 2 tempo | env2 | 32 = Seconds, 96 = Sync | 32 |
+
+### 8. Vitriol (`vitriol`)
+
+30 parameters. 
+Presets (Program Change): 0 Toad juice · 1 Midnight squelch · 2 Rubber belly · 3 Square swamp · 4 Burnt acid · 5 Warehouse, 4 am · 6 Slow tide · 7 Lullaby for a toad · 8 Folded glass · 9 Dry heave · 10 Deep drain · 11 Bubble bath
+
+| CC | NRPN | id | Name | Section | Values | Default CC |
+|---|---|---|---|---|---|---|
+| 2 | 0 | `wave` | Saw → square | osc | 0 to 100 % | 0 |
+| 4 | 1 | `tune` | Tune | osc | -12 to 12 st | 64 |
+| 8 | 2 | `sub` | Sub | osc | 0 to 100 % | 0 |
+| 74 | 3 | `cut` | Cutoff | filter | 80 to 5000 Hz (exp) | 45 |
+| 71 | 4 | `res` | Reso | filter | 0 to 100 % | 89 |
+| 9 | 5 | `env` | Env mod | filter | 0 to 100 % | 70 |
+| 75 | 6 | `dec` | Decay | filter | 60 to 3000 ms (exp) | 51 |
+| 12 | 7 | `track` | Key tracking | filter | 0 to 100 % | 0 |
+| 13 | 8 | `acc` | Accent | line | 0 to 100 % | 77 |
+| 14 | 9 | `slide` | Slide time | line | 10 to 500 ms (exp) | 59 |
+| 15 | 10 | `adec` | Note fade | line | 150 to 8000 ms (exp) | 96 |
+| 16 | 11 | `burn` | Drive | burner | 0 to 100 % | 26 |
+| 17 | 12 | `kind` | Kind | burner | 21 = Warm, 64 = Fuzz, 106 = Fold | 21 |
+| 18 | 13 | `btone` | Tone | burner | 0 to 100 % | 89 |
+| 19 | 14 | `echo` | Echo | air | 0 to 100 % | 19 |
+| 20 | 15 | `etime` | Echo time | air | 9 = 1/16, 27 = 1/8 T, 45 = 1/8, 64 = 1/8 ., 82 = 1/4, 100 = 1/4 ., 118 = 1/2 | 64 |
+| 21 | 16 | `efb` | Repeats | air | 0 to 100 % | 51 |
+| 22 | 17 | `duct` | Reverb | air | 0 to 100 % | 10 |
+| 23 | 18 | `dsize` | Size | air | 300 to 8000 ms (exp) | 58 |
+| 3 | 19 | `lvl` | Level | out | 0 to 100 % | 89 |
+| 24 | 20 | `l1w` | LFO 1 shape | lfo1 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
+| 25 | 21 | `l1r` | LFO 1 speed | lfo1 | 0.05 to 20 Hz (exp) | 38 |
+| 26 | 22 | `l1y` | LFO 1 tempo | lfo1 | 32 = Hz, 96 = Sync | 96 |
+| 27 | 23 | `l1d` | LFO 1 length | lfo1 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 8 |
+| 28 | 24 | `l1m` | LFO 1 trigger | lfo1 | 32 = Free run, 96 = Each note | 32 |
+| 29 | 25 | `l2w` | LFO 2 shape | lfo2 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
+| 30 | 26 | `l2r` | LFO 2 speed | lfo2 | 0.05 to 20 Hz (exp) | 70 |
+| 31 | 27 | `l2y` | LFO 2 tempo | lfo2 | 32 = Hz, 96 = Sync | 32 |
+| 33 | 28 | `l2d` | LFO 2 length | lfo2 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 72 |
+| 34 | 29 | `l2m` | LFO 2 trigger | lfo2 | 32 = Free run, 96 = Each note | 32 |

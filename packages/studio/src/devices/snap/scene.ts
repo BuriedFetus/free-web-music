@@ -3,12 +3,12 @@
 // opens its small settings (Snap.tsx; the thing under the pointer shows ⋯), the plants play. The four bugs at the bottom
 // are the envelopes (snails) and LFOs (crickets): dropped on a thing they move it, as VA_BEER's boxes do (the store's routes). The core draws the loop (`createScene`, contract G11): what
 // stands still is kept as a picture, and lines glow by a wide faint stroke under the thin one (no shadowBlur).
-import { createScene, moreDots, noHover } from '../../primitives/scene';
+import { clamp, createPens, TAU, type Box, type RGB } from '../../primitives/pens';
+import { createScene, moreDots, noHover, type Scene } from '../../primitives/scene';
 import { pointerSpace } from '../../primitives/space';
 import { vines, vinesOf } from './presets';
 
 export const W = 1600, H = 900;
-export interface Box { x: number; y: number; w: number; h: number }
 export type Bug = 'e1' | 'e2' | 'l1' | 'l2';
 export const BUGS: Bug[] = ['e1', 'e2', 'l1', 'l2'];
 export type Detail = Bug | 'plants' | 'well' | 'glow' | 'vines' | 'heat' | 'spores' | 'beer' | 'drip' | 'bloom' | 'arp';
@@ -47,9 +47,7 @@ export interface Garden {
   destroy(): void;
 }
 
-type RGB = [number, number, number];
 const TOKENS = ['bg', 'line', 'ink', 'mute', 'glass', 'crack', 'trap', 'jaw', 'tooth', 'pitcher', 'moon', 'mush', 'spore', 'vine', 'leaf', 'fog', 'fly', 'lamp', 'beer', 'slug', 'jar', 'moth', 'water', 'dew', 'stone', 'snail', 'cricket'] as const;
-type Token = (typeof TOKENS)[number];
 const NOTE = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 const JARS = [['1', 'one note'], ['Maj', 'major'], ['min', 'minor'], ['7', 'seventh'], ['sus', 'suspended fourth'], ['add9', 'add nine'], ['m7', 'minor seventh']];
 const VOICING = ['Close', 'Open', 'Wide'];
@@ -58,8 +56,6 @@ const RATE = ['1/8', '1/16', '1/16 T', '1/32'];
 const SHELF = { x0: 330, x1: 1270, y: 590 };
 const FLOOR = 760;
 const VINE_X = [505, 715, 885, 1015, 1185];
-const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const TAU = Math.PI * 2;
 const trapX = (pc: number) => SHELF.x0 + 40 + (pc * (SHELF.x1 - SHELF.x0 - 80)) / 11;
 
 interface Hit { id: string; v?: number; x: number; y: number; w: number; h: number; title: string; more: string; cursor?: string }
@@ -88,75 +84,9 @@ const BUG_X = [400, 560, 1040, 1200], BUG_Y = 838;
 const LFO_WAVE = [(p: number) => Math.sin(p * TAU), (p: number) => 1 - 4 * Math.abs(((p + 0.75) % 1) - 0.5), (p: number) => 1 - 2 * p, (p: number) => (p < 0.5 ? 1 : -1), (p: number) => [0.5, -0.7, 0.9, -0.2][Math.floor(p * 4) % 4]];
 
 export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
-  const C = {} as Record<Token, RGB>;
-  let font = 'sans-serif', glowDial = 1, look = '';
-  const readPal = () => {
-    const el = io.root(), probe = document.createElement('span');
-    probe.style.display = 'none';
-    el.appendChild(probe);
-    for (const k of TOKENS) {
-      probe.style.color = '';
-      probe.style.color = `var(--dev-snap-${k})`;
-      const m = getComputedStyle(probe).color.match(/[\d.]+/g);
-      C[k] = m && m.length >= 3 ? [+m[0], +m[1], +m[2]] : [128, 128, 128];
-    }
-    probe.remove();
-    const cs = getComputedStyle(el), g = parseFloat(cs.getPropertyValue('--fwm-glow'));
-    font = cs.getPropertyValue('--fwm-font-ui').trim() || 'sans-serif';
-    glowDial = Number.isFinite(g) ? Math.min(1.5, g) : 1;
-    look = JSON.stringify(C) + font + glowDial;
-  };
-
-  // ---- pens: `g` is the picture being drawn ----
-  let g = null as unknown as CanvasRenderingContext2D;
-  const css = (c: RGB, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  /** Stroke what `path` traces: a wide faint line under a thin one. */
-  const neon = (c: RGB, thin: number, glow: number, a: number, path: () => void) => {
-    const w = thin * Math.max(1.15, Math.min(2, 0.85 / (scene.scale() || 1))); // about a screen pixel in a small panel too
-    g.beginPath();
-    path();
-    if (glow * glowDial > 0.5) {
-      g.strokeStyle = css(c, a * 0.22);
-      g.lineWidth = w + glow * 0.75 * glowDial;
-      g.stroke();
-    }
-    g.strokeStyle = css(c, a);
-    g.lineWidth = w;
-    g.stroke();
-  };
-  const fill = (c: RGB, a: number, path: () => void) => {
-    g.beginPath();
-    path();
-    g.fillStyle = css(c, a);
-    g.fill();
-  };
-  const poly = (...pts: [number, number][]) => pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
-  const oval = (x: number, y: number, rx: number, ry = rx, rot = 0, a0 = 0, a1 = TAU) => {
-    g.moveTo(x + rx * Math.cos(a0) * Math.cos(rot) - ry * Math.sin(a0) * Math.sin(rot), y + rx * Math.cos(a0) * Math.sin(rot) + ry * Math.sin(a0) * Math.cos(rot));
-    g.ellipse(x, y, rx, ry, rot, a0, a1);
-  };
-  /** A soft pool of light. */
-  const pool = (c: RGB, a: number, x: number, y: number, r: number) => {
-    if (a * glowDial < 0.01) return;
-    const gr = g.createRadialGradient(x, y, 0, x, y, r);
-    gr.addColorStop(0, css(c, a * Math.min(1, glowDial)));
-    gr.addColorStop(1, css(c, 0));
-    g.fillStyle = gr;
-    g.fillRect(x - r, y - r, 2 * r, 2 * r);
-  };
-  const word = (t: string, x: number, y: number, c: RGB, size = 15, align: CanvasTextAlign = 'center') => {
-    g.fillStyle = css(c);
-    g.font = `500 ${size}px ${font}`;
-    g.textAlign = align;
-    g.fillText(t, x, y);
-  };
-  /** With `alpha`: painted once and shown that strongly. For soft light, whose gradients are dear to repaint when a bug moves them. */
-  const still = (name: string, key: (string | number)[], b: Box, paint: () => void, alpha?: number) =>
-    scene.still(name, [look, ...key].map((v) => (typeof v === 'number' ? v.toFixed(3) : v)).join('|'), b.x, b.y, b.w, b.h, (pic) => {
-      const was = g;
-      g = pic;
-      try { paint(); } finally { g = was; }
-    }, alpha == null ? undefined : Math.min(0.999, alpha));
+  let g = null as unknown as CanvasRenderingContext2D; // the picture being drawn
+  const pens = createPens({ root: () => io.root(), prefix: '--dev-snap-', tokens: TOKENS, scene: () => scene, pen: (to) => { g = to; } });
+  const { C, css, readPal, neon, fill, poly, oval, pool, word, still } = pens;
 
   // ---- what moves ----
   const snap = new Array<number>(12).fill(0);
@@ -504,7 +434,7 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
         if (out > heard[i] + 1e-4) rising[i] = true;
         else if (out < heard[i] - 1e-4) rising[i] = false;
         heard[i] = out;
-        const held = (v?.[20] ?? 0) > 0, x = out < 0.002 ? 0 : rising[i] ? wa * out : held ? wa + (S < 0.99 ? wd * clamp((1 - out) / (1 - S)) : wd) : wa + wd + ws + wr * (1 - clamp(out / Math.max(S, out)));
+        const held = io.base(b + 'm') > 0.5 ? out > S /* it loops: down to the sustain, then away */ : (v?.[20] ?? 0) > 0, x = out < 0.002 ? 0 : rising[i] ? wa * out : held ? wa + (S < 0.99 ? wd * clamp((1 - out) / (1 - S)) : wd) : wa + wd + ws + wr * (1 - clamp(out / Math.max(S, out)));
         drawBug(i, x0 + 14 + x * 0.85, BUG_Y - 32 * out, 0);
       } else {
         const wave = LFO_WAVE[Math.round(io.base(b + 'w'))];
@@ -656,7 +586,7 @@ export function createGarden(cv: HTMLCanvasElement, io: GardenIO): Garden {
   cv.addEventListener('pointercancel', up);
   cv.addEventListener('pointerleave', leave);
 
-  const scene = createScene(cv, { width: W, calm: () => io.calm(), draw: (pic, now) => { g = pic; draw(now); } });
+  const scene: Scene = createScene(cv, { width: W, calm: () => io.calm(), draw: (pic, now) => { pens.on(pic); draw(now); } });
   return {
     spots,
     hint: () => hinted,

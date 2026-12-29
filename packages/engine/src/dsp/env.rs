@@ -71,6 +71,17 @@ impl Adsr {
         }
     }
 
+    /// One step of an envelope that runs free: attack, decay, release, and again, whatever is played.
+    pub fn next_free(&mut self, c: &AdsrCoefs) -> f32 {
+        match self.stage {
+            Stage::Idle => self.stage = Stage::Attack,
+            Stage::Decay | Stage::Sustain if (self.level - c.s).abs() < 0.01 => self.stage = Stage::Release,
+            Stage::Release if self.level < 0.01 => self.stage = Stage::Attack,
+            _ => {}
+        }
+        self.next(c)
+    }
+
     pub fn is_idle(&self) -> bool {
         self.stage == Stage::Idle
     }

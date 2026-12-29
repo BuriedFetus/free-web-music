@@ -10,7 +10,7 @@ export interface Note { bar: number; beat: number; len: number; note: number; ve
 export interface Part {
   /** The track's name in the report. */
   name: string;
-  device: 'basalt' | 'flint' | 'garnet' | 'opal' | 'quartz' | 'geode' | 'vabeer' | 'snap';
+  device: 'basalt' | 'flint' | 'garnet' | 'opal' | 'quartz' | 'geode' | 'vabeer' | 'snap' | 'vitriol';
   /** The factory preset, by name (Flint: the kit). */
   preset: string;
   notes: Note[];

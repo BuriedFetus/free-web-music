@@ -13,10 +13,11 @@
 //! inner sync, Same round, Share), Arm in arm moves the carrier's phase *step* so its edges stay corrected, drive is
 //! anti-aliased (ADAA), a stolen voice fades out over 3 ms, parameters glide.
 //!
-//! Modulation: three envelopes and three LFOs (the boxes on the counter; Retrig / Free, seconds or Hz / Sync on the
+//! Modulation: three envelopes and three LFOs (the boxes on the counter; Each note / Free run, seconds or Hz / Sync on the
 //! song tempo) drive up to 24 links (`set_route`) to any continuous param but their own box's.
 
 use crate::device::{Device, ModSource, RouteError, MAX_ROUTES};
+pub use crate::dsp::song_lfo::{sync_index, SYNC_BEATS};
 use crate::dsp::halfband::Decimator;
 use crate::dsp::osc::{blamp4, blep4};
 use crate::dsp::rng::Rng;
@@ -166,8 +167,6 @@ const GAIN: [f32; 7] = [0.75, 0.85, 0.7, 0.8, 0.9, 1.0, 1.4];
 const VOICE_G: f32 = 0.62;
 /// Glass → octave (semitones).
 const GLASS: [f32; 4] = [12.0, 0.0, -12.0, -24.0];
-/// The sync choices, short to long, in beats (1/64 … 1/1 = a bar … 64 beats).
-pub const SYNC_BEATS: [f32; 11] = [1.0 / 16.0, 0.125, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0];
 /// Lamp speed: cycles per beat (4 bars … 1/4 bar).
 const LAMP: [f32; 5] = [1.0 / 16.0, 0.125, 0.25, 0.5, 1.0];
 /// Most a voice's effects delay can hold (a dotted eighth at 37.5 bpm).
@@ -185,12 +184,6 @@ pub fn phys(i: usize, v: f32) -> f32 {
     } else {
         lo + v * (hi - lo)
     }
-}
-
-/// A synced time (Env box): its normalised setting picks one of the 11 choices across the handle's travel.
-#[inline]
-pub fn sync_index(v: f32) -> usize {
-    roundf(clamp01(v) * 10.0) as usize
 }
 
 // ---------------------------------------------------------------------------------------------------------------

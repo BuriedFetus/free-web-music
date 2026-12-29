@@ -1,0 +1,414 @@
+{
+  "id": "vitriol",
+  "name": "Vitriol",
+  "kind": "instrument",
+  "version": 1,
+  "voices": 1,
+  "description": "Acid lines in a night laboratory: one voice, a diode-ladder filter that squelches, accents that build up, slides, and a burner for dirt. Its sixteen test tubes are the notes of the open pattern.",
+  "modSources": [
+    {
+      "id": "l1",
+      "label": "LFO 1",
+      "bipolar": true,
+      "noTargets": [
+        "l1w",
+        "l1r",
+        "l1y",
+        "l1d",
+        "l1m"
+      ]
+    },
+    {
+      "id": "l2",
+      "label": "LFO 2",
+      "bipolar": true,
+      "noTargets": [
+        "l2w",
+        "l2r",
+        "l2y",
+        "l2d",
+        "l2m"
+      ]
+    }
+  ],
+  "notes": {
+    "values": "Every param is stored normalised 0..1 (enums as their index). lin = min + v*(max-min); exp = min*(max/min)^v.",
+    "playing": "Mono, last note wins. A note that starts while another is held slides (no new envelope). Velocity 0.93 and up is an accent."
+  },
+  "params": [
+    {
+      "id": "wave",
+      "label": "Saw → square",
+      "section": "osc",
+      "type": "float",
+      "default": 0,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "tune",
+      "label": "Tune",
+      "section": "osc",
+      "type": "float",
+      "default": 0.5,
+      "unit": "st",
+      "map": "lin",
+      "min": -12,
+      "max": 12,
+      "mod": true
+    },
+    {
+      "id": "sub",
+      "label": "Sub",
+      "section": "osc",
+      "type": "float",
+      "default": 0,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "cut",
+      "label": "Cutoff",
+      "section": "filter",
+      "type": "float",
+      "default": 0.35,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 80,
+      "max": 5000,
+      "mod": true
+    },
+    {
+      "id": "res",
+      "label": "Reso",
+      "section": "filter",
+      "type": "float",
+      "default": 0.7,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "env",
+      "label": "Env mod",
+      "section": "filter",
+      "type": "float",
+      "default": 0.55,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "dec",
+      "label": "Decay",
+      "section": "filter",
+      "type": "float",
+      "default": 0.4,
+      "unit": "ms",
+      "map": "exp",
+      "min": 60,
+      "max": 3000,
+      "mod": true
+    },
+    {
+      "id": "track",
+      "label": "Key tracking",
+      "section": "filter",
+      "type": "float",
+      "default": 0,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "acc",
+      "label": "Accent",
+      "section": "line",
+      "type": "float",
+      "default": 0.6,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "slide",
+      "label": "Slide time",
+      "section": "line",
+      "type": "float",
+      "default": 0.46,
+      "unit": "ms",
+      "map": "exp",
+      "min": 10,
+      "max": 500,
+      "mod": true
+    },
+    {
+      "id": "adec",
+      "label": "Note fade",
+      "section": "line",
+      "type": "float",
+      "default": 0.75,
+      "unit": "ms",
+      "map": "exp",
+      "min": 150,
+      "max": 8000,
+      "mod": true
+    },
+    {
+      "id": "burn",
+      "label": "Drive",
+      "section": "burner",
+      "type": "float",
+      "default": 0.2,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "kind",
+      "label": "Kind",
+      "section": "burner",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Warm",
+        "Fuzz",
+        "Fold"
+      ]
+    },
+    {
+      "id": "btone",
+      "label": "Tone",
+      "section": "burner",
+      "type": "float",
+      "default": 0.7,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "echo",
+      "label": "Echo",
+      "section": "air",
+      "type": "float",
+      "default": 0.15,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "etime",
+      "label": "Echo time",
+      "section": "air",
+      "type": "enum",
+      "default": 3,
+      "options": [
+        "1/16",
+        "1/8 T",
+        "1/8",
+        "1/8 .",
+        "1/4",
+        "1/4 .",
+        "1/2"
+      ]
+    },
+    {
+      "id": "efb",
+      "label": "Repeats",
+      "section": "air",
+      "type": "float",
+      "default": 0.4,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "duct",
+      "label": "Reverb",
+      "section": "air",
+      "type": "float",
+      "default": 0.08,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "dsize",
+      "label": "Size",
+      "section": "air",
+      "type": "float",
+      "default": 0.45,
+      "unit": "ms",
+      "map": "exp",
+      "min": 300,
+      "max": 8000,
+      "mod": true
+    },
+    {
+      "id": "lvl",
+      "label": "Level",
+      "section": "out",
+      "type": "float",
+      "default": 0.7,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 100,
+      "mod": true
+    },
+    {
+      "id": "l1w",
+      "label": "LFO 1 shape",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Sine",
+        "Triangle",
+        "Saw",
+        "Square",
+        "Random"
+      ]
+    },
+    {
+      "id": "l1r",
+      "label": "LFO 1 speed",
+      "section": "lfo1",
+      "type": "float",
+      "default": 0.3,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 0.05,
+      "max": 20,
+      "mod": true
+    },
+    {
+      "id": "l1y",
+      "label": "LFO 1 tempo",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Hz",
+        "Sync"
+      ]
+    },
+    {
+      "id": "l1d",
+      "label": "LFO 1 length",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "4 bars",
+        "2 bars",
+        "1 bar",
+        "1/2",
+        "1/4",
+        "1/8",
+        "1/8 T",
+        "1/16"
+      ]
+    },
+    {
+      "id": "l1m",
+      "label": "LFO 1 trigger",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Free run",
+        "Each note"
+      ]
+    },
+    {
+      "id": "l2w",
+      "label": "LFO 2 shape",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Sine",
+        "Triangle",
+        "Saw",
+        "Square",
+        "Random"
+      ]
+    },
+    {
+      "id": "l2r",
+      "label": "LFO 2 speed",
+      "section": "lfo2",
+      "type": "float",
+      "default": 0.55,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 0.05,
+      "max": 20,
+      "mod": true
+    },
+    {
+      "id": "l2y",
+      "label": "LFO 2 tempo",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Hz",
+        "Sync"
+      ]
+    },
+    {
+      "id": "l2d",
+      "label": "LFO 2 length",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 4,
+      "options": [
+        "4 bars",
+        "2 bars",
+        "1 bar",
+        "1/2",
+        "1/4",
+        "1/8",
+        "1/8 T",
+        "1/16"
+      ]
+    },
+    {
+      "id": "l2m",
+      "label": "LFO 2 trigger",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Free run",
+        "Each note"
+      ]
+    }
+  ]
+}

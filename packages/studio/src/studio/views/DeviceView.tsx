@@ -3,11 +3,14 @@ import { Fit } from '../Fit';
 import type { Peer } from '../../collab/presence';
 import type { DeviceHost } from '../../devices/basalt/Basalt';
 import { deviceEntry, FACE_WIDTH } from '../../devices/registry';
+import { useEngine } from '../../engine/EngineProvider';
+import { BAR } from '../../model/project';
 import { useStudio } from '../context';
 import { toPresence } from './common';
 
 export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boolean }) {
   const st = useStudio();
+  const { engine } = useEngine();
   const t = st.ws.track ? st.project.track(st.ws.track) : null;
   const entry = t ? deviceEntry(t.device) : null;
   const store = t && entry?.manifest ? st.project.deviceStore(t.id, entry.manifest) : null;
@@ -41,6 +44,29 @@ export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boole
     if (entry?.layout !== 'pads') {
       const base = (entry?.rootNote ?? 48) + st.octave * 12;
       host.octave = { low: Math.floor(base / 12) * 12, shift: (d) => st.setOctave(st.octave + d) };
+    }
+    if (entry?.showsPattern) {
+      // the pattern this TRACK plays: the one the Piano roll shows. An empty TRACK gets one with the first note.
+      const p = st.project, pat = p.cell(st.ws.row, t.id);
+      const mine = () => {
+        const has = p.cell(st.ws.row, t.id) ?? p.addPattern(t.id);
+        if (has && st.ws.row && !p.cell(st.ws.row, t.id)) p.setCell(st.ws.row, t.id, has);
+        return has;
+      };
+      const edit = (fn: (pat: string) => void) => { const to = mine(); if (to) fn(to); };
+      host.pattern = {
+        len: p.patternInfo(t.id, pat)?.len ?? BAR,
+        notes: pat ? p.notes(t.id, pat) : [],
+        playing: () => {
+          const l = engine?.last;
+          return st.playing && slot != null && pat && l && p.cell(l.transport.row, t.id) === pat ? (l.devices[slot]?.step ?? -1) : -1;
+        },
+        add: (n) => edit((to) => p.addNote(t.id, to, n)),
+        update: (id, patch) => edit((to) => p.updateNote(t.id, to, id, patch)),
+        remove: (id) => edit((to) => p.deleteNote(t.id, to, id)),
+        replace: (notes) => edit((to) => p.setNotes(t.id, to, notes)),
+        audition: (n, on) => st.audition(t.id, n, on),
+      };
     }
     if (t.device === 'geode') {
       const tp = st.tapes;

@@ -26,6 +26,9 @@ import { VABEER_PRESETS } from './vabeer/presets';
 import snapManifest from '@fwm/engine/devices/snap.json';
 import { Snap } from './snap/Snap';
 import { SNAP_PRESETS } from './snap/presets';
+import vitriolManifest from '@fwm/engine/devices/vitriol.json';
+import { Vitriol } from './vitriol/Vitriol';
+import { VITRIOL_PRESETS } from './vitriol/presets';
 
 export interface DeviceEntry {
   id: string;
@@ -46,6 +49,8 @@ export interface DeviceEntry {
   presetKeep?: string[];
   /** SEND knobs on its panel in the studio (the designer's pick, UI rule 3). */
   sendKnobs?: boolean;
+  /** Its face shows and edits the open pattern's notes (`host.pattern`): Vitriol's tubes. */
+  showsPattern?: boolean;
   /** How notes are edited and played: a piano roll and piano keys, or drum pads (grid + A–K keys). */
   layout?: 'piano' | 'pads';
   /** Its preferred shape (contract P6): the width its face is designed at, in layout px (the core scales it to any
@@ -89,6 +94,11 @@ export const LIBRARY: DeviceEntry[] = [
     id: 'snap', name: 'SNAP', kind: 'Chords, keys and plucks in a night greenhouse', category: 'Synths', roll: { low: 36, high: 96 }, rootNote: 60,
     available: true, manifest: snapManifest as unknown as DeviceManifest, Component: Snap, presets: SNAP_PRESETS,
     shape: { width: FACE_WIDTH, starMin: 550 }, // the greenhouse, 16:9 as VA_BEER's bar; its plants are its keys
+  },
+  {
+    id: 'vitriol', name: 'Vitriol', kind: 'Acid lines from a night laboratory', category: 'Synths', roll: { low: 24, high: 72 }, rootNote: 36,
+    available: true, manifest: vitriolManifest as unknown as DeviceManifest, Component: Vitriol, presets: VITRIOL_PRESETS, showsPattern: true,
+    shape: { width: FACE_WIDTH, starMin: 550 }, // the laboratory, 16:9 as SNAP's greenhouse; its tubes are the pattern's notes
   },
   {
     id: 'flint', name: 'Flint', kind: 'Drum machine', category: 'Drums', roll: { low: 36, high: 43 }, rootNote: 36, layout: 'pads',

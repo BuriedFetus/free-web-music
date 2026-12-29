@@ -3,6 +3,20 @@ import { canRoute } from '../src/model/deviceStore';
 import { LIBRARY, SNAP_PRESETS } from '../src';
 import { vines, vinesOf } from '../src/devices/snap/presets';
 
+// UI rule 10: a modulator asks the same two questions in the same words on every instrument
+describe('modulators', () => {
+  it('say Trigger (Each note | Free run) and Tempo (Hz or Seconds | Sync) everywhere', () => {
+    let seen = 0;
+    for (const d of LIBRARY) for (const s of d.manifest?.params ?? []) {
+      const words = [s.label, ...(s.options ?? [])].join(' ');
+      if (/ trigger$/.test(s.label)) { seen++; expect(s.options!.filter((o) => o !== 'Poly').sort(), `${d.id} ${s.id}`).toEqual(['Each note', 'Free run']); }
+      else if (/ tempo$/.test(s.label)) { seen++; expect([['Hz', 'Sync'], ['Seconds', 'Sync']], `${d.id} ${s.id}`).toContainEqual(s.options); }
+      else if (s.type === 'enum') expect(words, `${d.id} ${s.id}`).not.toMatch(/retrig|free run|runs on|each note|first note|\bin time\b|\bsync\b/i);
+    }
+    expect(seen).toBeGreaterThan(20);
+  });
+});
+
 describe('SNAP', () => {
   const params = LIBRARY.find((d) => d.id === 'snap')!.manifest!.params;
   it('every preset names real params, in range', () => {

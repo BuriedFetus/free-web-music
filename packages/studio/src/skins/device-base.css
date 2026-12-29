@@ -114,4 +114,24 @@
   --dev-snap-panel: rgba(3,8,6,.92);/* the dock and the small settings */
   --dev-snap-edge: #173326;        /* their edges */
   --dev-snap-hi: #0f2219;          /* a switch that is on */
+  --dev-vitriol-bg: #07040a;      /* Vitriol: the night */
+  --dev-vitriol-line: #e2ff3d;    /* icons, accents */
+  --dev-vitriol-ink: #f8f2ff;     /* text */
+  --dev-vitriol-mute: #a897bd;    /* quiet text */
+  --dev-vitriol-glass: #7a62a0;   /* glass, the bench, frames */
+  --dev-vitriol-acid: #e2ff3d;    /* the acid in the tubes (notes) */
+  --dev-vitriol-accent: #ff4fa0;  /* accents */
+  --dev-vitriol-slide: #4fe3ff;   /* slides */
+  --dev-vitriol-toad: #8dff5a;    /* the toad */
+  --dev-vitriol-mouth: #ff4f7a;   /* its mouth (filter) */
+  --dev-vitriol-eye: #ffe14d;     /* its eyes */
+  --dev-vitriol-flame: #ff8a3c;   /* the burner (dirt) */
+  --dev-vitriol-spark: #b98cff;   /* the coil (accent amount) */
+  --dev-vitriol-scope: #5affc8;   /* the scope (waveform) */
+  --dev-vitriol-clock: #ffcf4a;   /* the pendulum (echo) */
+  --dev-vitriol-duct: #8fa8c8;    /* the drain (reverb) */
+  --dev-vitriol-fly: #c8ffe8;     /* flies (LFOs) */
+  --dev-vitriol-panel: rgba(7,4,10,.92);/* the dock and the small settings */
+  --dev-vitriol-edge: #33234a;    /* their edges */
+  --dev-vitriol-hi: #20152e;      /* a switch that is on */
 }

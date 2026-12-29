@@ -29,6 +29,7 @@ use devices::opal::Opal;
 use devices::quartz::Quartz;
 use devices::snap::Snap;
 use devices::vabeer::VaBeer;
+use devices::vitriol::Vitriol;
 use events::{Event, Kind, Queue};
 use fx::Fx;
 use mixer::Mixer;
@@ -59,6 +60,7 @@ pub enum DeviceKind {
     Geode = 6,
     VaBeer = 7,
     Snap = 8,
+    Vitriol = 9,
 }
 
 impl DeviceKind {
@@ -72,6 +74,7 @@ impl DeviceKind {
             6 => Some(DeviceKind::Geode),
             7 => Some(DeviceKind::VaBeer),
             8 => Some(DeviceKind::Snap),
+            9 => Some(DeviceKind::Vitriol),
             _ => None,
         }
     }
@@ -87,6 +90,7 @@ pub enum Slot {
     Geode(Geode),
     VaBeer(VaBeer),
     Snap(Snap),
+    Vitriol(Vitriol),
 }
 
 impl Slot {
@@ -101,6 +105,7 @@ impl Slot {
             Slot::Geode(d) => Some(d),
             Slot::VaBeer(d) => Some(d),
             Slot::Snap(d) => Some(d),
+            Slot::Vitriol(d) => Some(d),
         }
     }
 
@@ -115,6 +120,7 @@ impl Slot {
             Slot::Geode(d) => Some(d),
             Slot::VaBeer(d) => Some(d),
             Slot::Snap(d) => Some(d),
+            Slot::Vitriol(d) => Some(d),
         }
     }
 }
@@ -153,6 +159,8 @@ pub struct Rack {
     vabeer_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
     /// Each slot's SNAP delay memory (strings, chorus, tape, echo), made the first time and reused.
     snap_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
+    /// Each slot's Vitriol memory (echo, reverb).
+    vitriol_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
     /// Recording tap: which slot (after its fader) is copied into `cap_l` / `cap_r` each block (-1 = none).
     pub cap_src: i32,
     pub cap_l: [f32; BLOCK],
@@ -190,6 +198,7 @@ impl Rack {
             geode_bank: [None; MAX_SLOTS],
             vabeer_mem: [None; MAX_SLOTS],
             snap_mem: [None; MAX_SLOTS],
+            vitriol_mem: [None; MAX_SLOTS],
             cap_src: -1,
             cap_l: [0.0; BLOCK],
             cap_r: [0.0; BLOCK],
@@ -247,6 +256,16 @@ impl Rack {
                 });
                 // Safety: as for Geode, the block is this slot's alone.
                 Slot::Snap(Snap::with_memory(unsafe { core::slice::from_raw_parts_mut(ptr, len) }, fs))
+            }
+            DeviceKind::Vitriol => {
+                self.slots[slot] = Slot::Empty;
+                let fs = self.sample_rate;
+                let (ptr, len) = *self.vitriol_mem[slot].get_or_insert_with(|| {
+                    let m = fx::line::take_big(devices::vitriol::mem_size(fs));
+                    (m.as_mut_ptr(), m.len())
+                });
+                // Safety: as for Geode, the block is this slot's alone.
+                Slot::Vitriol(Vitriol::with_memory(unsafe { core::slice::from_raw_parts_mut(ptr, len) }, fs))
             }
         };
         if let Some(d) = s.device() {

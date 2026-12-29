@@ -333,14 +333,14 @@
     },
     {
      "id": "lmode",
-     "label": "LFO mode",
+     "label": "LFO 1 trigger",
      "section": "lfo",
      "cc": 19,
      "nrpn": 19,
      "type": "list",
      "options": [
-      "Free",
-      "Retrig",
+      "Free run",
+      "Each note",
       "Poly"
      ],
      "optionCC": [
@@ -3633,14 +3633,14 @@
     },
     {
      "id": "e1m",
-     "label": "ENV 1: run",
+     "label": "ENV 1 trigger",
      "section": "mods",
      "cc": 67,
      "nrpn": 63,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -3651,7 +3651,7 @@
     },
     {
      "id": "e1y",
-     "label": "ENV 1: time",
+     "label": "ENV 1 tempo",
      "section": "mods",
      "cc": 68,
      "nrpn": 64,
@@ -3739,14 +3739,14 @@
     },
     {
      "id": "e2m",
-     "label": "ENV 2: run",
+     "label": "ENV 2 trigger",
      "section": "mods",
      "cc": 80,
      "nrpn": 70,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -3757,7 +3757,7 @@
     },
     {
      "id": "e2y",
-     "label": "ENV 2: time",
+     "label": "ENV 2 tempo",
      "section": "mods",
      "cc": 81,
      "nrpn": 71,
@@ -3845,14 +3845,14 @@
     },
     {
      "id": "e3m",
-     "label": "ENV 3: run",
+     "label": "ENV 3 trigger",
      "section": "mods",
      "cc": 87,
      "nrpn": 77,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -3863,7 +3863,7 @@
     },
     {
      "id": "e3y",
-     "label": "ENV 3: time",
+     "label": "ENV 3 tempo",
      "section": "mods",
      "cc": 88,
      "nrpn": 78,
@@ -3933,14 +3933,14 @@
     },
     {
      "id": "l1m",
-     "label": "LFO 1: run",
+     "label": "LFO 1 trigger",
      "section": "mods",
      "cc": 93,
      "nrpn": 82,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -3951,7 +3951,7 @@
     },
     {
      "id": "l1y",
-     "label": "LFO 1: speed in",
+     "label": "LFO 1 tempo",
      "section": "mods",
      "cc": 95,
      "nrpn": 83,
@@ -4021,14 +4021,14 @@
     },
     {
      "id": "l2m",
-     "label": "LFO 2: run",
+     "label": "LFO 2 trigger",
      "section": "mods",
      "cc": 105,
      "nrpn": 87,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -4039,7 +4039,7 @@
     },
     {
      "id": "l2y",
-     "label": "LFO 2: speed in",
+     "label": "LFO 2 tempo",
      "section": "mods",
      "cc": 106,
      "nrpn": 88,
@@ -4109,14 +4109,14 @@
     },
     {
      "id": "l3m",
-     "label": "LFO 3: run",
+     "label": "LFO 3 trigger",
      "section": "mods",
      "cc": 110,
      "nrpn": 92,
      "type": "list",
      "options": [
-      "Retrig",
-      "Free"
+      "Each note",
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -4127,7 +4127,7 @@
     },
     {
      "id": "l3y",
-     "label": "LFO 3: speed in",
+     "label": "LFO 3 tempo",
      "section": "mods",
      "cc": 111,
      "nrpn": 93,
@@ -6594,14 +6594,14 @@
     },
     {
      "id": "l1y",
-     "label": "LFO 1 clock",
+     "label": "LFO 1 tempo",
      "section": "lfo1",
      "cc": 51,
      "nrpn": 48,
      "type": "list",
      "options": [
-      "Free",
-      "In time"
+      "Hz",
+      "Sync"
      ],
      "optionCC": [
       32,
@@ -6642,13 +6642,13 @@
     },
     {
      "id": "l1m",
-     "label": "LFO 1 start",
+     "label": "LFO 1 trigger",
      "section": "lfo1",
      "cc": 53,
      "nrpn": 50,
      "type": "list",
      "options": [
-      "Runs on",
+      "Free run",
       "Each note"
      ],
      "optionCC": [
@@ -6698,14 +6698,14 @@
     },
     {
      "id": "l2y",
-     "label": "LFO 2 clock",
+     "label": "LFO 2 tempo",
      "section": "lfo2",
      "cc": 56,
      "nrpn": 53,
      "type": "list",
      "options": [
-      "Free",
-      "In time"
+      "Hz",
+      "Sync"
      ],
      "optionCC": [
       32,
@@ -6746,13 +6746,13 @@
     },
     {
      "id": "l2m",
-     "label": "LFO 2 start",
+     "label": "LFO 2 trigger",
      "section": "lfo2",
      "cc": 58,
      "nrpn": 55,
      "type": "list",
      "options": [
-      "Runs on",
+      "Free run",
       "Each note"
      ],
      "optionCC": [
@@ -6820,14 +6820,14 @@
     },
     {
      "id": "e1m",
-     "label": "ENV 1 start",
+     "label": "ENV 1 trigger",
      "section": "env1",
      "cc": 63,
      "nrpn": 60,
      "type": "list",
      "options": [
       "Each note",
-      "First note"
+      "Free run"
      ],
      "optionCC": [
       32,
@@ -6894,14 +6894,580 @@
     },
     {
      "id": "e2m",
-     "label": "ENV 2 start",
+     "label": "ENV 2 trigger",
      "section": "env2",
      "cc": 69,
      "nrpn": 65,
      "type": "list",
      "options": [
       "Each note",
-      "First note"
+      "Free run"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "e1y",
+     "label": "ENV 1 tempo",
+     "section": "env1",
+     "cc": 70,
+     "nrpn": 66,
+     "type": "list",
+     "options": [
+      "Seconds",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "e2y",
+     "label": "ENV 2 tempo",
+     "section": "env2",
+     "cc": 76,
+     "nrpn": 67,
+     "type": "list",
+     "options": [
+      "Seconds",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    }
+   ]
+  },
+  {
+   "number": 8,
+   "id": "vitriol",
+   "name": "Vitriol",
+   "notes": "keys",
+   "presets": [
+    "Toad juice",
+    "Midnight squelch",
+    "Rubber belly",
+    "Square swamp",
+    "Burnt acid",
+    "Warehouse, 4 am",
+    "Slow tide",
+    "Lullaby for a toad",
+    "Folded glass",
+    "Dry heave",
+    "Deep drain",
+    "Bubble bath"
+   ],
+   "params": [
+    {
+     "id": "wave",
+     "label": "Saw → square",
+     "section": "osc",
+     "cc": 2,
+     "nrpn": 0,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0,
+     "defaultCC": 0
+    },
+    {
+     "id": "tune",
+     "label": "Tune",
+     "section": "osc",
+     "cc": 4,
+     "nrpn": 1,
+     "type": "float",
+     "min": -12,
+     "max": 12,
+     "unit": "st",
+     "curve": "lin",
+     "default": 0.5,
+     "defaultCC": 64
+    },
+    {
+     "id": "sub",
+     "label": "Sub",
+     "section": "osc",
+     "cc": 8,
+     "nrpn": 2,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0,
+     "defaultCC": 0
+    },
+    {
+     "id": "cut",
+     "label": "Cutoff",
+     "section": "filter",
+     "cc": 74,
+     "nrpn": 3,
+     "type": "float",
+     "min": 80,
+     "max": 5000,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.35,
+     "defaultCC": 45
+    },
+    {
+     "id": "res",
+     "label": "Reso",
+     "section": "filter",
+     "cc": 71,
+     "nrpn": 4,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.7,
+     "defaultCC": 89
+    },
+    {
+     "id": "env",
+     "label": "Env mod",
+     "section": "filter",
+     "cc": 9,
+     "nrpn": 5,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.55,
+     "defaultCC": 70
+    },
+    {
+     "id": "dec",
+     "label": "Decay",
+     "section": "filter",
+     "cc": 75,
+     "nrpn": 6,
+     "type": "float",
+     "min": 60,
+     "max": 3000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.4,
+     "defaultCC": 51
+    },
+    {
+     "id": "track",
+     "label": "Key tracking",
+     "section": "filter",
+     "cc": 12,
+     "nrpn": 7,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0,
+     "defaultCC": 0
+    },
+    {
+     "id": "acc",
+     "label": "Accent",
+     "section": "line",
+     "cc": 13,
+     "nrpn": 8,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.6,
+     "defaultCC": 77
+    },
+    {
+     "id": "slide",
+     "label": "Slide time",
+     "section": "line",
+     "cc": 14,
+     "nrpn": 9,
+     "type": "float",
+     "min": 10,
+     "max": 500,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.46,
+     "defaultCC": 59
+    },
+    {
+     "id": "adec",
+     "label": "Note fade",
+     "section": "line",
+     "cc": 15,
+     "nrpn": 10,
+     "type": "float",
+     "min": 150,
+     "max": 8000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.75,
+     "defaultCC": 96
+    },
+    {
+     "id": "burn",
+     "label": "Drive",
+     "section": "burner",
+     "cc": 16,
+     "nrpn": 11,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.2,
+     "defaultCC": 26
+    },
+    {
+     "id": "kind",
+     "label": "Kind",
+     "section": "burner",
+     "cc": 17,
+     "nrpn": 12,
+     "type": "list",
+     "options": [
+      "Warm",
+      "Fuzz",
+      "Fold"
+     ],
+     "optionCC": [
+      21,
+      64,
+      106
+     ],
+     "default": 0,
+     "defaultCC": 21
+    },
+    {
+     "id": "btone",
+     "label": "Tone",
+     "section": "burner",
+     "cc": 18,
+     "nrpn": 13,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.7,
+     "defaultCC": 89
+    },
+    {
+     "id": "echo",
+     "label": "Echo",
+     "section": "air",
+     "cc": 19,
+     "nrpn": 14,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.15,
+     "defaultCC": 19
+    },
+    {
+     "id": "etime",
+     "label": "Echo time",
+     "section": "air",
+     "cc": 20,
+     "nrpn": 15,
+     "type": "list",
+     "options": [
+      "1/16",
+      "1/8 T",
+      "1/8",
+      "1/8 .",
+      "1/4",
+      "1/4 .",
+      "1/2"
+     ],
+     "optionCC": [
+      9,
+      27,
+      45,
+      64,
+      82,
+      100,
+      118
+     ],
+     "default": 3,
+     "defaultCC": 64
+    },
+    {
+     "id": "efb",
+     "label": "Repeats",
+     "section": "air",
+     "cc": 21,
+     "nrpn": 16,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.4,
+     "defaultCC": 51
+    },
+    {
+     "id": "duct",
+     "label": "Reverb",
+     "section": "air",
+     "cc": 22,
+     "nrpn": 17,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.08,
+     "defaultCC": 10
+    },
+    {
+     "id": "dsize",
+     "label": "Size",
+     "section": "air",
+     "cc": 23,
+     "nrpn": 18,
+     "type": "float",
+     "min": 300,
+     "max": 8000,
+     "unit": "ms",
+     "curve": "exp",
+     "default": 0.45,
+     "defaultCC": 58
+    },
+    {
+     "id": "lvl",
+     "label": "Level",
+     "section": "out",
+     "cc": 3,
+     "nrpn": 19,
+     "type": "float",
+     "min": 0,
+     "max": 100,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.7,
+     "defaultCC": 89
+    },
+    {
+     "id": "l1w",
+     "label": "LFO 1 shape",
+     "section": "lfo1",
+     "cc": 24,
+     "nrpn": 20,
+     "type": "list",
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "optionCC": [
+      12,
+      38,
+      64,
+      89,
+      115
+     ],
+     "default": 0,
+     "defaultCC": 12
+    },
+    {
+     "id": "l1r",
+     "label": "LFO 1 speed",
+     "section": "lfo1",
+     "cc": 25,
+     "nrpn": 21,
+     "type": "float",
+     "min": 0.05,
+     "max": 20,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.3,
+     "defaultCC": 38
+    },
+    {
+     "id": "l1y",
+     "label": "LFO 1 tempo",
+     "section": "lfo1",
+     "cc": 26,
+     "nrpn": 22,
+     "type": "list",
+     "options": [
+      "Hz",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 1,
+     "defaultCC": 96
+    },
+    {
+     "id": "l1d",
+     "label": "LFO 1 length",
+     "section": "lfo1",
+     "cc": 27,
+     "nrpn": 23,
+     "type": "list",
+     "options": [
+      "4 bars",
+      "2 bars",
+      "1 bar",
+      "1/2",
+      "1/4",
+      "1/8",
+      "1/8 T",
+      "1/16"
+     ],
+     "optionCC": [
+      8,
+      24,
+      40,
+      56,
+      72,
+      88,
+      104,
+      120
+     ],
+     "default": 0,
+     "defaultCC": 8
+    },
+    {
+     "id": "l1m",
+     "label": "LFO 1 trigger",
+     "section": "lfo1",
+     "cc": 28,
+     "nrpn": 24,
+     "type": "list",
+     "options": [
+      "Free run",
+      "Each note"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "l2w",
+     "label": "LFO 2 shape",
+     "section": "lfo2",
+     "cc": 29,
+     "nrpn": 25,
+     "type": "list",
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "optionCC": [
+      12,
+      38,
+      64,
+      89,
+      115
+     ],
+     "default": 0,
+     "defaultCC": 12
+    },
+    {
+     "id": "l2r",
+     "label": "LFO 2 speed",
+     "section": "lfo2",
+     "cc": 30,
+     "nrpn": 26,
+     "type": "float",
+     "min": 0.05,
+     "max": 20,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.55,
+     "defaultCC": 70
+    },
+    {
+     "id": "l2y",
+     "label": "LFO 2 tempo",
+     "section": "lfo2",
+     "cc": 31,
+     "nrpn": 27,
+     "type": "list",
+     "options": [
+      "Hz",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "l2d",
+     "label": "LFO 2 length",
+     "section": "lfo2",
+     "cc": 33,
+     "nrpn": 28,
+     "type": "list",
+     "options": [
+      "4 bars",
+      "2 bars",
+      "1 bar",
+      "1/2",
+      "1/4",
+      "1/8",
+      "1/8 T",
+      "1/16"
+     ],
+     "optionCC": [
+      8,
+      24,
+      40,
+      56,
+      72,
+      88,
+      104,
+      120
+     ],
+     "default": 4,
+     "defaultCC": 72
+    },
+    {
+     "id": "l2m",
+     "label": "LFO 2 trigger",
+     "section": "lfo2",
+     "cc": 34,
+     "nrpn": 29,
+     "type": "list",
+     "options": [
+      "Free run",
+      "Each note"
      ],
      "optionCC": [
       32,

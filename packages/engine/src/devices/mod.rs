@@ -8,3 +8,4 @@ pub mod opal;
 pub mod quartz;
 pub mod snap;
 pub mod vabeer;
+pub mod vitriol;

@@ -809,6 +809,15 @@ export class Project {
     const m = this.notesMap(track, pat);
     if (m && ids.length) this.action(() => ids.forEach((id) => m.delete(id)));
   }
+  /** All of a pattern's notes at once (a new line): one undo step. */
+  setNotes(track: string, pat: string, notes: Note[]) {
+    const m = this.notesMap(track, pat);
+    if (!m) return;
+    this.action(() => {
+      m.clear();
+      for (const n of notes) m.set(uid('n'), clampNote(n));
+    });
+  }
   /**
    * One note per pitch at a time: notes on the same pitch never overlap. The note `keep` (the one just drawn,
    * moved or resized) wins: a note that starts before it is cut short where it begins, a note that starts

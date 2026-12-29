@@ -58,7 +58,7 @@ What the user wants:
 - Note editing: pitch, start, **length**, velocity; draw/move/resize/delete; keyboard nudging.
 - **Live recording** from keys (quantised to steps), overdub while **looping**.
 - **Automation**: per-step parameter lanes, drawn by hand or recorded from knob moves during Rec.
-- LFO modes per modulator: **Free** (runs freely), **Retrig** (restarts per note), **Poly** (one per voice).
+- Every envelope and LFO asks the same two questions (decided 2026-12-29, UI rule 10): **Trigger** (Each note / Free run) and **Tempo** (Hz or Seconds / Sync).
 
 ## Effects & routing
 - Effects (**reverb, delay**, chorus, EQ, compressor, distortion…) are devices of kind `effect`, in the same library.
@@ -100,7 +100,7 @@ milestones):
 |---|---|---|
 | 1 | **Core guarantees: a new instrument can't break the UI** | the instrument contract (#32, `docs/INSTRUMENT-CONTRACT.md`) ✅, safe building blocks (#31, `primitives/space.ts`, `primitives/trace.ts`) ✅, the instrument shell (#12, `devices/Shell.tsx`) ✅, an automatic checker every instrument must pass (#24, `?e2e=check`) ✅ for instruments, tests in line (#25) ✅. ✅ merged (PR #37) |
 | 2 | UI revamp: the instrument is the star | ✅ review rounds 9–11 (#21–#23) and the designer decisions (#16–#20), merged (PR #39, 2026-12-01); the Piano roll's ⚙ and help text (#14, #15) in PR #41 |
-| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33). VA_BEER ✅ (PR #42), SNAP built (branch `snap-synth`), first listen done, extended after it |
+| 3 | AI-generated instruments (trial) | an instrument generated from the contract passes the checker with no review round (#33). VA_BEER ✅ (PR #42), SNAP built (branch `snap-synth`), first listen done, extended after it; Vitriol built (branch `vitriol`), not heard yet |
 | 4 | Hardware screen 800×480 (later) | #27, once the feature set is final |
 
 No new instruments or big features before step 1 is done. Bugs found meanwhile are fixed by the core when they
@@ -135,7 +135,7 @@ Finished checklists, with the details of each build: [HISTORY.md](HISTORY.md), p
 | Phase | Status |
 |---|---|
 | 0 Design and tech tests · 1 Engine and Basalt · 2 Shared project · 3 Sequencer, songs, Flint · 4 Playing together | ✅ done |
-| 5 More instruments: Garnet, Opal, Quartz, Geode, VA_BEER | ✅ built; SNAP built, not merged |
+| 5 More instruments: Garnet, Opal, Quartz, Geode, VA_BEER | ✅ built; SNAP and Vitriol built, not merged |
 | 6 Mixer and song arrangement | ✅ done |
 | 7 Effects and routing | ✅ Reverb, Delay, sends, effects chain, Lo-fi, Low-pass, sidechain, master stage. Open: insert effects per instrument, routing view, global modulators |
 | 8 Hand-off package and integration guide for the friend's app | open |

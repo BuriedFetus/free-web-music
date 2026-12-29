@@ -65,7 +65,7 @@ Pick-up note for the next session. Branch `vabeer` (local, not pushed yet). Mock
 - **The link icon** (the box's colour, filled as far as the amount): next to the text of what it moves, on that
   drinker's side (both sides for shared things like the buzz); things without text show it beside the box with a
   short name ("L CUTOFF"). Drag up / down = 0-100 %; **double-click = remove**.
-- **Click a box = its settings on the board**, with two switches: Retrig / Free (ENV free = loops on its own; LFO
+- **Click a box = its settings on the board**, with two switches: Trigger, each note / free run (ENV free = loops on its own; LFO
   free = runs on) and Hz / Sync (LFO 4 bars … 1/16, ENV times snap to beats). LFOs swing both ways, ENVs push up.
 - Mock-up only: they run at screen rate. In the studio they belong in the engine (per voice if we want).
 - `?links` shows a few example links (review aid).
