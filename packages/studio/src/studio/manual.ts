@@ -344,6 +344,43 @@ export const MANUAL: Chapter[] = [
     ],
   },
   {
+    device: 'vitriol',
+    pages: [
+      {
+        title: 'Meet the laboratory',
+        body: ['Vitriol plays acid lines: one voice, a filter that squeals, and a toad that sings it.', 'The sixteen test tubes are the notes of the open pattern, the same ones the Piano roll shows. Press Play and write in them.'],
+        spots: [
+          { at: '.fwm-vitriol__scene@0.338,0.211', title: 'The tubes', text: 'Click an empty tube to pour a note in, drag it up or down to change the note, click it again to empty it.' },
+          { at: '.fwm-vitriol__scene@0.427,0.368', title: 'The flames', text: 'Accents: a note that bites. A few in a row climb higher and higher.' },
+          { at: '.fwm-vitriol__scene@0.630,0.418', title: 'The pipes', text: 'Slides: the note glides into the next tube. Into an empty tube, it is held.' },
+          { at: '.fwm-vitriol__scene@0.133,0.778', title: 'The flask', text: 'Shake it: a new line in the song’s key. Undo brings the old one back.' },
+        ],
+      },
+      {
+        title: 'The toad and its voice',
+        body: ['Drag things to change the sound. If something shows ⋯, click it for more.'],
+        spots: [
+          { at: '.fwm-vitriol__scene@0.500,0.622', title: 'The toad', text: 'The filter. Up opens its mouth, sideways makes it squeal.' },
+          { at: '.fwm-vitriol__scene@0.500,0.803', title: 'Its throat', text: 'How far each note pushes the filter open, and sideways, for how long.' },
+          { at: '.fwm-vitriol__scene@0.706,0.711', title: 'The spark coil', text: 'How hard the accents bite.' },
+          { at: '.fwm-vitriol__scene@0.121,0.562', title: 'The scope', text: 'Sideways: from a buzzing saw to a hollow square.' },
+          { at: '.fwm-vitriol__scene@0.263,0.711', title: 'The burner', text: 'Dirt: from clean to on fire. Click it for three kinds, and the level.' },
+        ],
+      },
+      {
+        title: 'Slides, echo and flies',
+        body: ['Two flies move things by themselves: pick one up and drop it on anything you can drag.'],
+        spots: [
+          { at: '.fwm-vitriol__scene@0.794,0.742', title: 'The glass coil', text: 'How long a slide takes.' },
+          { at: '.fwm-vitriol__scene@0.125,0.322', title: 'The pendulum', text: 'Echo, in time with the song. Sideways: more repeats.' },
+          { at: '.fwm-vitriol__scene@0.906,0.711', title: 'The drain', text: 'Reverb. Sideways: how big it is down there.' },
+          { at: '.fwm-vitriol__scene@0.738,0.929', title: 'The flies', text: 'Two LFOs. Click one for its shape and speed. A small round mark shows what it moves: drag it for how much, double-click to remove it.' },
+          { at: '.fwm-vitriol__dock', title: 'The dock', text: 'The sounds.' },
+        ],
+      },
+    ],
+  },
+  {
     device: 'flint',
     pages: [
       {

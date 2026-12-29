@@ -12,6 +12,7 @@
 @import '../skins/geode.css';
 @import '../skins/vabeer.css';
 @import '../skins/snap.css';
+@import '../skins/vitriol.css';
 @import '../skins/mixer.css';
 @import './shell.css';
 
@@ -485,28 +486,58 @@
 .fwm-vabeer__back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* SNAP: the greenhouse is the whole face, 16:9 inside its room; the dock and the small settings live inside it */
-.fwm-snap { display: grid; gap: 10px; }
-.fwm-snap__room { width: 100%; border-radius: calc(12px * var(--fwm-round)); background: var(--dev-snap-bg); }
-.fwm-fit--fill .fwm-snap { height: 100%; grid-template-rows: minmax(0, 1fr); }
-.fwm-fit--fill .fwm-snap__room { container-type: size; display: grid; place-items: center; flex: 1 1 auto; }
-.fwm-fit--fill .fwm-snap__scene { width: min(100cqw, 100cqh * 16 / 9); }
-.fwm-snap__scene { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: calc(12px * var(--fwm-round)); overflow: hidden; background: var(--dev-snap-bg); }
-.fwm-snap__scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.fwm-snap :focus-visible { outline: 2px solid var(--dev-snap-line); outline-offset: 2px; }
-.fwm-snap__pop .fwm-seg { margin: 0; justify-content: center; }
-.fwm-snap__pop .fwm-seg > * { flex: 0 0 auto; width: auto; min-width: 0; padding: 0 10px; white-space: nowrap; }
-.fwm-snap__knobs { display: flex; gap: 4px; }
-.fwm-snap__pop { position: absolute; z-index: 5; display: grid; justify-items: center; gap: 10px; padding: 12px 14px; max-width: calc(100% - 12px);
-  border-radius: calc(14px * var(--fwm-round)); background: var(--dev-snap-panel); box-shadow: 0 0 0 1px var(--dev-snap-edge); }
-.fwm-snap__dock { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px 6px; max-width: calc(100% - 16px);
-  border-radius: calc(14px * var(--fwm-round)); background: var(--dev-snap-panel); box-shadow: 0 0 0 1px var(--dev-snap-edge); }
-.fwm-snap__dock > button, .fwm-snap__dock .fwm-presetbtn { width: 50px; height: 46px; border: 0; border-radius: calc(10px * var(--fwm-round)); background: none;
-  color: var(--dev-snap-line); cursor: pointer; display: grid; place-items: center; padding: 0; font: 500 10px var(--fwm-font-ui); }
-.fwm-snap__dock > button:hover, .fwm-snap__dock > button[aria-pressed=true], .fwm-snap__dock .fwm-presetbtn:hover, .fwm-snap__dock .fwm-presetbtn[aria-expanded=true] { background: var(--dev-snap-hi); }
-.fwm-snap__dock > button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--dev-snap-line); }
-.fwm-snap__dock svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.fwm-snap__dock .fwm-presetmenu { top: auto; bottom: calc(100% + 10px); background: var(--dev-snap-panel); border-color: var(--dev-snap-edge); }
-.fwm-snap__dock .fwm-presetmenu .fwm-psave__pop { top: auto; bottom: calc(100% + 10px); }
+/* the drawn rooms (SNAP, Vitriol): one set of rules, each with its own colours */
+.fwm-snap { --room-bg: var(--dev-snap-bg); --room-line: var(--dev-snap-line); --room-panel: var(--dev-snap-panel); --room-edge: var(--dev-snap-edge); --room-hi: var(--dev-snap-hi); }
+.fwm-vitriol { --room-bg: var(--dev-vitriol-bg); --room-line: var(--dev-vitriol-line); --room-panel: var(--dev-vitriol-panel); --room-edge: var(--dev-vitriol-edge); --room-hi: var(--dev-vitriol-hi); }
+.fwm-snap,
+.fwm-vitriol { display: grid; gap: 10px; }
+.fwm-snap__room,
+.fwm-vitriol__room { width: 100%; border-radius: calc(12px * var(--fwm-round)); background: var(--room-bg); }
+.fwm-fit--fill .fwm-snap,
+.fwm-fit--fill .fwm-vitriol { height: 100%; grid-template-rows: minmax(0, 1fr); }
+.fwm-fit--fill .fwm-snap__room,
+.fwm-fit--fill .fwm-vitriol__room { container-type: size; display: grid; place-items: center; flex: 1 1 auto; }
+.fwm-fit--fill .fwm-snap__scene,
+.fwm-fit--fill .fwm-vitriol__scene { width: min(100cqw, 100cqh * 16 / 9); }
+.fwm-snap__scene,
+.fwm-vitriol__scene { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: calc(12px * var(--fwm-round)); overflow: hidden; background: var(--room-bg); }
+.fwm-snap__scene > canvas,
+.fwm-vitriol__scene > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.fwm-snap :focus-visible,
+.fwm-vitriol :focus-visible { outline: 2px solid var(--room-line); outline-offset: 2px; }
+.fwm-snap__pop .fwm-seg,
+.fwm-vitriol__pop .fwm-seg { margin: 0; justify-content: center; }
+.fwm-snap__pop .fwm-seg > *,
+.fwm-vitriol__pop .fwm-seg > * { flex: 0 0 auto; width: auto; min-width: 0; padding: 0 10px; white-space: nowrap; }
+.fwm-snap__knobs,
+.fwm-vitriol__knobs { display: flex; gap: 4px; }
+.fwm-snap__pop,
+.fwm-vitriol__pop { position: absolute; z-index: 5; display: grid; justify-items: center; gap: 10px; padding: 12px 14px; max-width: calc(100% - 12px);
+  border-radius: calc(14px * var(--fwm-round)); background: var(--room-panel); box-shadow: 0 0 0 1px var(--room-edge); }
+.fwm-snap__dock,
+.fwm-vitriol__dock { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 4px; padding: 4px 6px; max-width: calc(100% - 16px);
+  border-radius: calc(14px * var(--fwm-round)); background: var(--room-panel); box-shadow: 0 0 0 1px var(--room-edge); }
+.fwm-snap__dock > button,
+.fwm-vitriol__dock > button,
+.fwm-snap__dock .fwm-presetbtn,
+.fwm-vitriol__dock .fwm-presetbtn { width: 50px; height: 46px; border: 0; border-radius: calc(10px * var(--fwm-round)); background: none;
+  color: var(--room-line); cursor: pointer; display: grid; place-items: center; padding: 0; font: 500 10px var(--fwm-font-ui); }
+.fwm-snap__dock > button:hover,
+.fwm-vitriol__dock > button:hover,
+.fwm-snap__dock > button[aria-pressed=true],
+.fwm-vitriol__dock > button[aria-pressed=true],
+.fwm-snap__dock .fwm-presetbtn:hover,
+.fwm-vitriol__dock .fwm-presetbtn:hover,
+.fwm-snap__dock .fwm-presetbtn[aria-expanded=true],
+.fwm-vitriol__dock .fwm-presetbtn[aria-expanded=true] { background: var(--room-hi); }
+.fwm-snap__dock > button[aria-pressed=true],
+.fwm-vitriol__dock > button[aria-pressed=true] { box-shadow: inset 0 0 0 1px var(--room-line); }
+.fwm-snap__dock svg,
+.fwm-vitriol__dock svg { width: 26px; height: 26px; stroke: currentColor; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.fwm-snap__dock .fwm-presetmenu,
+.fwm-vitriol__dock .fwm-presetmenu { top: auto; bottom: calc(100% + 10px); background: var(--room-panel); border-color: var(--room-edge); }
+.fwm-snap__dock .fwm-presetmenu .fwm-psave__pop,
+.fwm-vitriol__dock .fwm-presetmenu .fwm-psave__pop { top: auto; bottom: calc(100% + 10px); }
 @container (max-width: 700px) {
   .fwm-geode__dock button { width: 40px; height: 44px; font-size: 0; }
   .fwm-geode__dock .fwm-geode__roombtns button { width: 20px; height: 20px; font-size: 13px; }

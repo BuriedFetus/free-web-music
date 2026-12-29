@@ -2,7 +2,7 @@
 // this component gives it the values and takes its drags, and draws the DOM parts inside it: the small settings a
 // click on a thing opens (knobs, the core's) and the dock, the options zone (contract P5): preset, plant, hold.
 // The plants are its keys, so it shows no others. Frame, people and preset menu are the shell's.
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Shell, ShellPresetIcon } from '../Shell';
 import { useEngine } from '../../engine/EngineProvider';
 import { useDeviceState, useDeviceSync } from '../../engine/useDeviceSync';
@@ -11,6 +11,7 @@ import { ParamKnob, type DeviceProps, type ParamCtx } from '../basalt/Basalt';
 import { defaultsOf } from '../garnet/Garnet';
 import { canRoute } from '../../model/deviceStore';
 import { formatParam } from '../../model/params';
+import { useBeside } from '../../primitives/useBeside';
 import { showRegionTip } from '../../studio/Tips';
 import { createGarden, W, type Bug, type Detail, type Garden, type GardenIO } from './scene';
 import { SNAP_PRESETS } from './presets';
@@ -111,34 +112,8 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
     };
   }, [m, store]);
 
-  // ---- the small settings: beside what was clicked, always inside the greenhouse; a click elsewhere or Esc closes them ----
-  const popEl = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<CSSProperties>({ visibility: 'hidden' });
   const plant = Math.round(state.params.plant ?? 0);
-  useLayoutEffect(() => {
-    const p = popEl.current, w = wrap.current;
-    if (!pop || !p || !w) return;
-    const sw = w.offsetWidth, sh = w.offsetHeight, k = sw / W; // layout pixels (contract N1, N2)
-    const above = pop.at.y * k - p.offsetHeight - 10;
-    setPos({ left: Math.max(6, Math.min(sw - p.offsetWidth - 6, pop.at.x * k - p.offsetWidth / 2)), top: Math.max(6, Math.min(sh - p.offsetHeight - 66, above < 6 ? pop.at.y * k + 90 : above)) });
-  }, [pop, plant, state.params.l1y, state.params.l2y]);
-  useEffect(() => {
-    if (!pop) return setPos({ visibility: 'hidden' });
-    const down = (e: PointerEvent) => {
-      if (!popEl.current?.contains(e.target as Node) && e.target !== cv.current) setPop(null);
-    };
-    const esc = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.preventDefault();
-      setPop(null);
-    };
-    addEventListener('pointerdown', down, true);
-    addEventListener('keydown', esc, true);
-    return () => {
-      removeEventListener('pointerdown', down, true);
-      removeEventListener('keydown', esc, true);
-    };
-  }, [pop]);
+  const beside = useBeside({ at: pop?.at ?? null, scene: wrap, canvas: cv, width: W, close: () => setPop(null), sized: `${pop?.what}${plant}${state.params.l1y}${state.params.l2y}` });
 
   const hold = (state.params.hold ?? 0) > 0.5;
   const spec = (id: string) => m.params.find((p) => p.id === id)!;
@@ -161,7 +136,7 @@ export function Snap({ store, host, slot, user = { name: 'You', color: 'var(--fw
         <div ref={wrap} className="fwm-snap__scene">
           <canvas ref={cv} aria-label="The greenhouse: drag, click or play anything" />
           {pop && (
-            <div ref={popEl} className="fwm-snap__pop" role="dialog" aria-label={DETAIL[pop.what].name} style={pos}>
+            <div ref={beside.ref} className="fwm-snap__pop" role="dialog" aria-label={DETAIL[pop.what].name} style={beside.style}>
               {pop.pick ? (
                 <div className="fwm-seg fwm-seg--wrap" role="group" aria-label={`What ${DETAIL[pop.what].name} moves`}>
                   {pop.pick.map((id) => <Button key={id} variant="seg" label={spec(id).label} onPress={() => { link(pop.what as Bug, id); setPop(null); }}>{spec(id).label}</Button>)}

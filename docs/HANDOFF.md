@@ -20,6 +20,11 @@ under way. `main` has everything up to PR #47:
 then a well (reverb), two envelopes and two LFOs (snails, crickets) and ⋯ on what opens (contract `P10`, VA_BEER too) were added.
 What each object does and what is left: `docs/SNAP.md`.
 
+**In progress: Vitriol**, an acid bassline synth in a night laboratory. Built whole on branch `vitriol` (on top of `snap-synth`, not
+pushed): engine, face, twelve sounds, MIDI map, manual, tests. Its sixteen test tubes are the open pattern's own notes. Nobody has
+heard it yet. Everything about it: `docs/VITRIOL.md`. SNAP and Vitriol now share their drawing pens (`primitives/pens.ts`), the pop-up's
+place (`primitives/useBeside.ts`) and their LFO (`dsp/song_lfo.rs`).
+
 **In progress: MIDI** (branch `midi`, draft PR #48): a phone or controller plays the instruments (instrument n = channel n) and
 gets their current values when it asks. The map and the phone's rules: `docs/MIDI.md`. The maintainer's phone app is
 adapted separately (`docs/midi-ci-example.json` is its test exchange). Not tried yet: the real phone, Firefox, and
@@ -31,8 +36,9 @@ browser storage, not beside the songs. It speaks native MIDI 2.0 on Linux (`docs
 pretend controllers only: no real MIDI 2.0 device has been tried. Every new instrument needs its MIDI map (contract `P9`).
 
 ## Next
-1. SNAP: the maintainer tries the well, the snails and the crickets; then tuning, and its real name.
-2. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
+1. Vitriol: a listen (squelch, accents, slides, the twelve sounds), then tuning.
+2. SNAP: the maintainer tries the well, the snails and the crickets; then tuning, and its real name.
+3. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
 
 ## Waiting on the maintainer
 - **The application:** a try on the real screen with real sound (`npm run app`); the notes of the other project, for the controller.
@@ -50,6 +56,8 @@ pretend controllers only: no real MIDI 2.0 device has been tried. Every new inst
   have not been measured.
 - Browser checks that measure sound (`mixer`, `switch`) fail on the Raspberry Pi when two browsers run at once; run them alone.
 - The engine's CPU budget test can fail when every engine test runs at once; run it alone before believing it.
+- `?e2e=check` at 1920×1080 sometimes reports a "ResizeObserver loop" page error at the top bar, once with nothing else running; a
+  second run passed. Cause not found.
 - The checker's planted self-test depends on the last instrument in the registry.
 - The Library manual's cards nest a button in a button (React warns in dev).
 - The published design kit artifacts are older than the skins.

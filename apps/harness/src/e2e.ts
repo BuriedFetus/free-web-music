@@ -93,6 +93,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'gobj') return runGeodeObjects(p, engineRef, ok, out);
   if (role === 'vabeer') return runVaBeer(p, engineRef, ok, out);
   if (role === 'snap') return runSnap(p, engineRef, ok, out);
+  if (role === 'vitriol') return runVitriol(p, engineRef, ok, out);
   if (role === 'manual') return runManual(ok, out);
   if (role === 'check') return runCheck(ok, out);
   if (role === 'look') return runLook(s.doc, ok, out);
@@ -2500,6 +2501,149 @@ async function runSnap(p: Project, engineRef: { current: Engine | null }, ok: (c
     ok(!errs.length, 'no errors' + (errs.length ? ': ' + errs.join('; ') : ''));
   } catch (e) {
     out.push(`FAIL snap: ${String(e)}`);
+  }
+  await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+}
+
+/** Vitriol: the tubes are the pattern's notes, everything in the laboratory drags, clicks and links; the line sounds. */
+async function runVitriol(p: Project, engineRef: { current: Engine | null }, ok: (c: boolean, l: string) => void, out: string[]) {
+  const errs: string[] = [];
+  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  try {
+    await sleep(400);
+    await addInst('Vitriol');
+    await sleep(600);
+    const id = p.tracks().find((t) => t.device === 'vitriol')!.id;
+    const man = deviceEntry('vitriol')!.manifest!;
+    const dev = () => p.deviceStore(id, man)!;
+    const val = (k: string) => dev().getState().params[k] ?? man.params.find((q) => q.id === k)!.default;
+    const notes = () => p.notes(id, p.patternList(id)[0].id).map(([, n]) => n);
+    type G = { spots: Record<string, { x: number; y: number }>; hint(): string | null };
+    const cv = () => $('.fwm-devwrap .fwm-vitriol__scene canvas') as HTMLCanvasElement & { fwmLab?: G };
+    await until('the laboratory', () => !!cv()?.fwmLab?.spots.toad, 4000);
+    const ev = (type: string, x: number, y: number) => {
+      const r = cv().getBoundingClientRect();
+      cv().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: r.left + (x / 1600) * r.width, clientY: r.top + (y / 900) * r.height, pointerId: 9, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+    };
+    const drag = async (k: string, dx: number, dy: number) => {
+      await until(k, () => !!cv().fwmLab!.spots[k], 2000);
+      await sleep(70);
+      const from = { ...cv().fwmLab!.spots[k] };
+      ev('pointerdown', from.x, from.y);
+      if (dx || dy) for (let i = 1; i <= 6; i++) { ev('pointermove', from.x + (dx * i) / 6, from.y + (dy * i) / 6); await sleep(9); }
+      ev('pointerup', from.x + dx, from.y + dy);
+      await sleep(70);
+    };
+    const part = new URLSearchParams(location.search).get('part');
+    for (const where of ['in its panel', 'full size'] as const) {
+      if (part && (part === 'full') !== (where === 'full size')) continue;
+      if (where === 'full size') {
+        dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+        await sleep(1500);
+      }
+      dev().load({ params: {}, routes: [] });
+      out.push(`INFO vitriol: ${where}, drawn at ×${(cv().getBoundingClientRect().width / 1600).toFixed(2)}`);
+      // the tubes write the pattern
+      p.setNotes(id, p.patternList(id)[0].id, []);
+      await sleep(150);
+      await drag('tube0', 0, 0);
+      await drag('tube1', 0, -60);
+      ok(notes().length === 2 && notes()[0].m === 36 && notes()[1].s === 1 && notes()[1].m > 36, `${where}: a click pours a note, a drag chooses it (${notes().map((n) => n.m).join(', ')})`);
+      await drag('tube0', 0, 45);
+      ok(notes()[0].m < 36, `${where}: a full tube dragged down = a lower note (${notes()[0].m})`);
+      await drag('accent1', 0, 0);
+      await drag('pipe0', 0, 0);
+      ok(notes()[1].v === 1 && notes()[0].l > 1, `${where}: a click lights an accent, a click opens a slide`);
+      await drag('tube1', 0, 0);
+      ok(notes().length === 1 && notes()[0].l < 1, `${where}: a click empties a tube, and shuts the pipe into it`);
+      await sleep(500);
+      await drag('flask', 0, 0);
+      ok(notes().length > 6 && notes()[0].s === 0, `${where}: the flask shakes a new line (${notes().length} notes)`);
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
+      await sleep(80);
+      ok(notes().length === 1, `${where}: … and undo brings the old one back`);
+      p.setPatternLen(id, p.patternList(id)[0].id, 32);
+      await sleep(150);
+      await drag('page', 0, 0);
+      await drag('tube2', 0, 0);
+      ok(notes().some((n) => n.s === 18), `${where}: the next sixteen of a longer pattern`);
+      await drag('page', 0, 0);
+      p.setPatternLen(id, p.patternList(id)[0].id, 16);
+      const chk = async (what: string, k: string, spot: string, dx: number, dy: number, dir: number) => {
+        const v0 = val(k);
+        await drag(spot, dx, dy);
+        ok(Math.sign(val(k) - v0) === dir, `${where}: ${what} (${k} ${v0.toFixed(2)} → ${val(k).toFixed(2)})`);
+      };
+      await chk('the toad up = brighter', 'cut', 'toad', 0, -60, 1);
+      await chk('the toad sideways = more reso', 'res', 'toad', 140, 0, 1);
+      await chk('its throat up = more push', 'env', 'sac', 0, -60, 1);
+      await chk('its throat sideways = shorter', 'dec', 'sac', -140, 0, -1);
+      await chk('the scope sideways = squarer', 'wave', 'scope', 120, 0, 1);
+      await chk('the burner up = dirtier', 'burn', 'burner', 0, -60, 1);
+      await chk('the spark coil down = softer accents', 'acc', 'spark', 0, 60, -1);
+      await chk('the glass coil sideways = longer slides', 'slide', 'coil', 90, 0, 1);
+      await chk('the pendulum up = more echo', 'echo', 'clock', 0, -60, 1);
+      await chk('the pendulum sideways = more repeats', 'efb', 'clock', 140, 0, 1);
+      await chk('the drain up = more reverb', 'duct', 'drain', 0, -60, 1);
+      await chk('the drain sideways = smaller', 'dsize', 'drain', -140, 0, -1);
+      const bad: string[] = [];
+      for (const [k, n] of [['toad', 5], ['sac', 5], ['scope', 3], ['burner', 3], ['coil', 2], ['clock', 2], ['drain', 2], ['fly0', 0], ['fly1', 1]] as const) {
+        await drag(k, 0, 0);
+        const el = $('.fwm-devwrap .fwm-vitriol__pop'), r = el?.getBoundingClientRect(), s = cv().getBoundingClientRect();
+        if (!r || r.left < s.left - 1 || r.right > s.right + 1 || r.top < s.top - 1 || r.bottom > s.bottom + 1) bad.push(`${k}: ${r ? 'sticks out' : 'nothing opened'}`);
+        else if (el!.querySelectorAll('[role=slider]').length < n) bad.push(`${k}: too few knobs`);
+        else if ([...el!.querySelectorAll('button')].some((b) => b.scrollWidth > b.clientWidth + 1 || b.offsetHeight > 60)) bad.push(`${k}: a choice's name is cut or broken`);
+        dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+        await sleep(60);
+        if ($('.fwm-devwrap .fwm-vitriol__pop')) bad.push(`${k}: Esc left it open`);
+      }
+      ok(!bad.length, `${where}: nine things open their settings, all inside${bad.length ? ': ' + bad.join('; ') : ''}`);
+      const points = async (k: string, want: string | null) => { const s = cv().fwmLab!.spots[k]; for (let i = 0; i < 20; i++) { ev('pointermove', s.x, s.y); await sleep(60); if (cv().fwmLab!.hint() === want) return true; } return false; };
+      ok((await points('toad', 'toad')) && (await points('spark', null)), `${where}: ⋯ on the toad, not on the spark coil`);
+      const rs = () => dev().getState().routes;
+      const drop = async (fly: string, on: string) => { const g = cv().fwmLab!.spots, a = g[fly], b = g[on]; await drag(fly, b.x - a.x, b.y - a.y); };
+      await drop('fly0', 'spark');
+      ok(rs().length === 1 && rs()[0].src === 'l1' && rs()[0].target === 'acc', `${where}: fly 1 dropped on the spark coil moves the accent`);
+      const d0 = rs()[0]?.depth ?? 0;
+      await drag('link0', 0, -45);
+      ok((rs()[0]?.depth ?? 0) > d0, `${where}: its mark dragged up = more`);
+      await drop('fly1', 'toad');
+      const asks = [...document.querySelectorAll('.fwm-devwrap .fwm-vitriol__pop button')] as HTMLButtonElement[];
+      ok(asks.length === 3 && asks.every((b) => b.scrollWidth <= b.clientWidth + 1), `${where}: fly 2 on the toad asks which knob (${asks.map((b) => b.textContent).join(', ')})`);
+      asks[0]?.click();
+      await sleep(80);
+      ok(rs().some((r) => r.src === 'l2' && r.target === 'cut'), `${where}: … cutoff, linked`);
+      { const l = cv().fwmLab!.spots.link0, r = cv().getBoundingClientRect(); cv().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + (l.x / 1600) * r.width, clientY: r.top + (l.y / 900) * r.height })); }
+      await sleep(60);
+      ok(rs().length === 1 && rs()[0].src === 'l2', `${where}: a double-click on the mark removes the link`);
+    }
+    // the sound: Play, and the line is heard as written
+    dev().load({ params: {}, routes: [] });
+    p.setNotes(id, p.patternList(id)[0].id, [0, 2, 4, 6, 8, 10, 12, 14].flatMap((s) => [{ s, l: 1.25, m: 36, v: 0.8 }, { s: s + 1, l: 0.5, m: 48, v: 1 }]));
+    if (!engineRef.current?.last) btn('Sound')?.click();
+    await until('Vitriol in the engine', () => Object.values(engineRef.current?.last?.devices ?? {}).some((d) => d?.eff.length === man.params.length), 5000);
+    const slot = Number(Object.entries(engineRef.current!.last!.devices).find(([, d]) => d?.eff.length === man.params.length)![0]);
+    const viz = () => engineRef.current!.last!.devices[slot].viz!;
+    await sleep(300);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+    let pk = 0, charge = 0, between = 0, accents = 0;
+    for (let i = 0; i < 120; i++) {
+      await sleep(16);
+      const v = viz();
+      pk = Math.max(pk, ...Array.from(engineRef.current!.last!.scope).map(Math.abs));
+      charge = Math.max(charge, v[4]);
+      if (v[0] > 37 && v[0] < 47) between++;
+      if (v[11]) accents++;
+    }
+    ok(pk > 0.02 && pk <= 1, `Play: the line is heard (peak ${pk.toFixed(3)})`);
+    ok(between > 0, `… it slides between its notes (caught ${between} times on the way)`);
+    ok(accents > 0 && charge > 0.1, `… and its accents charge the filter (${charge.toFixed(2)})`);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', bubbles: true, cancelable: true }));
+    await sleep(1500);
+    ok(viz()[1] === 0, 'Stop: no note is left on');
+    ok(!errs.length, 'no errors' + (errs.length ? ': ' + errs.join('; ') : ''));
+  } catch (e) {
+    out.push(`FAIL vitriol: ${String(e)}`);
   }
   await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
 }

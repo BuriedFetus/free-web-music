@@ -2,12 +2,14 @@
 //! Rules: no allocation, no locking, no unbounded loops. Everything here runs on the audio thread.
 
 pub mod biquad;
+pub mod diode;
 pub mod env;
 pub mod halfband;
 pub mod lfo;
 pub mod osc;
 pub mod rng;
 pub mod smooth;
+pub mod song_lfo;
 pub mod svf;
 
 pub use libm::{cosf, expf, powf, sinf, tanf};

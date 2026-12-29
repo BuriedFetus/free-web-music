@@ -635,3 +635,41 @@ Presets (Program Change): 0 Midnight snap · 1 Slug trap keys · 2 Spore choir �
 | 67 | 63 | `e2S` | ENV 2 sustain | env2 | 0 to 100 % | 89 |
 | 68 | 64 | `e2R` | ENV 2 release | env2 | 20 to 8000 ms (exp) | 58 |
 | 69 | 65 | `e2m` | ENV 2 start | env2 | 32 = Each note, 96 = First note | 32 |
+
+### 8. Vitriol (`vitriol`)
+
+30 parameters. 
+Presets (Program Change): 0 Toad juice · 1 Midnight squelch · 2 Rubber belly · 3 Square swamp · 4 Burnt acid · 5 Warehouse, 4 am · 6 Slow tide · 7 Lullaby for a toad · 8 Folded glass · 9 Dry heave · 10 Deep drain · 11 Bubble bath
+
+| CC | NRPN | id | Name | Section | Values | Default CC |
+|---|---|---|---|---|---|---|
+| 2 | 0 | `wave` | Saw → square | osc | 0 to 100 % | 0 |
+| 4 | 1 | `tune` | Tune | osc | -12 to 12 st | 64 |
+| 8 | 2 | `sub` | Sub | osc | 0 to 100 % | 0 |
+| 74 | 3 | `cut` | Cutoff | filter | 80 to 5000 Hz (exp) | 45 |
+| 71 | 4 | `res` | Reso | filter | 0 to 100 % | 89 |
+| 9 | 5 | `env` | Env mod | filter | 0 to 100 % | 70 |
+| 75 | 6 | `dec` | Decay | filter | 60 to 3000 ms (exp) | 51 |
+| 12 | 7 | `track` | Key tracking | filter | 0 to 100 % | 0 |
+| 13 | 8 | `acc` | Accent | line | 0 to 100 % | 77 |
+| 14 | 9 | `slide` | Slide time | line | 10 to 500 ms (exp) | 59 |
+| 15 | 10 | `adec` | Note fade | line | 150 to 8000 ms (exp) | 96 |
+| 16 | 11 | `burn` | Drive | burner | 0 to 100 % | 26 |
+| 17 | 12 | `kind` | Kind | burner | 21 = Warm, 64 = Fuzz, 106 = Fold | 21 |
+| 18 | 13 | `btone` | Tone | burner | 0 to 100 % | 89 |
+| 19 | 14 | `echo` | Echo | air | 0 to 100 % | 19 |
+| 20 | 15 | `etime` | Echo time | air | 9 = 1/16, 27 = 1/8 T, 45 = 1/8, 64 = 1/8 ., 82 = 1/4, 100 = 1/4 ., 118 = 1/2 | 64 |
+| 21 | 16 | `efb` | Repeats | air | 0 to 100 % | 51 |
+| 22 | 17 | `duct` | Reverb | air | 0 to 100 % | 10 |
+| 23 | 18 | `dsize` | Size | air | 300 to 8000 ms (exp) | 58 |
+| 3 | 19 | `lvl` | Level | out | 0 to 100 % | 89 |
+| 24 | 20 | `l1w` | LFO 1 shape | lfo1 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
+| 25 | 21 | `l1r` | LFO 1 speed | lfo1 | 0.05 to 20 Hz (exp) | 38 |
+| 26 | 22 | `l1y` | LFO 1 clock | lfo1 | 32 = Free, 96 = In time | 96 |
+| 27 | 23 | `l1d` | LFO 1 length | lfo1 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 8 |
+| 28 | 24 | `l1m` | LFO 1 start | lfo1 | 32 = Runs on, 96 = Each note | 32 |
+| 29 | 25 | `l2w` | LFO 2 shape | lfo2 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
+| 30 | 26 | `l2r` | LFO 2 speed | lfo2 | 0.05 to 20 Hz (exp) | 70 |
+| 31 | 27 | `l2y` | LFO 2 clock | lfo2 | 32 = Free, 96 = In time | 32 |
+| 33 | 28 | `l2d` | LFO 2 length | lfo2 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 72 |
+| 34 | 29 | `l2m` | LFO 2 start | lfo2 | 32 = Runs on, 96 = Each note | 32 |

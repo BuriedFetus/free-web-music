@@ -1,5 +1,6 @@
 // Basalt: mono bass synth, front panel. Layout and behaviour follow the approved design kit
 // (design/kit/index.html). It only uses primitives from the theme, so hosts can restyle it.
+import type { Note } from '../../model/project';
 import { inKey, isRoot, snapToKey, type SongKey } from '../../model/scales';
 import { Shell, ShellSends } from '../Shell';
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react';
@@ -21,6 +22,22 @@ const LFO_HINT = [
   'Retrig: restarts at every new note',
   'Poly: one LFO per voice, each starts with its note',
 ];
+
+/** The notes of the open pattern: the very ones the Piano roll shows, never a second sequencer. Each change can be undone. */
+export interface PatternHost {
+  /** Steps (16 = a bar). */
+  len: number;
+  notes: [string, Note][];
+  /** The step you hear now, or -1 (stopped, or another pattern plays). */
+  playing(): number;
+  add(n: Note): void;
+  update(id: string, patch: Partial<Note>): void;
+  remove(id: string): void;
+  /** All notes at once, one undo step. */
+  replace(notes: Note[]): void;
+  /** Hear a note while editing (only this person). */
+  audition(note: number, on: boolean): void;
+}
 
 /**
  * When a device runs inside the studio, the host routes its notes (sound for everyone, recording)
@@ -61,6 +78,8 @@ export interface DeviceHost {
   small?: boolean;
   /** Show the SEND knobs on the panel (the designer's pick per instrument, registry `sendKnobs`; UI rule 3). */
   sendKnobs?: boolean;
+  /** The pattern open in the Piano roll, for a face that shows its notes (Vitriol's tubes). */
+  pattern?: PatternHost;
   /** Geode: its tape (recording, the demo tape, removing it). */
   geode?: import('../geode/types').GeodeHost;
 }

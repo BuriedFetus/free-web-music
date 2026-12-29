@@ -54,11 +54,11 @@ describe('MIDI-CI', () => {
     expect(r.say([...head(0x30), 1, 0, 0, 0xf7]).out).toEqual([[0xf0, 0x7e, 0x7f, 0x0d, 0x31, 2, ...le(STUDIO, 4), ...le(PHONE, 4), 4, 0, 0, 0xf7]]);
   });
   it('every channel, knob, option list and preset list, in pieces the phone can take', () => {
-    const devices = ['basalt', 'garnet', 'quartz', 'opal', 'geode', 'vabeer', 'flint', 'snap'];
+    const devices = ['basalt', 'garnet', 'quartz', 'opal', 'geode', 'vabeer', 'flint', 'snap', 'vitriol'];
     for (const max of [128, 512, 4096]) {
       const r = rig(max, ...devices);
       const channels = r.get({ resource: 'ChannelList' }).data;
-      expect(channels.map((c: { channel: number }) => c.channel)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+      expect(channels.map((c: { channel: number }) => c.channel)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
       for (const [i, c] of channels.entries()) {
         expect(c.programTitle).toBe(deviceEntry(devices[i])!.presets![0].name);
         const [ctrl, prog] = c.links;
