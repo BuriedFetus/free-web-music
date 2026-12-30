@@ -11,7 +11,7 @@
 //! - Attack: how fast the sound goes down.
 
 use super::line::{take_big, with_arena};
-use super::{lofi::Lofi, lowpass::Lowpass};
+use super::{comp::Comp, lofi::Lofi, lowpass::Lowpass};
 use crate::dsp::{one_pole_coef, smooth::Smoother};
 use crate::BLOCK;
 
@@ -24,6 +24,7 @@ pub const END: u8 = 255;
 pub const SIDECHAIN: u32 = 1;
 pub const FILTER: u32 = 2;
 pub const LOFI: u32 = 3;
+pub const COMPRESSOR: u32 = 4;
 
 /// Parameter numbers for `fwm_ins_param`. 0 is On for every kind.
 pub mod param {
@@ -41,6 +42,14 @@ pub mod param {
     /// Lo-fi: wow, flutter, saturation, age, noise, crackle, mix (0..1), then 0 tape / 1 vinyl.
     pub const LO_WOW: u32 = 1;
     pub const LO_VINYL: u32 = 8;
+    /// Compressor: 0 Punch / 1 Smooth / 2 Glue, dB, ratio (4 = 4:1), seconds, seconds, 0..1, dB.
+    pub const CP_CHARACTER: u32 = 1;
+    pub const CP_THRESHOLD: u32 = 2;
+    pub const CP_RATIO: u32 = 3;
+    pub const CP_ATTACK: u32 = 4;
+    pub const CP_RELEASE: u32 = 5;
+    pub const CP_MIX: u32 = 6;
+    pub const CP_GAIN: u32 = 7;
 }
 
 /// From the threshold to the full dip.
@@ -108,6 +117,7 @@ pub enum Unit {
     Sidechain(Sidechain),
     Filter(Lowpass),
     Lofi(Lofi),
+    Compressor(Comp),
 }
 
 pub struct Cell {
@@ -123,6 +133,7 @@ impl Cell {
         }
         match &mut self.unit {
             Unit::Sidechain(s) => s.set(p, v),
+            Unit::Compressor(x) => x.set(p, v),
             Unit::Filter(f) => {
                 match p {
                     param::FL_CUTOFF => f.cutoff = v,
@@ -173,6 +184,7 @@ impl Cell {
         match &mut self.unit {
             Unit::Filter(f) => f.process(l, r),
             Unit::Lofi(x) => x.process(l, r),
+            Unit::Compressor(x) => x.process(l, r),
             Unit::Sidechain(_) => {}
         }
         if fading {
@@ -209,6 +221,7 @@ impl Cells {
         let unit = match kind {
             SIDECHAIN => Unit::Sidechain(Sidechain::new(fs)),
             FILTER => Unit::Filter(Lowpass::new(fs)),
+            COMPRESSOR => Unit::Compressor(Comp::new(fs)),
             LOFI => {
                 let each = (CELL_SECONDS * fs) as usize;
                 let (ptr, len) = *self.mem.get_or_insert_with(|| {
@@ -234,6 +247,16 @@ impl Cells {
         if let Some(Some(c)) = self.cells.get_mut(cell) {
             c.set(p, if v.is_finite() { v } else { 0.0 });
         }
+    }
+    /// For the live picture of the effect in a cell: [the loudest it heard, its lowest gain] since the last call; 0, 1
+    /// when it is no dynamics effect.
+    pub fn take_seen(&mut self, cell: usize) -> (f32, f32) {
+        let (heard, lowest) = match self.cells.get_mut(cell) {
+            Some(Some(Cell { unit: Unit::Sidechain(s), .. })) => (&mut s.heard, &mut s.lowest),
+            Some(Some(Cell { unit: Unit::Compressor(s), .. })) => (&mut s.heard, &mut s.lowest),
+            _ => return (0.0, 1.0),
+        };
+        (core::mem::replace(heard, 0.0), core::mem::replace(lowest, 1.0))
     }
     pub fn clear(&mut self) {
         self.cells = core::array::from_fn(|_| None);
@@ -337,14 +360,10 @@ impl Chain {
             _ => None,
         })
     }
-    /// For the live pictures: [heard, lowest gain] of each step of the chain since the last call (0, 1 when it is no sidechain).
+    /// For the live pictures: `Cells::take_seen` of each step of the chain.
     pub fn take_seen(&mut self, out: &mut [f32; CELLS * 2]) {
         for (k, i) in self.order.now.into_iter().enumerate() {
-            (out[k * 2], out[k * 2 + 1]) = (0.0, 1.0);
-            if let Some(Some(Cell { unit: Unit::Sidechain(s), .. })) = self.cells.cells.get_mut(i as usize) {
-                (out[k * 2], out[k * 2 + 1]) = (s.heard, s.lowest);
-                (s.heard, s.lowest) = (0.0, 1.0);
-            }
+            (out[k * 2], out[k * 2 + 1]) = self.cells.take_seen(i as usize);
         }
     }
     pub fn process<'k>(&mut self, l: &mut [f32], r: &mut [f32], key: &dyn Fn(i32) -> Option<&'k [f32]>) {

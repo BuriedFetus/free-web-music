@@ -1075,7 +1075,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     btn('Add an effect')!.click();
     await sleep(80);
     const mb = $('.fwm-fxmenu')!.getBoundingClientRect();
-    ok(mb.left >= 0 && mb.top >= 0 && mb.right <= innerWidth && mb.bottom <= innerHeight && !btn('Add Reverb') && !btn('Add Sidechain'), 'the + menu is inside the window, without a second Reverb or a Sidechain (Master)');
+    ok(mb.left >= 0 && mb.top >= 0 && mb.right <= innerWidth && mb.bottom <= innerHeight && !btn('Add Reverb') && !btn('Add Sidechain') && !!btn('Add Compressor'), 'the + menu is inside the window, without a second Reverb or a Sidechain (Master)');
     btn('Add Lo-fi')!.click();
     await sleep(50);
     ok(order() === 'delay,reverb,lowpass,lofi' && p.fx('lofi.style') === 'vinyl' && !$('.fwm-fxmenu'), `+ adds Lo-fi at the end, as it was (${order()})`);
@@ -1142,7 +1142,35 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     p.fxSet(pad, sc + '.on', false);
     const still = await swing();
     ok(pump > still + 6, `it pumps under the muted kick (${pump.toFixed(1)} dB up and down; off: ${still.toFixed(1)} dB)`);
+    // Compressor: on an instrument, then on Master, with its live picture
+    const fxu = () => $('.fwm-fxu[data-fx=compressor]');
+    for (const [who, strip] of [['an instrument', pad], ['Master', 'master']]) {
+      ($(`.fwm-strip[data-owner="${strip}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+      await sleep(120);
+      btn('Add an effect')!.click();
+      await sleep(80);
+      btn('Add Compressor')!.click();
+      await sleep(120);
+      const cp = p.chain(strip).at(-1)!;
+      [...fxu()!.querySelectorAll('button')].find((b) => b.textContent === 'Smooth')!.click();
+      p.fxSet(strip, cp + '.smooth.threshold', 0.3);
+      await sleep(80);
+      ok(p.fxGet(strip, cp + '.character') === 'smooth' && !!fxu()!.querySelector('.fwm-fxpic__dash'), `${who}: Compressor, its character and its curve`);
+      btn('Play')!.click();
+      await sleep(900);
+      let least = 1, heard = 0;
+      const at = p.chain(strip).indexOf(cp) * 2;
+      for (let i = 0; i < 30; i++) { const s = engineRef.current!.last!.fx!.seen; heard = Math.max(heard, s[at]); least = Math.min(least, s[at + 1]); await sleep(16); }
+      const on = !!fxu()!.querySelector('.fwm-fxpic__live');
+      btn('Stop')!.click();
+      await sleep(400);
+      ok(on && heard > 0.01 && least < 0.9, `${who}: it squeezes, live (hears ${heard.toFixed(2)}, ${(-20 * Math.log10(least)).toFixed(1)} dB)`);
+      p.removeFx(strip, cp);
+    }
+    ($(`.fwm-strip[data-owner="${pad}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+    await sleep(120);
     p.fxSet(pad, sc + '.on', true);
+    await sleep(80);
     btn('From: Kick')!.click();
     await sleep(80);
     btn(`${p.track(flint)!.name}: Snare`)?.click();

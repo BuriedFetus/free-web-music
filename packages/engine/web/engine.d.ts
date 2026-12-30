@@ -44,7 +44,7 @@ export interface EngineTick {
   /** row: id of the song row playing (song mode), rowPos: steps since that row started. */
   /** Peak |sample| since the last tick: [slot0 L, slot0 R, slot1 L, …, master L (index 32), master R]. */
   meters: Float32Array;
-  /** Per step of a slot's chain since the last tick: [the level its sidechain heard, its lowest gain]; only while watched (watchFx). */
+  /** Per step of a slot's chain since the last tick: [the level its sidechain or compressor heard, its lowest gain]; only while watched (watchFx). */
   fx?: { slot: number; seen: Float32Array };
   /** The Scope panel's source (see setProbe), oldest → newest, 4096 samples; only while a probe is set. */
   probe?: Float32Array;
@@ -150,13 +150,14 @@ export type FxParam =
   | 'delay.on' | 'delay.time' | 'delay.feedback' | 'delay.tone' | 'delay.pingpong' | 'delay.return'
   | 'lofi.on' | 'lofi.wow' | 'lofi.flutter' | 'lofi.saturation' | 'lofi.age' | 'lofi.noise' | 'lofi.crackle' | 'lofi.mix' | 'lofi.vinyl'
   | 'lowpass.on' | 'lowpass.cutoff' | 'lowpass.resonance' | 'lowpass.high';
-export type AddedKind = 'sidechain' | 'lowpass' | 'lofi';
+export type AddedKind = 'sidechain' | 'lowpass' | 'lofi' | 'compressor';
 export const ADDED_KINDS: Record<AddedKind, number>;
 export const ADDED_PARAMS: Record<AddedKind, Record<string, number>>;
 export const FX_IDS: Record<FxId, number>;
 export const FX_PARAMS: Record<FxParam, number>;
 export const MIX: Record<'level' | 'pan' | 'mute' | 'sendA' | 'sendB', number>;
 export const MASTER_METER: number;
+export const MASTER_SLOT: number;
 
 export function createEngine(options?: {
   /** Folder holding fwm_engine.wasm, worklet.js, basalt.json, flint.json, garnet.json, opal.json, quartz.json, geode.json. Default: next to this module. */
