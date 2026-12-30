@@ -4,6 +4,7 @@ import { LIBRARY, deviceEntry } from '@fwm/studio';
 //   tab B: ?e2e=b&room=R   checks it sees and hears all of that, and that its undo is its own
 import basaltManifest from '@fwm/engine/devices/basalt.json';
 import flintManifest from '@fwm/engine/devices/flint.json';
+import opalManifest from '@fwm/engine/devices/opal.json';
 import type { DeviceManifest, Engine } from '@fwm/engine';
 import { Project } from '@fwm/studio';
 import { sidePipe } from './tabSync';
@@ -989,9 +990,11 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     const was1 = viewOf(1);
     await setView(1, 'fx');
     await sleep(150);
-    ok(viewOf(2) === 'mixer' && !!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]'),
-      'choosing Effects in a panel shows the chain, with the Mixer beside it');
-    ok(!$('.fwm-fxview .fwm-endcap'), 'no INSTRUMENTS / MASTER blocks in the chain');
+    ok(viewOf(2) === 'mixer' && !!$('.fwm-fxview .fwm-fxadd') && !$('.fwm-fxview .fwm-fxu'),
+      'choosing Effects in a panel shows the selected instrument\'s chain (empty: just the +), with the Mixer beside it');
+    ($('.fwm-strip--master .fwm-strip__fx') as HTMLButtonElement).click();
+    await sleep(150);
+    ok(!!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]') && viewOf(2) === 'mixer', "Master's icons in the Mixer show Master's chain beside it");
     // the pictures are drawn for their box, never stretched (round 8: "those are so stretched")
     const pics = [...document.querySelectorAll<SVGSVGElement>('.fwm-fxview .fwm-fxpic svg')];
     const shape = pics.map((s) => { const r = s.parentElement!.getBoundingClientRect(); const v = s.viewBox.baseVal; return r.height > 0 ? (r.width / r.height) / (v.width / v.height) : 0; });
@@ -1000,10 +1003,10 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     await sleep(100);
     if (viewOf(2) !== 'mixer') await setView(2, 'mixer');
     await sleep(150);
-    ($('.fwm-strip__chain') as HTMLButtonElement).click(); // the master's chain button maximises the Mixer
+    ($('.fwm-strip--master .fwm-strip__fx') as HTMLButtonElement).click(); // no Effects panel open: the Mixer goes full size
     await sleep(150);
-    ok(order() === 'reverb,delay,lofi,lowpass', `maximised: the chain shows Reverb ➜ Delay ➜ Lo-fi ➜ Low-pass (${order()})`);
-    ok(document.querySelectorAll('.fwm-fxflow .fwm-arrow').length === 3, 'an arrow between every two effects');
+    ok(order() === 'reverb,delay,lofi,lowpass', `maximised: the chain shows Reverb ➜ Delay ➜ Lo-fi ➜ Filter (${order()})`);
+    ok(document.querySelectorAll('.fwm-fxflow .fwm-arrow').length === 4, 'an arrow between every two effects, and to the +');
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
     const shapes = document.querySelectorAll('.fwm-cell .fwm-cell__pv .fwm-cell__note').length;
@@ -1048,40 +1051,95 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     ok(noiseKnob() === '30', `Vinyl remembers its Noise (30) (${noiseKnob()})`);
     btn('Stop')!.click();
     // chain editing
-    ($('[aria-label="Move Reverb later"]') as HTMLButtonElement).click();
+    const press = (el: Element, key: string) => el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    const head = (kind: string) => $(`.fwm-fxu[data-fx=${kind}] .fwm-fxu__h`)!;
+    const point = (type: string, el: Element, x: number, y: number) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, button: 0, clientX: x, clientY: y }));
+    const mid = (el: Element) => { const b = el.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; };
+    const dragTo = async (el: Element, x: number, y: number) => {
+      const [a, b] = mid(el);
+      Object.assign(el, { setPointerCapture: () => {} }); // a made-up pointer can't be captured
+      point('pointerdown', el, a, b);
+      point('pointermove', el, a + 10, b);
+      await sleep(30);
+      point('pointermove', el, x, y);
+      await sleep(30);
+      point('pointerup', el, x, y);
+      await sleep(80);
+    };
+    press(head('reverb'), 'ArrowRight');
     await sleep(50);
-    ok(order() === 'delay,reverb,lofi,lowpass' && p.fxChain.join(',') === 'delay,reverb,lofi,lowpass', `▶ moves Reverb after Delay (${order()})`);
-    ($('[aria-label="Take Lo-fi out of the chain"]') as HTMLButtonElement).click();
+    ok(order() === 'delay,reverb,lofi,lowpass' && p.fxChain.join(',') === 'delay,reverb,lofi,lowpass', `→ on its title moves Reverb after Delay (${order()})`);
+    ($('[aria-label="Remove Lo-fi"]') as HTMLButtonElement).click();
     await sleep(50);
-    ok(order() === 'delay,reverb,lowpass' && !!btn('Lo-fi'), `× puts Lo-fi on the shelf (${order()})`);
-    btn('Lo-fi')!.click();
+    ok(order() === 'delay,reverb,lowpass', `× takes Lo-fi out (${order()})`);
+    btn('Add an effect')!.click();
+    await sleep(80);
+    const mb = $('.fwm-fxmenu')!.getBoundingClientRect();
+    ok(mb.left >= 0 && mb.top >= 0 && mb.right <= innerWidth && mb.bottom <= innerHeight && !btn('Add Reverb') && !btn('Add Sidechain'), 'the + menu is inside the window, without a second Reverb or a Sidechain (Master)');
+    btn('Add Lo-fi')!.click();
     await sleep(50);
-    ok(order() === 'delay,reverb,lowpass,lofi', `clicking it on the shelf adds it at the end (${order()})`);
-    const dt = new DataTransfer();
-    const fire = (type: string, el: Element, x = 0) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, clientX: x, clientY: el.getBoundingClientRect().top + 20 }));
-    const first = $('.fwm-fxflow .fwm-fxu')!;
-    const lpHead = $('.fwm-fxu[data-fx=lowpass] .fwm-fxu__h')!;
-    fire('dragstart', lpHead);
-    await sleep(30);
-    fire('dragover', first, first.getBoundingClientRect().left + 5);
-    await sleep(30);
-    fire('drop', first, first.getBoundingClientRect().left + 5);
-    fire('dragend', lpHead);
-    await sleep(50);
-    ok(order() === 'lowpass,delay,reverb,lofi', `drag Low-pass to the start of the chain (${order()})`);
-    const revHead = $('.fwm-fxu[data-fx=reverb] .fwm-fxu__h')!;
-    fire('dragstart', revHead);
-    await sleep(30);
-    fire('dragover', $('.fwm-shelf')!);
-    fire('drop', $('.fwm-shelf')!);
-    fire('dragend', revHead);
-    await sleep(50);
-    ok(order() === 'lowpass,delay,lofi' && p.fxShelf.includes('reverb'), `drag Reverb onto the shelf takes it out (${order()})`);
+    ok(order() === 'delay,reverb,lowpass,lofi' && p.fx('lofi.style') === 'vinyl' && !$('.fwm-fxmenu'), `+ adds Lo-fi at the end, as it was (${order()})`);
+    const fr = $('.fwm-fxflow .fwm-fxu')!.getBoundingClientRect();
+    await dragTo(head('lowpass'), fr.left + 5, fr.top + 20);
+    ok(order() === 'lowpass,delay,reverb,lofi', `drag Filter to the start of the chain (${order()})`);
+    // onto an instrument in the Mixer: it becomes that one's, and its chain shows
+    const [sx, sy] = mid($(`.fwm-strip[data-owner="${id}"]`)!);
+    await dragTo(head('lofi'), sx, sy);
+    ok(p.chain(id).length === 1 && p.fxChain.join(',') === 'lowpass,delay,reverb' && order() === 'lofi' && p.fxGet(id, p.chain(id)[0] + '.style') === 'vinyl',
+      `drag Lo-fi onto the instrument's strip gives it that effect, settings and all (${p.chain(id)} / ${order()})`);
+    ok(!!$(`.fwm-strip[data-owner="${id}"] .fwm-strip__fx i`) && !$('.fwm-fxghost'), 'its strip shows the effect as an icon');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); // the studio's own undo
+    await sleep(80);
+    ok(p.chain(id).length === 0 && p.fxChain.includes('lofi'), 'one undo gives it back to Master');
+    p.removeFx('master', 'reverb');
     // with Reverb out of the chain, its send does nothing (Lo-fi off: Vinyl's noise was left at 30%)
     p.setFx('lofi.on', false);
     p.setMix(id, { rev: 0.9 });
     const none = await tail();
     ok(none < 0.005, `Reverb out of the chain: no tail even with its knob up (${none.toFixed(4)})`);
+    // Sidechain: a held Opal chord dips under a muted Flint's kick
+    p.setMix(id, { rev: 0 });
+    p.removeTrack(id);
+    const flint = p.addTrack(flintManifest as DeviceManifest, undefined, 1), pad = p.addTrack(opalManifest as DeviceManifest, undefined, 0);
+    const fp = p.patternList(flint)[0].id, op = p.patternList(pad)[0].id;
+    for (const st of [0, 4, 8, 12]) p.addNote(flint, fp, { s: st, l: 1, m: 36, v: 1 });
+    for (const st of [2, 6, 10, 14]) p.addNote(flint, fp, { s: st, l: 1, m: 38, v: 1 });
+    p.addNote(pad, op, { s: 0, l: 16, m: 60, v: 0.9 });
+    const row = p.rows()[0].id;
+    p.setCell(row, flint, fp);
+    p.setCell(row, pad, op);
+    p.setSeq(flint, { mute: true });
+    p.setMix(flint, { level: 0 });
+    await sleep(200);
+    ($(`.fwm-strip[data-owner="${pad}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+    await sleep(100);
+    btn('Add an effect')!.click();
+    await sleep(80);
+    btn('Add Sidechain')!.click();
+    await sleep(150);
+    const sc = p.chain(pad)[0];
+    ok(p.fxGet(pad, sc + '.from') === `${flint}/0` && !!btn('From: Kick'), `a new Sidechain listens to the drum machine's kick (${p.fxGet(pad, sc + '.from')})`);
+    const swing = async () => { // loudest against quietest moment of the chord, in dB
+      btn('Play')!.click();
+      await sleep(1200);
+      let hi = 0, lo = 9;
+      for (let i = 0; i < 24; i++) { const v = await master(60); hi = Math.max(hi, v); lo = Math.min(lo, v); }
+      btn('Stop')!.click();
+      await sleep(400);
+      return 20 * Math.log10(hi / Math.max(lo, 1e-6));
+    };
+    p.fxSet(pad, sc + '.amount', 1);
+    p.fxSet(pad, sc + '.release', 0.5);
+    const pump = await swing();
+    p.fxSet(pad, sc + '.on', false);
+    const still = await swing();
+    ok(pump > still + 6, `it pumps under the muted kick (${pump.toFixed(1)} dB up and down; off: ${still.toFixed(1)} dB)`);
+    p.fxSet(pad, sc + '.on', true);
+    btn('From: Kick')!.click();
+    await sleep(80);
+    btn(`${p.track(flint)!.name}: Snare`)?.click();
+    await sleep(80);
+    ok(/\/[1-7]$/.test(String(p.fxGet(pad, sc + '.from'))), `From: another pad can be chosen (${p.fxGet(pad, sc + '.from')})`);
   } catch (e) {
     out.push(`FAIL fx: ${String(e)}`);
   }

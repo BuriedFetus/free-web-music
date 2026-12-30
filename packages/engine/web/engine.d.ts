@@ -94,12 +94,16 @@ export interface Engine {
   setParamAt(slot: number, id: string, value: number, at: number): void;
   allOff(slot: number): void;
   /** Mixer strip: level 0..1 (0.8 = 0 dB), pan -1..1, mute, sendA / sendB 0..1. Gains glide. */
-  setMix(slot: number, settings: Partial<{ level: number; pan: number; mute: boolean | number; sendA: number; sendB: number; duckSrc: number; duckAmt: number }>): void;
+  setMix(slot: number, settings: Partial<{ level: number; pan: number; mute: boolean | number; sendA: number; sendB: number }>): void;
   setMaster(settings: { level?: number; glue?: boolean; lowend?: boolean }): void;
   /** Master effects settings ('reverb.size', 'delay.time' in seconds, 'lofi.on'…, see FX_PARAMS). */
   setFx(settings: Partial<Record<FxParam, number | boolean>>): void;
   /** Chain order; effects left out are not in the chain. */
-  setChain(names: FxId[]): void;
+  setChain(names: (FxId | number)[]): void;
+  /** Effects added to a slot's chain or Master: a kind in one of 8 cells, its settings (real units, see ADDED_PARAMS), the order. */
+  addFx(slot: number | 'master', cell: number, kind: AddedKind): void;
+  setAdded(slot: number | 'master', cell: number, kind: AddedKind, settings: Record<string, number>): void;
+  setInserts(slot: number, cells: number[]): void;
   /** Scope panel source: 'master', a slot (after its fader), or null = off. */
   setProbe(src: 'master' | number | null): void;
   setParam(slot: number, id: string, value: number): void;
@@ -142,10 +146,13 @@ export type FxParam =
   | 'reverb.on' | 'reverb.size' | 'reverb.predelay' | 'reverb.tone' | 'reverb.return'
   | 'delay.on' | 'delay.time' | 'delay.feedback' | 'delay.tone' | 'delay.pingpong' | 'delay.return'
   | 'lofi.on' | 'lofi.wow' | 'lofi.flutter' | 'lofi.saturation' | 'lofi.age' | 'lofi.noise' | 'lofi.crackle' | 'lofi.mix' | 'lofi.vinyl'
-  | 'lowpass.on' | 'lowpass.cutoff' | 'lowpass.resonance';
+  | 'lowpass.on' | 'lowpass.cutoff' | 'lowpass.resonance' | 'lowpass.high';
+export type AddedKind = 'sidechain' | 'lowpass' | 'lofi';
+export const ADDED_KINDS: Record<AddedKind, number>;
+export const ADDED_PARAMS: Record<AddedKind, Record<string, number>>;
 export const FX_IDS: Record<FxId, number>;
 export const FX_PARAMS: Record<FxParam, number>;
-export const MIX: Record<'level' | 'pan' | 'mute' | 'sendA' | 'sendB' | 'duckSrc' | 'duckAmt', number>;
+export const MIX: Record<'level' | 'pan' | 'mute' | 'sendA' | 'sendB', number>;
 export const MASTER_METER: number;
 
 export function createEngine(options?: {

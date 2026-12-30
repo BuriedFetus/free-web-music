@@ -10,7 +10,7 @@ under way. `main` has everything up to PR #50, and no pull request is open:
 - **Flint and the Piano roll** (#41, #43, #44): Piano roll settings behind ⚙, drum grid tools, select / copy / paste,
   swap an instrument for another, EQ / Filter / Crunch / Bit per Flint pad.
 - **Sound review** (#45): the mix can't clip (`engine/src/master.rs`), the low end works as a band (`lowend.rs`),
-  sidechain on every Mixer strip (`duck.rs`). `npm run sound` (`tools/sound/`) renders a test song offline and measures it.
+  sidechain (now `fx/insert.rs`). `npm run sound` (`tools/sound/`) renders a test song offline and measures it.
 - **Sweep** (#46): short notes, `npm run ship` and `npm test` fixed, nine bugs from a code review of #43–#45.
 - **Geode, hands on** (#47): objects to grab in the room instead of piano keys, and a rebuilt grain engine. Old songs with a
   Geode sound different (in tune, louder). Merged without a listen: the sound is not judged by ear yet.
@@ -24,18 +24,19 @@ under way. `main` has everything up to PR #50, and no pull request is open:
   `docs/VITRIOL.md`. SNAP and Vitriol share pens (`primitives/pens.ts`), pop-up place (`useBeside.ts`) and LFO (`dsp/song_lfo.rs`).
 - **Trigger and Tempo** (#50): every envelope and LFO asks the same two questions in the same words (UI rule 10).
 
-**In progress: effects** (branch `effects`): a chain per instrument, with Sidechain as an effect (`PLAN.md` → Effects & routing). Only the
-mock-up exists, `design/kit/effects.html`; it waits for the maintainer's look before the engine work.
+**In progress: effects** (branch `effects`): every instrument has its own chain, and Sidechain is an effect (`PLAN.md` → Effects &
+routing, `FEATURES.md`). Built: chains, Sidechain (from one drum pad too), Filter with high-pass, Lo-fi, the new Effects panel; old Duck
+songs convert. On the Raspberry Pi an effect costs 0.05 % (Sidechain) to 0.8 % (Lo-fi) of the time budget (native; the browser is about twice that). Not judged by ear yet.
 
 ## Next
-1. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
-2. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
+1. Effects: sound research, then Compressor, EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
+2. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
+3. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
 
 ## Waiting on the maintainer
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
-- **Sound:** where the glue and low-end switches go (Mixer master strip or ☰); whether to add a compressor effect;
-  preset levels.
+- **Sound:** where the glue and low-end switches go (Mixer master strip or ☰); preset levels.
 - **Listening:** Quartz; Geode's new grains and room (#47), once there are speakers or headphones.
 - **Geode:** rings for Mica's voice only, with grains on the memory wall and as sparks (proposed); ideas for the other pop-ups.
 - **Manual:** should its pictures be framed like the studio's panels?

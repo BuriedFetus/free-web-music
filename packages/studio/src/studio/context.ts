@@ -9,6 +9,8 @@ export const QUANT: Record<string, number> = { '1/4': 4, '1/8': 2, '1/16': 1, '1
 export interface Workspace {
   /** Selected instrument. */
   track: string | null;
+  /** The Effects panel shows Master's chain while this is the selected instrument's id (selecting another one shows that one's). */
+  fxMaster: string | null;
   /** Selected song row (TRACK n in the UI). The Piano roll edits the pattern in cell (row, track). */
   row: string | null;
   snap: string;

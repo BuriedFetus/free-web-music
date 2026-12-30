@@ -1,4 +1,5 @@
 // Two people, two Y.Docs, synced both ways: concurrent edits merge, and undo only undoes your own work.
+import { engineAdded } from '../src/model/fx';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import manifestJson from '@fwm/engine/devices/basalt.json';
@@ -172,14 +173,17 @@ describe('Project (shared)', () => {
     expect(you.rowLens(id, P)[0]).toBe(8);
   });
 
-  it('sidechain: a track someone ducks under is a duck source (muted, it keeps playing for them)', () => {
+  it('sidechain: a track someone listens to is a duck source (muted, it keeps playing for them)', () => {
     const [you] = pair();
     const kick = you.addTrack(m), bass = you.addTrack(m);
     expect(you.isDuckSource(kick)).toBe(false);
-    you.setMix(bass, { duck: kick });
+    const fx = you.addFx(bass, 'sidechain', { from: `${kick}/0` })!;
     expect(you.isDuckSource(kick)).toBe(true);
     expect(you.isDuckSource(bass)).toBe(false);
-    you.setMix(bass, { duckAmt: 0 });
+    you.fxSet(bass, fx + '.amount', 0);
+    expect(you.isDuckSource(kick)).toBe(false);
+    you.fxSet(bass, fx + '.amount', 0.5);
+    you.fxSet(bass, fx + '.on', false);
     expect(you.isDuckSource(kick)).toBe(false);
   });
 
@@ -385,18 +389,11 @@ describe('Project (mixer)', () => {
   it('strips start at 0 dB, centre, no sends; changes reach everyone; files keep them', () => {
     const [you, mira] = pair();
     const id = you.addTrack(m, undefined, 0);
-    expect(mira.mix(id)).toEqual({ level: 0.8, pan: 0, solo: false, rev: 0, dly: 0, duck: '', duckAmt: 0.5 });
+    expect(mira.mix(id)).toEqual({ level: 0.8, pan: 0, solo: false, rev: 0, dly: 0 });
     you.setMix(id, { level: 0.5, pan: -0.4, rev: 0.3 });
     mira.setMix(id, { dly: 0.6, solo: true }); // at the same time, different settings: both kept
-    expect(you.mix(id)).toEqual({ level: 0.5, pan: -0.4, solo: true, rev: 0.3, dly: 0.6, duck: '', duckAmt: 0.5 });
+    expect(you.mix(id)).toEqual({ level: 0.5, pan: -0.4, solo: true, rev: 0.3, dly: 0.6 });
     expect(mira.mix(id)).toEqual(you.mix(id));
-    // sidechain: the track it ducks under, shared, kept in the file; garbage reads as none
-    const kick = you.addTrack(m, undefined, 1);
-    mira.setMix(id, { duck: kick, duckAmt: 0.7 });
-    expect(you.mix(id)).toMatchObject({ duck: kick, duckAmt: 0.7 });
-    you.setMix(id, { duck: 42 as unknown as string });
-    expect(mira.mix(id).duck).toBe('');
-    you.setMix(id, { duck: kick });
     you.setMix(id, { level: 7, pan: -9 });
     expect(you.mix(id)).toMatchObject({ level: 1, pan: -1 });
     you.setMasterLevel(0.6);
@@ -406,7 +403,7 @@ describe('Project (mixer)', () => {
     mira.initSong(m);
     expect(you.masterLevel).toBe(0.8);
     you.loadFile(file, { basalt: m }, null);
-    expect(mira.mix(id)).toMatchObject({ level: 1, pan: -1, rev: 0.3, dly: 0.6, solo: true, duck: kick, duckAmt: 0.7 });
+    expect(mira.mix(id)).toMatchObject({ level: 1, pan: -1, rev: 0.3, dly: 0.6, solo: true });
     expect(mira.masterLevel).toBe(0.6);
   });
 
@@ -431,7 +428,7 @@ describe('Project (mixer)', () => {
     you.setMasterLevel(0.2);
     you.loadFile(file, { basalt: m }, null);
     expect(you.masterLevel).toBe(0.8);
-    expect(you.mix(you.trackIds()[0])).toEqual({ level: 0.8, pan: 0, solo: false, rev: 0, dly: 0, duck: '', duckAmt: 0.5 });
+    expect(you.mix(you.trackIds()[0])).toEqual({ level: 0.8, pan: 0, solo: false, rev: 0, dly: 0 });
   });
 });
 
@@ -443,11 +440,10 @@ describe('Project (master effects)', () => {
     expect(you.fx('lowpass.cutoff')).toBe(1);
     expect(you.fx('lofi.on')).toBe(false);
     you.setFx('reverb.size', 0.8);
-    mira.setFxChain(['lowpass', 'reverb']);
+    mira.setFx('chain', 'lowpass,reverb');
     expect(mira.fx('reverb.size')).toBe(0.8);
     expect(you.fxChain).toEqual(['lowpass', 'reverb']);
-    expect(you.fxShelf).toEqual(['delay', 'lofi']);
-    you.setFxChain(['reverb', 'reverb', 'nope' as never, 'delay']);
+    you.setFx('chain', 'reverb,reverb,nope,delay');
     expect(mira.fxChain).toEqual(['reverb', 'delay']);
     // each Lo-fi style keeps its own settings; the engine gets the active style's
     you.setFx('lofi.vinyl.noise', 0.2);
@@ -469,6 +465,23 @@ describe('Project (master effects)', () => {
     expect(mira.fx('lofi.vinyl.noise')).toBe(0.2);
     expect(mira.fx('delay.div')).toBe(3);
   });
+  it('a chain is shared, cleaned up, and Master\'s own effects come back with their settings', () => {
+    const [you, mira] = pair();
+    expect(you.fxChain).toEqual(['reverb', 'delay', 'lofi', 'lowpass']);
+    mira.setFx('reverb.size', 0.9);
+    mira.removeFx('master', 'reverb');
+    expect(you.fxChain).toEqual(['delay', 'lofi', 'lowpass']);
+    expect(you.addFx('master', 'reverb')).toBe('reverb');
+    expect(mira.fxChain).toEqual(['delay', 'lofi', 'lowpass', 'reverb']);
+    expect(mira.fx('reverb.size')).toBe(0.9);
+    expect(you.addFx('master', 'reverb')).toBeNull(); // once each
+    expect(you.addFx('master', 'sidechain')).toBeNull(); // an instrument's
+    const second = you.addFx('master', 'lofi')!;
+    expect(second).toMatch(/^lofi~/);
+    you.fxMap.set('chain', `lowpass,lowpass,nope,sidechain~x,${second}`);
+    expect(mira.fxChain).toEqual(['lowpass', second]);
+  });
+
 
   it('undo of an effect change is per person', () => {
     const [you, mira] = pair();
@@ -513,5 +526,93 @@ describe('Swap an instrument', () => {
     you.renameTrack(id, 'Bass');
     you.swapDevice(id, opal, undefined, 0, 'Basalt');
     expect(you.track(id)!.name).toBe('Bass');
+  });
+});
+
+describe('effects on an instrument', () => {
+  const song = () => {
+    const [you, mira] = pair();
+    const drums = you.addTrack(m, undefined, 0), bass = you.addTrack(m, undefined, 1);
+    return { you, mira, drums, bass };
+  };
+  it('starts empty; adding, moving, removing and undoing reach everyone', () => {
+    const { you, mira, bass } = song();
+    expect(you.chain(bass)).toEqual([]);
+    const a = you.addFx(bass, 'lofi')!, b = mira.addFx(bass, 'lowpass')!;
+    expect(you.chain(bass)).toEqual([a, b]);
+    you.fxSet(bass, a + '.tape.age', 0.8);
+    expect(mira.fxGet(bass, a + '.tape.age')).toBe(0.8);
+    expect(mira.fxGet(bass, a + '.vinyl.age')).toBe(0.55); // its default
+    you.moveFx(bass, a, 1);
+    expect(mira.chain(bass)).toEqual([b, a]);
+    you.removeFx(bass, a);
+    expect(mira.chain(bass)).toEqual([b]);
+    you.undo();
+    expect(mira.chain(bass)).toEqual([b, a]);
+    expect(mira.fxGet(bass, a + '.tape.age')).toBe(0.8);
+    expect(you.addFx(bass, 'reverb')).toBeNull(); // Master's
+    for (let i = 0; i < 12; i++) you.addFx(bass, 'lowpass');
+    expect(you.chain(bass)).toHaveLength(8);
+  });
+  it('moves to another instrument or Master with its settings, in one undo step', () => {
+    const { you, mira, drums, bass } = song();
+    const a = you.addFx(bass, 'lofi', { style: 'vinyl' })!;
+    you.fxSet(bass, a + '.vinyl.crackle', 0.4);
+    expect(you.moveFx(bass, a, 0, drums)).toBe(true);
+    expect(mira.chain(bass)).toEqual([]);
+    expect(mira.fxGet(drums, mira.chain(drums)[0] + '.vinyl.crackle')).toBe(0.4);
+    you.undo();
+    expect(mira.chain(bass)).toEqual([a]);
+    expect(mira.chain(drums)).toEqual([]);
+    const sc = you.addFx(bass, 'sidechain', { from: drums })!;
+    expect(you.moveFx(bass, sc, 0, 'master')).toBe(false);
+    you.moveFx(bass, sc, 0, drums); // it can't listen to itself
+    expect(you.fxGet(drums, you.chain(drums)[0] + '.from')).toBe('');
+  });
+  it('is kept in the file, on a swap, and gone with the instrument', () => {
+    const { you, mira, drums, bass } = song();
+    const sc = you.addFx(bass, 'sidechain', { from: `${drums}/0`, threshold: 0.3 })!;
+    const file = JSON.parse(JSON.stringify(you.toFile()));
+    expect(file.tracks[0].fx).toBeUndefined();
+    expect(file.tracks[1].fx).toEqual({ chain: sc, [sc + '.from']: `${drums}/0`, [sc + '.threshold']: 0.3 });
+    mira.initSong(m);
+    you.loadFile(file, { basalt: m }, null);
+    expect(mira.chain(bass)).toEqual([sc]);
+    expect(mira.fxGet(bass, sc + '.threshold')).toBe(0.3);
+    you.swapDevice(bass, { ...m, id: 'opal' as never }, undefined, 0);
+    expect(mira.chain(bass)).toEqual([sc]);
+  });
+  it('a song from before (the Duck knob) shows it as a Sidechain with the same settings', () => {
+    const { you, mira, drums, bass } = song();
+    const file = JSON.parse(JSON.stringify(you.toFile()));
+    file.tracks[1].mix.duck = drums;
+    file.tracks[1].mix.duckAmt = 0.7;
+    you.loadFile(file, { basalt: m }, null);
+    const [sc] = mira.chain(bass);
+    expect(mira.fxGet(bass, sc + '.from')).toBe(drums);
+    expect(mira.fxGet(bass, sc + '.amount')).toBe(0.7);
+    const e = engineAdded('sidechain', (k) => mira.fxGet(bass, `${sc}.${k}`), 120, () => 3);
+    expect(e).toMatchObject({ on: 1, src: 3, threshold: -30, attack: 0.0005 });
+    expect(e.amount).toBeCloseTo(16.8, 5);
+    expect(e.release).toBeCloseTo(0.373, 5);
+  });
+  it('a live session from before: shown the same, written only when someone changes it, and two people agree', () => {
+    const { you, mira, drums, bass } = song();
+    you.doc.transact(() => { you.tracksMap.get(bass)!.set('mix.duck', drums); you.tracksMap.get(bass)!.set('mix.duckAmt', 0.6); });
+    const [sc] = mira.chain(bass);
+    expect(you.isDuckSource(drums)).toBe(true);
+    expect(you.tracksMap.get(bass)!.get('fx.chain')).toBeUndefined();
+    mira.fxSet(bass, sc + '.release', 0.2);
+    expect(you.chain(bass)).toEqual([sc]);
+    expect(you.fxGet(bass, sc + '.amount')).toBe(0.6);
+    expect(you.fxGet(bass, sc + '.release')).toBe(0.2);
+    expect(you.tracksMap.get(bass)!.get('mix.duck')).toBeUndefined();
+    you.removeFx(bass, sc);
+    expect(mira.chain(bass)).toEqual([]);
+  });
+  it('a synced release follows the tempo', () => {
+    const get = (k: string) => ({ on: true, sync: true, length: 3, from: 'x' } as Record<string, unknown>)[k] ?? 0;
+    expect(engineAdded('sidechain', get, 120, () => -1).release).toBeCloseTo(0.5, 6);
+    expect(engineAdded('sidechain', get, 60, () => -1).release).toBeCloseTo(1, 6);
   });
 });

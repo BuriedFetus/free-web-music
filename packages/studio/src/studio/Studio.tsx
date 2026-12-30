@@ -4,7 +4,7 @@ import { lookStorageKey, prepareLook } from '../model/look';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import type * as Y from 'yjs';
 import type { Awareness } from 'y-protocols/awareness';
-import type { Engine } from '@fwm/engine';
+import type { AddedKind, Engine, FxId as EngineFxId } from '@fwm/engine';
 import { stepOf } from '@fwm/engine/worklet';
 import { PresenceModel } from '../collab/presence';
 import { LiveTiming } from '../collab/liveTiming';
@@ -15,7 +15,7 @@ import { deviceEntry } from '../devices/registry';
 import { EngineProvider, useEngine } from '../engine/EngineProvider';
 import { HeldParams, useDeviceSync } from '../engine/useDeviceSync';
 import { useComputerKeys } from '../hooks/useComputerKeys';
-import { engineFx } from '../model/fx';
+import { engineAdded, engineFx, fxKind, MASTER, MAX_FX, parseFrom, type FxId } from '../model/fx';
 import { BAR, MAX_LEN, Project, type TrackInfo } from '../model/project';
 import { ThemeRoot, type StudioTheme } from '../theme/Theme';
 import { browserTapeStorage, fromPcm, resample, type TapeStorage } from '../model/sampleStore';
@@ -64,7 +64,7 @@ export function Studio(props: StudioProps) {
   );
 }
 
-const WS_DEFAULT: Workspace = { track: null, row: null, snap: '1/16', recQuant: '1/16', fold: false, loop: 'song', cueWait: true, liveMode: 'even' };
+const WS_DEFAULT: Workspace = { track: null, fxMaster: null, row: null, snap: '1/16', recQuant: '1/16', fold: false, loop: 'song', cueWait: true, liveMode: 'even' };
 function loadWs(key: string): Workspace {
   try {
     return { ...WS_DEFAULT, ...JSON.parse(localStorage.getItem(key) || '{}') };
@@ -651,6 +651,7 @@ function TrackEngine({ project, track, slot, held, audible, tapes, slotOfTrack }
   const sent = useRef(new Map<string, string>()); // patternId → what the engine has
   const seqKey = useRef('');
   const mixKey = useRef('');
+  const chain = useRef(new ChainSync());
   const manifest = deviceEntry(track.device)!.manifest!;
   const store = project.deviceStore(track.id, manifest)!;
   useDeviceSync(engine, store, slot, track.device, held);
@@ -687,6 +688,7 @@ function TrackEngine({ project, track, slot, held, audible, tapes, slotOfTrack }
   useEffect(() => {
     sent.current = new Map();
     seqKey.current = '';
+    chain.current = new ChainSync(); // …and with no effects
     mixKey.current = ''; // a re-created device starts at 0 dB in the engine: send the strip again
   }, [engine, store]);
   useEffect(() => {
@@ -699,13 +701,19 @@ function TrackEngine({ project, track, slot, held, audible, tapes, slotOfTrack }
       engine.setTrack(slot, seq);
     }
     const mix = project.mix(track.id);
-    const duckSlot = mix.duck && mix.duck !== track.id ? slotOfTrack(mix.duck) : undefined;
-    const strip = { level: mix.level, pan: mix.pan, mute: !audible, sendA: mix.rev, sendB: mix.dly, duckSrc: duckSlot ?? -1, duckAmt: mix.duckAmt };
+    const strip = { level: mix.level, pan: mix.pan, mute: !audible, sendA: mix.rev, sendB: mix.dly };
     const mk = JSON.stringify(strip);
     if (mk !== mixKey.current) {
       mixKey.current = mk;
       engine.setMix(slot, strip);
     }
+    chain.current.sync(engine, project, track.id, slot, (from) => {
+      const { track: src, pad } = parseFrom(from);
+      const at = src && src !== track.id ? slotOfTrack(src) : undefined;
+      if (at == null) return -1;
+      const drums = deviceEntry(project.tracks().find((t) => t.id === src)?.device ?? '')?.layout === 'pads';
+      return pad != null && drums ? at + 16 * (pad + 1) : at; // one pad, unless it is no drum machine any more
+    });
     const seen = new Set<string>();
     const pads = deviceEntry(track.device)?.layout === 'pads';
     for (const p of project.patternList(track.id)) {
@@ -730,14 +738,58 @@ function TrackEngine({ project, track, slot, held, audible, tapes, slotOfTrack }
   return null;
 }
 
+/** Mirrors the added effects of one chain in the engine: a cell for each, their settings, their order. */
+class ChainSync {
+  private cells = new Map<FxId, number>();
+  private free = Array.from({ length: MAX_FX }, (_, i) => i); // the longest unused first: one just taken out may still be fading
+  private sent = new Map<string, number>();
+  private order = '';
+  /** Returns the order it sent for Master's chain (names and cells); an instrument's is sent here. */
+  sync(engine: Engine, project: Project, owner: string, slot: number | 'master', source: (from: string) => number): (string | number)[] {
+    const ids = project.chain(owner);
+    const added = ids.filter((id) => slot !== 'master' || id.includes('~'));
+    for (const [id, cell] of [...this.cells]) {
+      if (added.includes(id)) continue;
+      this.cells.delete(id);
+      this.free.push(cell);
+      for (const k of [...this.sent.keys()]) if (k.startsWith(id + '.')) this.sent.delete(k);
+    }
+    for (const id of added) {
+      const kind = fxKind(id) as AddedKind;
+      let cell = this.cells.get(id);
+      if (cell == null) {
+        cell = this.free.shift();
+        if (cell == null) continue;
+        this.cells.set(id, cell);
+        engine.addFx(slot, cell, kind);
+      }
+      const changed: Record<string, number> = {};
+      for (const [k, v] of Object.entries(engineAdded(kind, (s) => project.fxGet(owner, `${id}.${s}`), project.bpm, source))) {
+        if (this.sent.get(`${id}.${k}`) === v) continue;
+        this.sent.set(`${id}.${k}`, v);
+        changed[k] = v;
+      }
+      if (Object.keys(changed).length) engine.setAdded(slot, cell, kind, changed);
+    }
+    const order = ids.map((id) => this.cells.get(id) ?? id);
+    if (slot !== 'master' && order.join() !== this.order) {
+      this.order = order.join();
+      engine.setInserts(slot, order.filter((c): c is number => typeof c === 'number'));
+    }
+    return order;
+  }
+}
+
 /** Keeps the master effects (settings, chain order) mirrored in the engine; the delay time follows the tempo. */
 function FxEngine({ project }: { project: Project }) {
   const { engine } = useEngine();
   const sent = useRef(new Map<string, number>());
   const chainSent = useRef('');
+  const added = useRef(new ChainSync());
   useEffect(() => {
     sent.current = new Map();
     chainSent.current = '';
+    added.current = new ChainSync();
   }, [engine]);
   useEffect(() => {
     if (!engine) return;
@@ -749,10 +801,11 @@ function FxEngine({ project }: { project: Project }) {
       changed[k] = v;
     }
     if (Object.keys(changed).length) engine.setFx(changed);
-    const chain = project.fxChain.join(',');
+    const order = added.current.sync(engine, project, MASTER, 'master', () => -1);
+    const chain = order.join(',');
     if (chain !== chainSent.current) {
       chainSent.current = chain;
-      engine.setChain(project.fxChain);
+      engine.setChain(order as (EngineFxId | number)[]);
     }
   });
   return null;

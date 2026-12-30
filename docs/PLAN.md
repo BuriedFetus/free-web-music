@@ -63,7 +63,7 @@ What the user wants:
 ## Effects & routing
 - Effects (**reverb, delay**, chorus, EQ, compressor, distortion…) are devices of kind `effect`, in the same library.
 - Each track: **insert chain** (ordered effect slots) → fader/pan → **sends** to **return buses** (shared reverb/delay) → master.
-- **Effects chain per instrument** (agreed 2026-12-30, mock-up `design/kit/effects.html`, not built): add, remove and reorder effects on each instrument and on Master. **Sidechain is one of the effects** (from an instrument or one Flint pad, to an instrument; threshold, amount, attack, release) and replaces the Mixer strip's Duck. First new ones: Compressor, EQ, Distortion, Chorus, Phaser. Reverb and Delay stay shared sends.
+- **Effects chain per instrument** (agreed 2026-12-30, built; mock-up `design/kit/effects.html`): add, remove and reorder up to 8 effects on each instrument and on Master (`fx/insert.rs`). **Sidechain is one of them** (from an instrument or one drum pad; threshold, amount, attack, release) and replaced the Mixer strip's Duck. Reverb and Delay stay shared sends on Master. **Next:** Compressor, EQ, Distortion, Chorus, Phaser, after sound research.
 - **Routing graph** in the project model: any audio out → any audio in (buses, group tracks, sidechain inputs), with cycle prevention. A routing view shows and edits it.
 - Tape/recorder devices later sit anywhere in that graph (one track or master).
 
@@ -138,7 +138,7 @@ Finished checklists, with the details of each build: [HISTORY.md](HISTORY.md), p
 | 0 Design and tech tests · 1 Engine and Basalt · 2 Shared project · 3 Sequencer, songs, Flint · 4 Playing together | ✅ done |
 | 5 More instruments: Garnet, Opal, Quartz, Geode, VA_BEER, SNAP, Vitriol | ✅ built |
 | 6 Mixer and song arrangement | ✅ done |
-| 7 Effects and routing | ✅ Reverb, Delay, sends, effects chain, Lo-fi, Low-pass, sidechain, master stage. Open: insert effects per instrument, routing view, global modulators |
+| 7 Effects and routing | ✅ Reverb, Delay, sends, a chain on Master and on every instrument, Lo-fi, Filter, Sidechain, master stage. Open: more effects (Compressor, EQ, Distortion, Chorus, Phaser), routing view, global modulators |
 | 8 Hand-off package and integration guide for the friend's app | open |
 | Later | tape / recorder, time and pitch, 3D view |
 

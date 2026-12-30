@@ -12,17 +12,25 @@
 
 export const KINDS = { basalt: 1, flint: 2, garnet: 3, opal: 4, quartz: 5, geode: 6, vabeer: 7, snap: 8, vitriol: 9 };
 export const MOD_SOURCES = { lfo: 0, amp: 1, filt: 2, e1: 3, e2: 4, e3: 5, l1: 6, l2: 7, l3: 8 };
-/** Mixer strip settings. level: 0..1 (0.8 = 0 dB), pan: -1..1, mute: 0/1, sendA / sendB: 0..1,
- *  duckSrc: the slot this strip ducks under (-1 none), duckAmt: 0..1 (0..24 dB). */
-export const MIX = { level: 0, pan: 1, mute: 2, sendA: 3, sendB: 4, duckSrc: 5, duckAmt: 6 };
+/** Mixer strip settings. level: 0..1 (0.8 = 0 dB), pan: -1..1, mute: 0/1, sendA / sendB: 0..1. */
+export const MIX = { level: 0, pan: 1, mute: 2, sendA: 3, sendB: 4 };
 /** Master effects: ids for the chain, and settings (values 0..1 unless noted). */
 export const FX_IDS = { reverb: 0, delay: 1, lofi: 2, lowpass: 3 };
 export const FX_PARAMS = {
   'reverb.on': 0, 'reverb.size': 1, 'reverb.predelay': 2 /* seconds 0..0.1 */, 'reverb.tone': 3, 'reverb.return': 4,
   'delay.on': 10, 'delay.time': 11 /* seconds 0.01..2 */, 'delay.feedback': 12, 'delay.tone': 13, 'delay.pingpong': 14, 'delay.return': 15,
   'lofi.on': 20, 'lofi.wow': 21, 'lofi.flutter': 22, 'lofi.saturation': 23, 'lofi.age': 24, 'lofi.noise': 25, 'lofi.crackle': 26, 'lofi.mix': 27, 'lofi.vinyl': 28,
-  'lowpass.on': 30, 'lowpass.cutoff': 31, 'lowpass.resonance': 32,
+  'lowpass.on': 30, 'lowpass.cutoff': 31, 'lowpass.resonance': 32, 'lowpass.high': 33,
 };
+/** Effects added to an instrument's chain or to Master (fx/insert.rs): kinds, and each kind's settings. A chain has 8 cells. */
+export const ADDED_KINDS = { sidechain: 1, lowpass: 2, lofi: 3 };
+export const ADDED_PARAMS = {
+  // src: a slot, or slot + 16 × (pad + 1) for one drum pad, -1 none; threshold, amount in dB; attack, release in seconds
+  sidechain: { on: 0, src: 1, threshold: 2, amount: 3, attack: 4, release: 5 },
+  lowpass: { on: 0, cutoff: 1, resonance: 2, high: 3 },
+  lofi: { on: 0, wow: 1, flutter: 2, saturation: 3, age: 4, noise: 5, crackle: 6, mix: 7, vinyl: 8 },
+};
+const MASTER_SLOT = 16;
 /** Peak meter index of the master in `tick.meters` (L; R is the next one). */
 export const MASTER_METER = 32;
 
@@ -210,9 +218,22 @@ export async function createEngine({ base, context, manifests } = {}) {
     setFx(settings) {
       for (const k in settings) if (k in FX_PARAMS) send({ t: 'fx', p: FX_PARAMS[k], v: Number(settings[k]) });
     },
-    /** The effects chain, in order, e.g. setChain(['reverb', 'delay', 'lofi', 'lowpass']); left out = not in the chain. */
+    /** Master's chain, in order, e.g. setChain(['reverb', 'delay', 'lofi', 'lowpass']); left out = not in the chain.
+     *  A number is an added effect: its cell (see addFx). */
     setChain(names) {
-      send({ t: 'chain', ids: names.map((n) => FX_IDS[n]).filter((i) => i != null) });
+      send({ t: 'chain', ids: names.map((n) => (typeof n === 'number' ? 16 + n : FX_IDS[n])).filter((i) => i != null) });
+    },
+    /** Put an effect in a cell (0-7) of a slot's chain, or 'master'. It is off until set on, and heard once it is in the order. */
+    addFx(slot, cell, kind) {
+      send({ t: 'ins', slot: slot === 'master' ? MASTER_SLOT : slot, cell, kind: ADDED_KINDS[kind] ?? 0 });
+    },
+    setAdded(slot, cell, kind, settings) {
+      const P = ADDED_PARAMS[kind] ?? {};
+      for (const k in settings) if (k in P) send({ t: 'insp', slot: slot === 'master' ? MASTER_SLOT : slot, cell, p: P[k], v: Number(settings[k]) });
+    },
+    /** The order of a slot's chain: cells. */
+    setInserts(slot, cells) {
+      send({ t: 'insorder', slot, ids: cells });
     },
     /** What the Scope panel watches: 'master', a slot number (after its fader), or null (off). Ticks then carry `probe`. */
     setProbe(src) {

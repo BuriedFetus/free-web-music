@@ -12,7 +12,6 @@
 
 pub mod device;
 pub mod devices;
-pub mod duck;
 pub mod dsp;
 pub mod events;
 pub mod fx;
@@ -141,9 +140,12 @@ pub struct Rack {
     pub glue: master::Glue,
     /// The band's low end, worked out between the instruments (kick ducks the rest, one bass owns it).
     pub lowend: lowend::LowEnd,
-    /// Sidechain ducking (each strip's "duck under").
-    pub duck: duck::Ducker,
-    /// The master effects chain (Reverb, Delay, Lo-fi, Low-pass), after the strips, before the master fader.
+    /// Each instrument's own effects, before its fader.
+    pub inserts: [fx::insert::Chain; MAX_SLOTS],
+    /// What sidechains hear of a whole instrument: |its louder side|, after its effects and before its fader. A source
+    /// that renders after its listener (two instruments ducking under each other) is heard one block late.
+    keys: [[f32; BLOCK]; MAX_SLOTS],
+    /// The master effects chain (Reverb, Delay, Lo-fi, Filter, added ones), after the strips, before the master fader.
     pub fx: Fx,
     pub probe: [f32; PROBE_LEN],
     pub probe_pos: usize,
@@ -187,7 +189,8 @@ impl Rack {
             mixer: Mixer::new(sample_rate),
             glue: master::Glue::new(sample_rate),
             lowend: lowend::LowEnd::new(sample_rate),
-            duck: duck::Ducker::new(sample_rate),
+            inserts: core::array::from_fn(|_| fx::insert::Chain::new(sample_rate)),
+            keys: [[0.0; BLOCK]; MAX_SLOTS],
             fx: Fx::new(sample_rate),
             probe: [0.0; PROBE_LEN],
             probe_pos: 0,
@@ -274,13 +277,16 @@ impl Rack {
         self.slots[slot] = s;
         self.mixer.reset(slot);
         self.lowend.reset(slot);
-        self.duck.reset(slot);
+        self.inserts[slot].reset();
+        self.keys[slot].fill(0.0);
         true
     }
 
     pub fn remove_device(&mut self, slot: usize) {
         if slot < MAX_SLOTS {
             self.slots[slot] = Slot::Empty;
+            self.inserts[slot].reset();
+            self.keys[slot].fill(0.0);
         }
     }
 
@@ -336,12 +342,20 @@ impl Rack {
         }
         // drum machines and sidechain sources first: the others listen to them
         let mut is_src = [false; MAX_SLOTS];
-        for st in self.mixer.strips.iter() {
-            if st.duck_src >= 0 && st.duck_amt > 0.0 {
-                is_src[st.duck_src as usize] = true;
+        let mut pads = [0u8; MAX_SLOTS];
+        for src in self.inserts.iter().flat_map(|c| c.sources()) {
+            let (slot, pad) = (src as usize % MAX_SLOTS, src as usize / MAX_SLOTS);
+            if pad == 0 {
+                is_src[slot] = true;
+            } else if pad <= 8 {
+                pads[slot] |= 1 << (pad - 1);
             }
         }
-        self.duck.begin();
+        for (s, mask) in self.slots.iter_mut().zip(pads) {
+            if let Slot::Flint(f) = s {
+                f.tap_mask = mask;
+            }
+        }
         // pass 0 drums, 1 the other sidechain sources, 2 the rest
         for pass in 0..3 {
             for i in 0..MAX_SLOTS {
@@ -359,12 +373,21 @@ impl Rack {
                 } else {
                     self.lowend.tonal(i, heard, l, r, from);
                 }
-                let (src, amt) = (self.mixer.strips[i].duck_src, self.mixer.strips[i].duck_amt);
-                if src >= 0 && amt > 0.0 {
-                    self.duck.apply(i, src as usize, amt, l, r, from);
-                }
+                let (slots, keys) = (&self.slots, &self.keys);
+                self.inserts[i].process(l, r, &|src| {
+                    let (slot, pad) = (src as usize % MAX_SLOTS, src as usize / MAX_SLOTS);
+                    match (&slots[slot], pad) {
+                        _ if src < 0 => None,
+                        (Slot::Flint(f), 1..=8) => Some(&f.taps[pad - 1][..to - from]),
+                        (Slot::Empty, _) => None,
+                        _ => Some(&keys[slot][from..to]),
+                    }
+                });
                 if is_src[i] {
-                    self.duck.listen(i, l, r, from); // before its fader: muted or soloed away, it still pumps
+                    // before its fader: muted or soloed away, it still pumps
+                    for (k, (a, b)) in self.keys[i][from..to].iter_mut().zip(l.iter().zip(r.iter())) {
+                        *k = a.abs().max(b.abs());
+                    }
                 }
                 self.mixer.strip(i, l, r, Some((&mut self.fx.sends, from)));
                 if self.cap_src == i as i32 {
@@ -632,7 +655,7 @@ pub extern "C" fn fwm_meters_len() -> u32 {
 
 // ---- master effects ----
 
-/// An effect setting (see `fx::param`: 0–4 Reverb, 10–15 Delay, 20–28 Lo-fi, 30–32 Low-pass).
+/// An effect setting (see `fx::param`: 0–4 Reverb, 10–15 Delay, 20–28 Lo-fi, 30–33 Filter).
 #[no_mangle]
 pub extern "C" fn fwm_fx(param: u32, value: f32) {
     if let Some(r) = rack() {
@@ -640,11 +663,51 @@ pub extern "C" fn fwm_fx(param: u32, value: f32) {
     }
 }
 
-/// The chain order: up to four effect ids (0 Reverb, 1 Delay, 2 Lo-fi, 3 Low-pass; 255 = none).
+/// The master chain's order, one byte each from the low end of `a` then `b`: 0 Reverb, 1 Delay, 2 Lo-fi, 3 Filter,
+/// 16 + n an added effect in cell n, 255 none.
 #[no_mangle]
-pub extern "C" fn fwm_fx_chain(a: u32, b: u32, c: u32, d: u32) {
+pub extern "C" fn fwm_fx_chain(a: u32, b: u32) {
     if let Some(r) = rack() {
-        r.fx.set_chain(&[a as u8, b as u8, c as u8, d as u8]);
+        r.fx.set_chain(&order_bytes(a, b));
+    }
+}
+
+fn order_bytes(a: u32, b: u32) -> [u8; 8] {
+    let (a, b) = (a.to_le_bytes(), b.to_le_bytes());
+    [a[0], a[1], a[2], a[3], b[0], b[1], b[2], b[3]]
+}
+
+// ---- added effects (fx/insert.rs): on an instrument (its slot) or on Master (slot 16) ----
+
+fn cells(slot: u32) -> Option<&'static mut fx::insert::Cells> {
+    let r = rack()?;
+    if slot as usize == MAX_SLOTS {
+        return Some(&mut r.fx.added);
+    }
+    r.inserts.get_mut(slot as usize).map(|c| &mut c.cells)
+}
+
+/// Put an effect (`insert::SIDECHAIN`…) in one of a chain's 8 cells. It is off until its param 0 is 1.
+#[no_mangle]
+pub extern "C" fn fwm_ins(slot: u32, cell: u32, kind: u32) {
+    if let Some(c) = cells(slot) {
+        c.make(cell as usize, kind);
+    }
+}
+
+/// A setting of an added effect (see `insert::param`).
+#[no_mangle]
+pub extern "C" fn fwm_ins_param(slot: u32, cell: u32, param: u32, value: f32) {
+    if let Some(c) = cells(slot) {
+        c.set(cell as usize, param, value);
+    }
+}
+
+/// The order of an instrument's chain: cell numbers, packed like `fwm_fx_chain`.
+#[no_mangle]
+pub extern "C" fn fwm_ins_order(slot: u32, a: u32, b: u32) {
+    if let Some(c) = rack().and_then(|r| r.inserts.get_mut(slot as usize)) {
+        c.order.set(&order_bytes(a, b));
     }
 }
 

@@ -21,6 +21,7 @@ use crate::device::{Device, ModSource, RouteError};
 use crate::dsp::rng::Rng;
 use crate::dsp::svf::Svf;
 use crate::dsp::{clamp01, exp2, expf, flush, sat, sinf, TAU};
+use crate::BLOCK;
 
 pub const PADS: usize = 8;
 pub const PER_PAD: usize = 10;
@@ -289,6 +290,9 @@ pub struct Flint {
     voices: [Voice; PADS],
     rng: Rng,
     lvl: f32,
+    /// Pads a sidechain listens to (bit i = pad i), and their sound in the last span (|sample|, before the fader).
+    pub tap_mask: u8,
+    pub taps: [[f32; BLOCK]; PADS],
 }
 
 impl Default for Flint {
@@ -299,7 +303,7 @@ impl Default for Flint {
 
 impl Flint {
     pub fn new() -> Flint {
-        Flint { fs: 48_000.0, params: defaults(), voices: [Voice::new(); PADS], rng: Rng::new(0x5EED_F11A), lvl: 0.8 }
+        Flint { fs: 48_000.0, params: defaults(), voices: [Voice::new(); PADS], rng: Rng::new(0x5EED_F11A), lvl: 0.8, tap_mask: 0, taps: [[0.0; BLOCK]; PADS] }
     }
 
     fn pad(&self, i: usize, k: usize) -> f32 {
@@ -646,10 +650,24 @@ impl Device for Flint {
         left.fill(0.0);
         let (fs, lvl) = (self.fs, self.lvl * 0.9);
         for (i, v) in self.voices.iter_mut().enumerate() {
+            let tapped = self.tap_mask & (1 << i) != 0;
             if v.on {
                 let k = |n: usize| self.params[i * PER_PAD + n];
                 let c = Chain::of(k(p::TILT), k(p::FILTER), k(p::CRUNCH), k(p::BIT), fs);
-                Self::render_voice(v, &c, &mut self.rng, fs, lvl, left);
+                if tapped {
+                    // a sidechain hears this pad: its own sound, as loud as it would be alone
+                    let n = left.len().min(BLOCK);
+                    let mut own = [0f32; BLOCK];
+                    Self::render_voice(v, &c, &mut self.rng, fs, lvl, &mut own[..n]);
+                    for (x, (o, t)) in own[..n].iter().zip(left.iter_mut().zip(self.taps[i].iter_mut())) {
+                        *o += *x;
+                        *t = sat(*x * 0.9).abs();
+                    }
+                } else {
+                    Self::render_voice(v, &c, &mut self.rng, fs, lvl, left);
+                }
+            } else if tapped {
+                self.taps[i].fill(0.0);
             }
         }
         for (r, l) in right.iter_mut().zip(left.iter_mut()) {

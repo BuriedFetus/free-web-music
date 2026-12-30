@@ -194,7 +194,7 @@ fn lowpass_cuts_and_off_is_transparent() {
 fn chain_order_and_membership() {
     let mut fx = Fx::new(FS);
     fx.set_chain(&[LOWPASS, LOWPASS, 9, DELAY]);
-    assert_eq!(fx.chain(), [LOWPASS, DELAY, NONE, NONE], "repeats and unknown ids dropped");
+    assert_eq!(fx.chain()[..3], [LOWPASS, DELAY, NONE], "repeats and unknown ids dropped");
     // Reverb not in the chain: its send does nothing
     let (l, _) = run(&mut fx, 0.5, |i| (if i < 100 { 1.0 } else { 0.0 }, 0.0, 0.0));
     assert!(rms(&l) < 1e-6);

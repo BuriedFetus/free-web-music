@@ -10,6 +10,7 @@
 //   fwm.tracks     Y.Map    trackId → Y.Map { device, name, ch (MIDI channel, 0-15), seq: Y.Map{dir,rate,own,mute},
 //                                              mixer as flat keys (no nested map to race over):
 //                                              'mix.level', 'mix.pan', 'mix.solo', 'mix.rev', 'mix.dly',
+//                                              its effects as flat keys (model/fx.ts): 'fx.chain', 'fx.lofi~k3x9.age',
 //                                              params: Y.Map<paramId, number>, routes: Y.Array<Route>,
 //                                              pats: Y.Array<patternId> (this instrument's patterns, in order) }
 //   fwm.patterns   Y.Map    `${trackId}|${patternId}` → Y.Map { name, len, notes: Y.Map<noteId, Note>,
@@ -25,7 +26,7 @@ import * as Y from 'yjs';
 import type { DeviceId, DeviceManifest, Direction, SeqNote } from '@fwm/engine';
 import { canRoute, defaults, MAX_ROUTES, type DeviceState, type DeviceStore, type Route } from './deviceStore';
 import { DEFAULT_KEY, SCALES, type SongKey } from './scales';
-import { clampFx, FX_ALL, FX_DEFAULTS, type FxId } from './fx';
+import { clampFx, FX_ALL, FX_DEFAULTS, FX_FOR_MASTER, FX_FOR_TRACK, fxDefault, fxKind, isFxChoice, MASTER, MAX_FX, parseFrom, type FxId, type FxKind } from './fx';
 
 export const SCHEMA = 2;
 /** Steps (16th notes) in a bar. */
@@ -69,17 +70,13 @@ export interface MixSettings {
   solo: boolean;
   rev: number;
   dly: number;
-  /** Sidechain: the track this one ducks under ('' = none), and how deep (0..1 = 0..24 dB). */
-  duck: string;
-  duckAmt: number;
 }
-export const DEFAULT_MIX: MixSettings = { level: 0.8, pan: 0, solo: false, rev: 0, dly: 0, duck: '', duckAmt: 0.5 };
+export const DEFAULT_MIX: MixSettings = { level: 0.8, pan: 0, solo: false, rev: 0, dly: 0 };
 /** Fader position (0..1) in dB, as the engine applies it: gain = (v / 0.8)³, so 0.8 = 0 dB, 1 = +5.8 dB. */
 export const faderDb = (v: number) => (v <= 0 ? -Infinity : 60 * Math.log10(Math.min(1, v) / 0.8));
 const MIX_KEYS = Object.keys(DEFAULT_MIX) as (keyof MixSettings)[];
 function clampMix<K extends keyof MixSettings>(k: K, v: MixSettings[K]): MixSettings[K] {
   if (k === 'solo') return !!v as MixSettings[K];
-  if (k === 'duck') return (typeof v === 'string' ? v : '') as MixSettings[K];
   const n = Number(v);
   if (!Number.isFinite(n)) return DEFAULT_MIX[k];
   return (k === 'pan' ? Math.max(-1, Math.min(1, n)) : Math.max(0, Math.min(1, n))) as MixSettings[K];
@@ -110,7 +107,10 @@ export interface SongFile {
     params: Record<string, number>;
     routes: Route[];
     /** Missing in older files: defaults. */
-    mix?: MixSettings;
+    /** `duck` and `duckAmt`: files from before Sidechain was an effect (see OLD_DUCK). */
+    mix?: MixSettings & { duck?: string; duckAmt?: number };
+    /** Its effects (keys of model/fx.ts: 'chain', 'lofi~k3x9.age'). Missing: none. */
+    fx?: Record<string, number | boolean | string>;
     /** MIDI channel, 0-15. Missing in older files: in order. */
     ch?: number;
     patterns: { id: string; name: string; len: number; notes: Note[]; auto: Record<string, number>; lens?: Record<string, number> }[];
@@ -155,6 +155,10 @@ const DEFAULT_SEQ: SeqSettings = { dir: 'fwd', rate: 1, own: false, mute: false,
 const uid = (p: string) => p + Math.random().toString(36).slice(2, 10);
 export const patternKey = (track: string, pat: string) => `${track}|${pat}`;
 const clampLen = (v: number) => Math.max(1, Math.min(MAX_LEN, Math.round(v)));
+
+/** The Mixer once had a Duck knob on each strip ('mix.duck', 'mix.duckAmt'). Such a song shows and plays it as this
+ *  Sidechain; the first change to that chain writes it as one. The id is fixed, so two people doing that agree. */
+const OLD_DUCK = 'sidechain~duck';
 
 export class Project {
   readonly doc: Y.Doc;
@@ -261,13 +265,10 @@ export class Project {
   }
 
   // ---- mixer (shared like everything in the song) ----
-  /** Does another strip duck under this track? Then it keeps playing for them while muted (a "ghost" kick). */
+  /** Does another instrument's Sidechain listen to this track? Then it keeps playing for it while muted (a "ghost" kick). */
   isDuckSource(track: string): boolean {
-    return this.trackIds().some((id) => {
-      if (id === track) return false;
-      const x = this.mix(id);
-      return x.duck === track && x.duckAmt > 0;
-    });
+    return this.trackIds().some((id) => id !== track && this.chain(id).some((fx) => fxKind(fx) === 'sidechain'
+      && !!this.fxGet(id, fx + '.on') && Number(this.fxGet(id, fx + '.amount')) > 0 && parseFrom(this.fxGet(id, fx + '.from')).track === track));
   }
   mix(track: string): MixSettings {
     const t = this.tracksMap.get(track);
@@ -286,7 +287,7 @@ export class Project {
     const write = () => {
       for (const k of MIX_KEYS) if (patch[k] != null) t.set('mix.' + k, clampMix(k, patch[k] as never));
     };
-    if (patch.solo != null || patch.duck != null) this.action(write);
+    if (patch.solo != null) this.action(write);
     else this.transact(write);
   }
   get masterLevel(): number {
@@ -297,31 +298,136 @@ export class Project {
     this.transact(() => this.meta.set('masterLevel', Math.max(0, Math.min(1, v))));
   }
 
-  // ---- master effects ----
+  // ---- effects: a chain on every instrument (owner = its track id) and on Master (owner = 'master') ----
+  private fxStore(owner: string): { get(k: string): unknown; set(k: string, v: unknown): void; delete(k: string): void; keys(): string[] } | null {
+    if (owner === MASTER) return { get: (k) => this.fxMap.get(k), set: (k, v) => this.fxMap.set(k, v), delete: (k) => this.fxMap.delete(k), keys: () => [...this.fxMap.keys()] };
+    const t = this.tracksMap.get(owner);
+    if (!t) return null;
+    return { get: (k) => t.get('fx.' + k), set: (k, v) => t.set('fx.' + k, v), delete: (k) => t.delete('fx.' + k), keys: () => [...t.keys()].filter((k) => k.startsWith('fx.')).map((k) => k.slice(3)) };
+  }
+  /** The strip's old Duck knob, while nobody has changed this chain yet. */
+  private oldDuck(owner: string): Record<string, unknown> | null {
+    const t = owner === MASTER ? undefined : this.tracksMap.get(owner);
+    const from = t?.get('mix.duck');
+    if (!t || typeof from !== 'string' || !from || t.get('fx.chain') !== undefined) return null;
+    return { chain: OLD_DUCK, [OLD_DUCK + '.from']: from, [OLD_DUCK + '.amount']: t.get('mix.duckAmt') };
+  }
   /** An effects setting (see model/fx.ts for the keys and their defaults). */
-  fx(key: string): number | boolean | string {
-    const v = this.fxMap.get(key);
-    return (v === undefined ? undefined : clampFx(key, v)) ?? FX_DEFAULTS[key];
+  fxGet(owner: string, key: string): number | boolean | string {
+    const old = this.oldDuck(owner);
+    const v = old ? old[key] : this.fxStore(owner)?.get(key);
+    if (v === undefined && key === 'chain' && owner !== MASTER) return '';
+    return (v === undefined ? undefined : clampFx(key, v)) ?? fxDefault(key);
   }
-  /** Knob drags merge into one undo step; switches (on, style, chain, ping-pong, time) are their own steps. */
-  setFx(key: string, value: number | boolean | string) {
+  private fxWrite(owner: string, values: Record<string, number | boolean | string>) {
+    const st = this.fxStore(owner);
+    if (!st) return;
+    const old = this.oldDuck(owner);
+    if (old) {
+      for (const [k, v] of Object.entries(old)) if (v !== undefined) st.set(k, clampFx(k, v));
+      const t = this.tracksMap.get(owner)!;
+      t.delete('mix.duck');
+      t.delete('mix.duckAmt');
+    }
+    for (const [k, v] of Object.entries(values)) st.set(k, v);
+  }
+  /** Knob drags merge into one undo step; switches and choices are their own steps. */
+  fxSet(owner: string, key: string, value: number | boolean | string) {
     const v = clampFx(key, value);
-    if (v === undefined || v === this.fx(key)) return;
-    const write = () => this.fxMap.set(key, v);
-    if (typeof v === 'number' && key !== 'delay.div') this.transact(write);
-    else this.action(write);
+    if (v === undefined || v === this.fxGet(owner, key)) return;
+    const write = () => this.fxWrite(owner, { [key]: v });
+    if (isFxChoice(key)) this.action(write);
+    else this.transact(write);
   }
-  /** The effects the mix goes through, in order. */
+  /** The effects an owner's sound goes through, in order. */
+  chain(owner: string): FxId[] {
+    const allowed: FxKind[] = owner === MASTER ? FX_FOR_MASTER : FX_FOR_TRACK;
+    return String(this.fxGet(owner, 'chain')).split(',').filter((id) => id && allowed.includes(fxKind(id)));
+  }
+  /** Can this kind go in that chain? (Reverb and Delay: Master, once each; Sidechain: instruments.) */
+  canAddFx(owner: string, kind: FxKind): boolean {
+    const c = this.chain(owner);
+    if (c.length >= MAX_FX) return false;
+    if (owner !== MASTER) return FX_FOR_TRACK.includes(kind) && this.tracksMap.has(owner);
+    return FX_FOR_MASTER.includes(kind) && !((kind === 'reverb' || kind === 'delay') && c.includes(kind));
+  }
+  /** Add an effect at the end (one undo step). Master's own four come back with the settings they had. */
+  addFx(owner: string, kind: FxKind, settings: Record<string, number | boolean | string> = {}): FxId | null {
+    if (!this.canAddFx(owner, kind)) return null;
+    const c = this.chain(owner);
+    const id = owner === MASTER && !c.includes(kind) ? kind : uid(kind + '~');
+    this.action(() => {
+      const w: Record<string, number | boolean | string> = { chain: [...c, id].join(',') };
+      for (const [k, v] of Object.entries({ on: true, ...settings })) w[`${id}.${k}`] = clampFx(`${id}.${k}`, v)!;
+      this.fxWrite(owner, w);
+    });
+    return id;
+  }
+  private dropFxKeys(owner: string, id: FxId) {
+    const st = this.fxStore(owner);
+    if (id.includes('~')) for (const k of st?.keys() ?? []) if (k.startsWith(id + '.')) st!.delete(k);
+  }
+  /** Take an effect out (undo brings it back as it was). */
+  removeFx(owner: string, id: FxId) {
+    const c = this.chain(owner);
+    if (!c.includes(id)) return;
+    this.action(() => {
+      this.fxWrite(owner, { chain: c.filter((x) => x !== id).join(',') });
+      this.dropFxKeys(owner, id);
+    });
+  }
+  /** Move an effect to place `to` of a chain: its own, or another owner's (with its settings). False if it can't go there. */
+  moveFx(owner: string, id: FxId, to: number, target = owner): boolean {
+    const c = this.chain(owner);
+    if (!c.includes(id)) return false;
+    if (target === owner) {
+      const next = c.filter((x) => x !== id);
+      next.splice(Math.max(0, Math.min(to, next.length)), 0, id);
+      if (next.join() !== c.join()) this.action(() => this.fxWrite(owner, { chain: next.join(',') }));
+      return true;
+    }
+    const kind = fxKind(id);
+    if (!this.canAddFx(target, kind)) return false;
+    const there = this.chain(target);
+    const nid = id.includes('~') && !there.includes(id) ? id : uid(kind + '~');
+    const settings: Record<string, number | boolean | string> = {};
+    for (const k of Object.keys(FX_DEFAULTS)) if (k.startsWith(kind + '.')) {
+      const v = this.fxGet(owner, id + k.slice(kind.length));
+      if (v !== FX_DEFAULTS[k]) settings[nid + k.slice(kind.length)] = v;
+    }
+    // a Sidechain can't listen to the instrument it dips
+    if (kind === 'sidechain' && parseFrom(settings[nid + '.from']).track === target) settings[nid + '.from'] = '';
+    there.splice(Math.max(0, Math.min(to, there.length)), 0, nid);
+    this.action(() => {
+      this.fxWrite(owner, { chain: c.filter((x) => x !== id).join(',') });
+      this.dropFxKeys(owner, id);
+      this.fxWrite(target, { ...settings, chain: there.join(',') });
+    });
+    return true;
+  }
+  /** An owner's effects as a plain object: its chain, and the settings that are not the default. */
+  private fxFile(owner: string): Record<string, number | boolean | string> | undefined {
+    const c = this.chain(owner);
+    if (!c.length) return undefined;
+    const out: Record<string, number | boolean | string> = { chain: c.join(',') };
+    for (const id of c) for (const k of Object.keys(FX_DEFAULTS)) {
+      const kind = fxKind(id);
+      if (!k.startsWith(kind + '.')) continue;
+      const v = this.fxGet(owner, id + k.slice(kind.length));
+      if (v !== FX_DEFAULTS[k]) out[id + k.slice(kind.length)] = v;
+    }
+    return out;
+  }
+
+  // Master's, by short names.
+  fx(key: string) {
+    return this.fxGet(MASTER, key);
+  }
+  setFx(key: string, value: number | boolean | string) {
+    this.fxSet(MASTER, key, value);
+  }
   get fxChain(): FxId[] {
-    return String(this.fx('chain')).split(',').filter(Boolean) as FxId[];
-  }
-  setFxChain(ids: FxId[]) {
-    this.setFx('chain', ids.join(','));
-  }
-  /** Effects not in the chain (the shelf). */
-  get fxShelf(): FxId[] {
-    const c = this.fxChain;
-    return FX_ALL.filter((id) => !c.includes(id));
+    return this.chain(MASTER);
   }
 
   // ---- the song as a whole: name, save state, file, INIT ----
@@ -345,7 +451,12 @@ export class Project {
       swing: this.swing,
       key: this.key,
       master: { level: this.masterLevel },
-      fx: Object.fromEntries(Object.keys(FX_DEFAULTS).map((k) => [k, this.fx(k)])),
+      fx: {
+        // Master's own four are always written whole (also when taken out); added ones and newer settings when they differ
+        ...Object.fromEntries(Object.keys(FX_DEFAULTS).filter((k) => k === 'chain' || (FX_ALL as string[]).includes(k.split('.')[0]))
+          .filter((k) => k !== 'lowpass.high' || this.fx(k)).map((k) => [k, this.fx(k)])),
+        ...this.fxFile(MASTER),
+      },
       tracks: this.tracks().map((t) => {
         const m = this.tracksMap.get(t.id)!;
         return {
@@ -357,6 +468,7 @@ export class Project {
           params: (m.get('params') as Y.Map<number>).toJSON() as Record<string, number>,
           routes: (m.get('routes') as Y.Array<Route>).toArray(),
           mix: this.mix(t.id),
+          ...(this.fxFile(t.id) ? { fx: this.fxFile(t.id) } : {}),
           ...(validCh(m.get('ch')) ? { ch: m.get('ch') as number } : {}),
           ...(this.tape(t.id) ? { tape: this.tape(t.id)! } : {}),
           patterns: this.patternList(t.id).map((p) => ({
@@ -439,6 +551,11 @@ export class Project {
         routes.push((ft.routes ?? []).filter((r) => canRoute(manifest, r.src, r.target)).slice(0, MAX_ROUTES));
         t.set('routes', routes);
         for (const k of MIX_KEYS) if (ft.mix?.[k] != null) t.set('mix.' + k, clampMix(k, ft.mix[k] as never));
+        const old = !ft.fx && ft.mix?.duck ? { chain: OLD_DUCK, [OLD_DUCK + '.from']: ft.mix.duck, [OLD_DUCK + '.amount']: ft.mix.duckAmt ?? 0.5 } : {};
+        for (const [k, v] of Object.entries(ft.fx ?? old)) {
+          const c = clampFx(k, v);
+          if (c !== undefined) t.set('fx.' + k, c);
+        }
         if (validCh(ft.ch)) t.set('ch', ft.ch);
         if (validTape(ft.tape)) t.set('tape', { hash: ft.tape.hash, name: String(ft.tape.name || 'Tape'), frames: ft.tape.frames, sr: ft.tape.sr, ch: ft.tape.ch });
         const pats = new Y.Array<string>();
@@ -660,7 +777,7 @@ export class Project {
       const ids = (old.get('pats') as Y.Array<string>).toArray();
       pats.push(ids);
       t.set('pats', pats);
-      for (const k of MIX_KEYS) if (old.get('mix.' + k) != null) t.set('mix.' + k, old.get('mix.' + k));
+      for (const k of [...old.keys()]) if (k.startsWith('mix.') || k.startsWith('fx.')) t.set(k, old.get(k)); // its strip and effects stay
       if (validCh(old.get('ch'))) t.set('ch', old.get('ch'));
       for (const p of ids) this.autoMap(id, p)?.clear();
       this.tracksMap.set(id, t);

@@ -21,6 +21,8 @@
 //   {t:'mix', slot, p, v}                          mixer strip: p 0 level (0.8 = 0 dB), 1 pan (-1..1), 2 mute, 3 send A, 4 send B
 //   {t:'master', p, v}                             master: p 0 level
 //   {t:'fx', p, v}                                 master effects setting (numbers: see FX_PARAMS in engine.js)
+//   {t:'chain', ids}                               master chain order (16 + n: added effect in cell n)
+//   {t:'ins', slot, cell, kind} {t:'insp', slot, cell, p, v} {t:'insorder', slot, ids}   added effects (slot 16: Master)
 //   {t:'probe', src}                               Scope panel source: -2 off, -1 master, 0.. a slot (tick then carries `probe`)
 //   {t:'chain', ids:[…]}                           effects chain order (0 reverb, 1 delay, 2 lo-fi, 3 low-pass)
 //   {t:'at', at, m}                                 do `m` ('on' | 'off' | 'param') at audio time `at`, to the sample
@@ -59,6 +61,14 @@ export function stepOf(n, len, dir, seed = 0) {
   if (dir === 'rnd') return hash(n, seed) % L;
   return n % L;
 }
+
+/** Up to 8 small numbers as two 32-bit words, one byte each (255 = none): how the engine takes a chain's order. */
+const packed = (ids) => {
+  const c = new Uint8Array(8).fill(255);
+  (ids || []).slice(0, 8).forEach((id, i) => (c[i] = id));
+  const v = new DataView(c.buffer);
+  return [v.getUint32(0, true), v.getUint32(4, true)];
+};
 
 /**
  * Main sequencer. Time is counted in 16th notes ("steps") of the global clock. Each track runs its
@@ -387,7 +397,10 @@ export class FwmEngine extends Processor {
       case 'master': x.fwm_master(m.p, m.v); break;
       case 'fx': x.fwm_fx(m.p, m.v); break;
       case 'probe': x.fwm_probe(m.src); this.probeOn = m.src > -2; break;
-      case 'chain': { const c = [255, 255, 255, 255]; (m.ids || []).slice(0, 4).forEach((id, i) => (c[i] = id)); x.fwm_fx_chain(c[0], c[1], c[2], c[3]); break; }
+      case 'chain': { const [a, b] = packed(m.ids); x.fwm_fx_chain(a, b); break; }
+      case 'ins': x.fwm_ins(m.slot, m.cell, m.kind); break;
+      case 'insp': x.fwm_ins_param(m.slot, m.cell, m.p, m.v); break;
+      case 'insorder': { const [a, b] = packed(m.ids); x.fwm_ins_order(m.slot, a, b); break; }
       case 'seek':
         if (this.seq.playing) this.seq.seek(m.row, this.target(m));
         else this.seq.start(m.row, this.target(m));
