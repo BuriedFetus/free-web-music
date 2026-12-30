@@ -38,7 +38,7 @@ under way. `main` has everything up to PR #50, and no pull request is open:
 3. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
 
 ## Waiting on the maintainer
-- **Agate** (wavetable synth, branch `wavetable`): a look and a listen at the mock-up `design/kit/agate.html`, before any engine work.
+- **Agate** (wavetable synth, branch `wavetable`): a look and a listen at the second mock-up `design/kit/agate.html` (two wavetables, no knobs), before any engine work.
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
 - **Sound:** where the glue and low-end switches go (Mixer master strip or ☰); preset levels.
