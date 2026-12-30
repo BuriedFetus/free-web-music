@@ -23,6 +23,7 @@
 //   {t:'fx', p, v}                                 master effects setting (numbers: see FX_PARAMS in engine.js)
 //   {t:'chain', ids}                               master chain order (16 + n: added effect in cell n)
 //   {t:'ins', slot, cell, kind} {t:'insp', slot, cell, p, v} {t:'insorder', slot, ids}   added effects (slot 16: Master)
+//   {t:'watchfx', slot}                            an instrument whose sidechains are on screen, -1 none (tick then carries `fx`)
 //   {t:'probe', src}                               Scope panel source: -2 off, -1 master, 0.. a slot (tick then carries `probe`)
 //   {t:'chain', ids:[…]}                           effects chain order (0 reverb, 1 delay, 2 lo-fi, 3 low-pass)
 //   {t:'at', at, m}                                 do `m` ('on' | 'off' | 'param') at audio time `at`, to the sample
@@ -396,6 +397,7 @@ export class FwmEngine extends Processor {
       case 'mix': x.fwm_mix(m.slot, m.p, m.v); break;
       case 'master': x.fwm_master(m.p, m.v); break;
       case 'fx': x.fwm_fx(m.p, m.v); break;
+      case 'watchfx': this.fxSlot = m.slot; break;
       case 'probe': x.fwm_probe(m.src); this.probeOn = m.src > -2; break;
       case 'chain': { const [a, b] = packed(m.ids); x.fwm_fx_chain(a, b); break; }
       case 'ins': x.fwm_ins(m.slot, m.cell, m.kind); break;
@@ -530,6 +532,10 @@ export class FwmEngine extends Processor {
     const meters = this.view(x.fwm_meters(), x.fwm_meters_len()).slice();
     const out = { t: 'tick', scope, devices, transport, meters };
     const transfer = [scope.buffer, meters.buffer];
+    if (this.fxSlot >= 0) {
+      out.fx = { slot: this.fxSlot, seen: this.view(x.fwm_ins_seen(this.fxSlot), 16).slice() };
+      transfer.push(out.fx.seen.buffer);
+    }
     if (this.probeOn) {
       const n = x.fwm_probe_len();
       const r = this.view(x.fwm_probe_ptr(), n);

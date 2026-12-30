@@ -250,3 +250,28 @@ fn an_added_filter_works_on_master_and_on_every_instrument() {
         assert!((db(high) - db(plain)).abs() < 0.2, "high-pass all the way down: untouched");
     }
 }
+
+#[test]
+fn its_live_numbers_are_what_it_heard_and_did() {
+    let mut r = rack();
+    sidechain(&mut r, KICK_PAD, 12.0);
+    r.push(note(0, 60, 0.9));
+    let mut seen = [9f32; 16];
+    let mut go = |r: &mut Rack, blocks: usize| {
+        for _ in 0..blocks {
+            r.render(128);
+        }
+        r.inserts[0].take_seen(&mut seen);
+        seen
+    };
+    assert_eq!(go(&mut r, 100)[..4], [0.0, 1.0, 0.0, 1.0], "no kick yet");
+    r.push(note(1, KICK + 1, 1.0));
+    assert_eq!(go(&mut r, 20)[..2], [0.0, 1.0], "another pad: not heard");
+    r.push(note(1, KICK, 1.0));
+    let s = go(&mut r, 20);
+    assert!(s[0] > 0.2, "hears the kick: {}", s[0]);
+    assert!((-db(s[1]) - 12.0).abs() < 0.5, "a full kick: the whole Amount, {:.1} dB", db(s[1]));
+    go(&mut r, 1500);
+    let s = go(&mut r, 5);
+    assert!(s[0] < 1e-3 && s[1] > 0.999, "then nothing: {s:?}");
+}

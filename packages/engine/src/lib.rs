@@ -152,6 +152,8 @@ pub struct Rack {
     pub probe_src: i32,
     /// Meter snapshot for the host (see `Mixer::take_meters`).
     pub meters: [f32; (MAX_SLOTS + 1) * 2],
+    /// One chain's live numbers for the host (see `Chain::take_seen`).
+    pub seen: [f32; fx::insert::CELLS * 2],
     /// Each slot's Garnet string memory, taken from the pool the first time and reused after.
     garnet_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
     /// Each slot's Geode block (its room, echo and chorus lines) and tape, made the first time and reused.
@@ -196,6 +198,7 @@ impl Rack {
             probe_pos: 0,
             probe_src: PROBE_OFF,
             meters: [0.0; (MAX_SLOTS + 1) * 2],
+            seen: [0.0; fx::insert::CELLS * 2],
             garnet_mem: [None; MAX_SLOTS],
             geode_mem: [None; MAX_SLOTS],
             geode_bank: [None; MAX_SLOTS],
@@ -709,6 +712,16 @@ pub extern "C" fn fwm_ins_order(slot: u32, a: u32, b: u32) {
     if let Some(c) = rack().and_then(|r| r.inserts.get_mut(slot as usize)) {
         c.order.set(&order_bytes(a, b));
     }
+}
+
+/// What the sidechains of an instrument's chain heard and did since the last call: 16 floats, [level, lowest gain] per
+/// step of the chain.
+#[no_mangle]
+pub extern "C" fn fwm_ins_seen(slot: u32) -> *const f32 {
+    let Some(r) = rack() else { return core::ptr::null() };
+    let Some(c) = r.inserts.get_mut(slot as usize) else { return core::ptr::null() };
+    c.take_seen(&mut r.seen);
+    r.seen.as_ptr()
 }
 
 // ---- scope probe ----

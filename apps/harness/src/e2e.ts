@@ -1119,9 +1119,15 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     await sleep(150);
     const sc = p.chain(pad)[0];
     ok(p.fxGet(pad, sc + '.from') === `${flint}/0` && !!btn('From: Kick'), `a new Sidechain listens to the drum machine's kick (${p.fxGet(pad, sc + '.from')})`);
+    let seen = { live: false, slot: -1, heard: 0, dip: 0 };
     const swing = async () => { // loudest against quietest moment of the chord, in dB
       btn('Play')!.click();
       await sleep(1200);
+      const cv = $<HTMLCanvasElement>('.fwm-fxu[data-fx=sidechain] .fwm-fxpic__live');
+      const f = engineRef.current!.last!.fx!;
+      let heard = 0, least = 1;
+      for (let i = 0; i < 40; i++) { const s = engineRef.current!.last!.fx!.seen; heard = Math.max(heard, s[0]); least = Math.min(least, s[1]); await sleep(16); }
+      seen = { live: !!cv && cv.width > 50, slot: f.slot, heard, dip: -20 * Math.log10(least) };
       let hi = 0, lo = 9;
       for (let i = 0; i < 24; i++) { const v = await master(60); hi = Math.max(hi, v); lo = Math.min(lo, v); }
       btn('Stop')!.click();
@@ -1131,6 +1137,8 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     p.fxSet(pad, sc + '.amount', 1);
     p.fxSet(pad, sc + '.release', 0.5);
     const pump = await swing();
+    ok(seen.live && seen.heard > 0.1 && seen.dip > 6, `its picture is live: the kick's level (${seen.heard.toFixed(2)}) and the dip (${seen.dip.toFixed(1)} dB)`);
+    ok(!$('.fwm-fxpic__live') && /dB/.test($('.fwm-fxpic__db')?.textContent ?? ''), `stopped: the forecast, with its dip (${$('.fwm-fxpic__db')?.textContent})`);
     p.fxSet(pad, sc + '.on', false);
     const still = await swing();
     ok(pump > still + 6, `it pumps under the muted kick (${pump.toFixed(1)} dB up and down; off: ${still.toFixed(1)} dB)`);

@@ -25,7 +25,7 @@ under way. `main` has everything up to PR #50, and no pull request is open:
 - **Trigger and Tempo** (#50): every envelope and LFO asks the same two questions in the same words (UI rule 10).
 
 **In progress: effects** (branch `effects`): every instrument has its own chain, and Sidechain is an effect (`PLAN.md` → Effects &
-routing, `FEATURES.md`). Built: chains, Sidechain (from one drum pad too), Filter with high-pass, Lo-fi, the new Effects panel; old Duck
+routing, `FEATURES.md`). Built: chains, Sidechain (from one drum pad too, with a live picture), Filter with high-pass, Lo-fi, the new Effects panel; old Duck
 songs convert. On the Raspberry Pi an effect costs 0.05 % (Sidechain) to 0.8 % (Lo-fi) of the time budget (native; the browser is about twice that). Not judged by ear yet.
 
 ## Next

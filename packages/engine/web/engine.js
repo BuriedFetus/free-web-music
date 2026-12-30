@@ -121,6 +121,7 @@ export async function createEngine({ base, context, manifests } = {}) {
       } else if (m.t === 'routeRejected') console.warn('engine: route rejected', m);
     };
   });
+  let fxWatch = null; // who asked last (watchFx)
   const send = (m) => node.port.postMessage(m);
   let capFn = null;
   const sampleWait = new Map();
@@ -234,6 +235,12 @@ export async function createEngine({ base, context, manifests } = {}) {
     /** The order of a slot's chain: cells. */
     setInserts(slot, cells) {
       send({ t: 'insorder', slot, ids: cells });
+    },
+    /** The Effects panel's live pictures: ticks carry `fx` for this slot until the returned function is called (the latest caller wins). */
+    watchFx(slot) {
+      const me = (fxWatch = {});
+      send({ t: 'watchfx', slot });
+      return () => { if (fxWatch === me) send({ t: 'watchfx', slot: -1 }); };
     },
     /** What the Scope panel watches: 'master', a slot number (after its fader), or null (off). Ticks then carry `probe`. */
     setProbe(src) {

@@ -44,6 +44,8 @@ export interface EngineTick {
   /** row: id of the song row playing (song mode), rowPos: steps since that row started. */
   /** Peak |sample| since the last tick: [slot0 L, slot0 R, slot1 L, …, master L (index 32), master R]. */
   meters: Float32Array;
+  /** Per step of a slot's chain since the last tick: [the level its sidechain heard, its lowest gain]; only while watched (watchFx). */
+  fx?: { slot: number; seen: Float32Array };
   /** The Scope panel's source (see setProbe), oldest → newest, 4096 samples; only while a probe is set. */
   probe?: Float32Array;
   transport: { playing: boolean; pos: number; bpm: number; time: number; row: string | null; rowPos: number; next?: string | null };
@@ -105,6 +107,7 @@ export interface Engine {
   setAdded(slot: number | 'master', cell: number, kind: AddedKind, settings: Record<string, number>): void;
   setInserts(slot: number, cells: number[]): void;
   /** Scope panel source: 'master', a slot (after its fader), or null = off. */
+  watchFx(slot: number): () => void;
   setProbe(src: 'master' | number | null): void;
   setParam(slot: number, id: string, value: number): void;
   paramIndex(slot: number, id: string): number;

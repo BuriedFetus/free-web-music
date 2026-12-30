@@ -58,11 +58,14 @@ pub struct Sidechain {
     att: f32,
     /// Deepest dip since it was last read (dB, for tests).
     pub deepest: f32,
+    /// For its live picture, since last read: the loudest it heard (0..1), and how far it turned the sound down (1 = not).
+    heard: f32,
+    lowest: f32,
 }
 
 impl Sidechain {
     pub fn new(fs: f32) -> Sidechain {
-        let mut s = Sidechain { fs, src: -1, threshold: -30.0, amount: 12.0, env: 0.0, gain: 1.0, up: one_pole_coef(0.0005, fs), rel: 0.0, att: 0.0, deepest: 0.0 };
+        let mut s = Sidechain { fs, src: -1, threshold: -30.0, amount: 12.0, env: 0.0, gain: 1.0, up: one_pole_coef(0.0005, fs), rel: 0.0, att: 0.0, deepest: 0.0, heard: 0.0, lowest: 1.0 };
         s.set(param::SC_ATTACK, 0.0005);
         s.set(param::SC_RELEASE, 0.373);
         s
@@ -93,6 +96,8 @@ impl Sidechain {
             self.gain = if t < self.gain { self.gain + (t - self.gain) * self.att } else { t };
             self.deepest = self.deepest.max(dip);
             let g = 1.0 + (self.gain - 1.0) * on.next(c);
+            self.heard = self.heard.max(x);
+            self.lowest = self.lowest.min(g);
             *a *= g;
             *b *= g;
         }
@@ -331,6 +336,16 @@ impl Chain {
             c @ Cell { unit: Unit::Sidechain(s), .. } if !c.idle() && s.src >= 0 => Some(s.src),
             _ => None,
         })
+    }
+    /// For the live pictures: [heard, lowest gain] of each step of the chain since the last call (0, 1 when it is no sidechain).
+    pub fn take_seen(&mut self, out: &mut [f32; CELLS * 2]) {
+        for (k, i) in self.order.now.into_iter().enumerate() {
+            (out[k * 2], out[k * 2 + 1]) = (0.0, 1.0);
+            if let Some(Some(Cell { unit: Unit::Sidechain(s), .. })) = self.cells.cells.get_mut(i as usize) {
+                (out[k * 2], out[k * 2 + 1]) = (s.heard, s.lowest);
+                (s.heard, s.lowest) = (0.0, 1.0);
+            }
+        }
     }
     pub fn process<'k>(&mut self, l: &mut [f32], r: &mut [f32], key: &dyn Fn(i32) -> Option<&'k [f32]>) {
         if self.order.empty() {

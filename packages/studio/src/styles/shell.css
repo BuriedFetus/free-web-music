@@ -539,9 +539,11 @@
 .fwm-fxu .fwm-knob--lg svg { width: 84px; height: 84px; }
 .fwm-fxu .fwm-knob__val { font-size: 14px; height: 13px; }
 .fwm-fxu .fwm-knob .fwm-silk { font: 500 12px/1.1 var(--fwm-font-ui); letter-spacing: 0; white-space: nowrap; } /* four in a row, "Threshold" and all */
-.fwm-fxpic { border-radius: calc(7px * var(--fwm-round)); background: var(--fwm-roll-deep); overflow: hidden; }
+.fwm-fxpic { position: relative; border-radius: calc(7px * var(--fwm-round)); background: var(--fwm-roll-deep); overflow: hidden; }
 .fwm-fxpic svg { width: 100%; height: 100%; display: block; }
 .fwm-fxpic__line { fill: none; stroke: var(--fwm-note); stroke-width: 2; filter: drop-shadow(0 0 calc(4px * var(--fwm-glow)) var(--fwm-note)); }
+.fwm-fxpic__live { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fwm-fxpic__db { fill: var(--fwm-roll-ink); font: 700 13px var(--fwm-font-ui); text-anchor: end; }
 .fwm-fxpic__dash { fill: none; stroke: var(--fwm-roll-ink); stroke-dasharray: 4 4; opacity: .6; }
 .fwm-fxpic__fill { fill: color-mix(in srgb, var(--fwm-note) 25%, transparent); }
 

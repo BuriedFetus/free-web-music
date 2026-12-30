@@ -16,6 +16,7 @@ import { usePrimitives } from '../../theme/Theme';
 import { useStudio, type Workspace } from '../context';
 import { Icon, type IconId } from '../icons';
 import { toPresence } from './common';
+import { dipText, gainY, levelY as y, PIC_H as H, PIC_W as W, SidechainLive } from './SidechainLive';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const LOFI_LABELS: Record<LofiKey, string> = { wow: 'Wow', flutter: 'Flutter', saturation: 'Saturation', age: 'Age', noise: 'Noise', crackle: 'Crackle', mix: 'Mix' };
@@ -75,7 +76,7 @@ function hitsOf(project: Project, from: string, row: string | null): [step: numb
 }
 
 export function FxRack({ peers }: { peers: Peer[] }) {
-  const { project, presence, ws, setWs } = useStudio();
+  const { project, presence, ws, setWs, slotOf } = useStudio();
   const P = usePrimitives();
   const owner = fxOwner(ws);
   const chain = project.chain(owner);
@@ -178,7 +179,8 @@ export function FxRack({ peers }: { peers: Peer[] }) {
             <button type="button" className="fwm-tb fwm-tb--xs" aria-label={`To: ${ownerName(project, owner)}`} aria-haspopup="dialog" data-tip="To" data-tip-more="The instrument that dips"
               onClick={(e) => setMenu({ at: e.currentTarget, what: 'to', id })}>{ownerName(project, owner)} ▾</button>
           </div>
-          <Pic kind={kind} get={(s) => num(id + s.slice(kind.length))} hits={hitsOf(project, String(get(id + '.from')), ws.row)} bpm={project.bpm} sync={sync} />
+          <Pic kind={kind} get={(s) => num(id + s.slice(kind.length))} hits={hitsOf(project, String(get(id + '.from')), ws.row)} bpm={project.bpm} sync={sync}
+            live={<SidechainLive slot={slotOf(owner) ?? undefined} step={chain.indexOf(id)} threshold={scThresholdDb(num(id + '.threshold'))} />} />
           {seg('Tempo', [['Seconds', !sync, () => set(id + '.sync', false)], ['Sync', sync, () => set(id + '.sync', true)]], true)}
           <div className="fwm-fxu__knobs">
             {knob(id + '.threshold', 'Threshold', (v) => `${Math.round(scThresholdDb(v))} dB`)}
@@ -342,18 +344,15 @@ export function FxIcons({ project, owner }: { project: Project; owner: string })
 export const fxNames = (project: Project, owner: string) => project.chain(owner).filter((id) => project.fxGet(owner, id + '.on')).map((id) => FX_NAMES[fxKind(id)]).join(' ➜ ') || 'No effects';
 
 /** A small drawing of what each effect does, from its settings. */
-function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync }: { kind: FxKind; get: (k: string) => number; pingpong?: boolean; high?: boolean; hits?: [number, number][]; bpm?: number; sync?: boolean }) {
-  const W = 240;
-  const H = 130; // the box gets this shape below (aspect-ratio), so the drawing is never stretched
+function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync, live }: { kind: FxKind; get: (k: string) => number; pingpong?: boolean; high?: boolean; hits?: [number, number][]; bpm?: number; sync?: boolean; live?: ReactNode }) { // the box gets W : H below (aspect-ratio), so the drawing is never stretched
   let inner = null;
   if (kind === 'sidechain') {
     // one bar: the hits it hears (bars), the threshold (dashes) and how loud the instrument stays (the line)
     const beat = 60 / bpm, bar = 4 * beat, step = beat / 4;
     const thr = scThresholdDb(get('sidechain.threshold')), amt = scAmountDb(get('sidechain.amount')), att = scAttackS(get('sidechain.attack'));
     const rel = sync ? (RELEASE_LENGTHS[get('sidechain.length')]?.[1] ?? 1) * beat : scReleaseS(get('sidechain.release'));
-    const y = (db: number) => 6 + (Math.min(60, -db) / 60) * (H - 6);
     let d = '';
-    let g = 1;
+    let g = 1, least = 1;
     for (let x = -W; x <= W; x += 2) { // the bar before it first, so its tail is there
       const t = (x / W) * bar;
       let key = -90;
@@ -363,13 +362,16 @@ function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync }: { kind: 
       }
       const want = Math.pow(10, -(amt * Math.max(0, Math.min(1, (key - thr) / 18))) / 20);
       g = want < g ? g + (want - g) * (1 - Math.exp(-((2 / W) * bar) / att)) : want;
-      if (x >= 0) d += `${x ? 'L' : 'M'}${x} ${(H - 6 - g * (H - 16)).toFixed(1)}`;
+      if (x < 0) continue;
+      least = Math.min(least, g);
+      d += `${x ? 'L' : 'M'}${x} ${gainY(g).toFixed(1)}`;
     }
     inner = (
       <>
         {hits.map(([s, db], i) => <rect key={i} className="fwm-fxpic__fill" x={(s / BAR) * W} y={y(db)} width={7} height={H - y(db)} />)}
         <path className="fwm-fxpic__dash" d={`M0 ${y(thr)}H${W}`} />
         <path className="fwm-fxpic__line" d={d} />
+        <text className="fwm-fxpic__db" x={W - 7} y={H - 8}>{dipText(least)}</text>
       </>
     );
   } else if (kind === 'reverb') {
@@ -426,6 +428,7 @@ function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync }: { kind: 
   return (
     <div className="fwm-fxpic" aria-hidden="true" style={{ aspectRatio: `${W} / ${H}` }}>
       <svg viewBox={`0 0 ${W} ${H}`}>{inner}</svg>
+      {live}
     </div>
   );
 }
