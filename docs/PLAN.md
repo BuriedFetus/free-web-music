@@ -123,10 +123,11 @@ powered). The core stays an embeddable component; `apps/desktop` is a second hos
 separate project for the hardware (3D prints and assembly).
 
 ### Backlog (low priority, after the roadmap)
-- **Agate, a wavetable synth** (idea, 2026-12-30; mock-up `design/kit/agate.html`, second version, not agreed yet): a computer-like
+- **Agate, a wavetable synth** (idea, 2026-12-30; mock-up `design/kit/agate.html`, third version, liked so far, not agreed to build yet): a computer-like
   face. Decided by the maintainer: two wavetables, each with its own filter and ADSR, and a mixer where both start centred; no knobs,
   each setting is a picture that changes as you drag it; LFOs and a further envelope; envelope times up to at least a minute (here 2);
-  keys hidden by default. Proposed: up to 8 drawn layers each, sources dragged onto what they move. Own waves and code only: the
+  keys hidden by default; names ADSR A, ADSR B, MOD ENV, FILTER A, FILTER B; one mixer in the middle, no separate volume; a
+  scope for each wavetable. Proposed: up to 8 drawn layers each, sources dragged onto what they move. Own waves and code only: the
   free wavetable synths found are GPL, this repo is MIT.
 - **Keys per instrument** (user, 2026-11-30: "there might be synths where we wouldn't have a keybed by default").
   The instrument contract (#32) declares `keys: shown | hidden | none`; the shell (#12) draws or hides the on-screen
