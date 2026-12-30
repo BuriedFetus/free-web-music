@@ -395,13 +395,7 @@ function drawMix() {
     g.fillStyle = col.live; const on = (k) => S.routes.some((r) => r.to === `${AB[i]}.${k}`); if (on('pan') && now[i].pan != null) { g.beginPath(); g.arc(px(now[i].pan), py, 3.5, 0, 7); g.fill(); } if (on('lev') && now[i].lev != null) { g.beginPath(); g.arc(cx + w * 0.42, fy(now[i].lev, H), 3.5, 0, 7); g.fill(); }
   }
 }
-// the morph, one clean picture: A and B where their Scan is now, at their pitch and level, and in white the two together
-function morphAt() {
-  const w = S.osc.map((o, i) => { const n = now[i], v = (k) => n[k] ?? o[k], f = morph(i, clamp(v('scan'))), a = v('wamt'), semis = Math.round((o.pitch - 0.5) * 48) + (v('pitch') - o.pitch) * 48; return { f: (p) => warpShape(f, p, o.warp, a), hz: 2 ** (semis / 12), lev: o.on ? v('lev') ** 2 : 0 }; });
-  const lo = Math.min(...w.filter((x) => x.lev > 0).map((x) => x.hz)), at = (x, p) => x.lev * x.f((p * x.hz / lo) % 1);
-  return (p) => { const a = w[0].lev && at(w[0], p), b = w[1].lev && at(w[1], p); return [a, b, a + b]; };
-}
-/** Playing: the newest note itself, held still on A's wave (or B's), so everything else is seen moving against it. */
+/** The morph: the newest note itself, held still on A's wave (or B's), so everything else is seen moving against it. */
 function morphLive(W) {
   if (!fresh()) return null; const [a, b] = heard.t, loud = (w) => w.reduce((m, v) => Math.max(m, Math.abs(v)), 0), la = loud(a), lb = loud(b); if (Math.max(la, lb) < 1e-3) return null;
   const on = [la > 1e-3, lb > 1e-3], len = clamp(Math.round(ctx.sampleRate / Math.min(...heard.tf.filter((_, i) => on[i]))), 40, 1000), w = on[0] ? a : b, half = Math.min(500, Math.round(ctx.sampleRate / heard.tf[on[0] ? 0 : 1] / 2));
@@ -411,11 +405,11 @@ function morphLive(W) {
 }
 let msize = 0.5;
 function drawMorph() {
-  const [g, W, H] = pen($('[data-c=morph]')); let y = morphLive(W); if (!y) { const f = morphAt(); y = Array.from({ length: W + 1 }, (_, x) => f(x / (W + 1))); }
+  const [g, W, H] = pen($('[data-c=morph]')), y = morphLive(W) ?? Array.from({ length: W + 1 }, () => [0, 0, 0]), quiet = !y[0].some(Boolean) && !y[W >> 1].some(Boolean); // no sound: a flat line
   const top = Math.max(0.02, ...y.map((v) => Math.max(...v.map(Math.abs)))); msize = top > msize ? top : Math.max(top, msize * 0.97); const k = (H / 2 - 8) / msize;
   g.strokeStyle = col.ink; g.globalAlpha = 0.12; g.lineWidth = 1; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke();
   const line = (i) => { g.beginPath(); y.forEach((v, x) => g.lineTo(x, H / 2 - v[i] * k)); };
-  for (const i of [0, 1]) if (S.osc[i].on) { line(i); g.strokeStyle = hue(i, 0); g.lineWidth = 1.6; g.lineJoin = 'round'; g.globalAlpha = 0.75; g.stroke(); }
+  for (const i of [0, 1]) if (S.osc[i].on && !quiet) { line(i); g.strokeStyle = hue(i, 0); g.lineWidth = 1.6; g.lineJoin = 'round'; g.globalAlpha = 0.75; g.stroke(); }
   line(2); glow(g, col.live, 2.4);
 }
 // a scope each: about three waves of the lowest note, standing still, as tall as fits
@@ -551,7 +545,7 @@ if (q.has('selftest')) (async () => {
   { const mk = $('.osc.B .pic[data-p=pitch] .mk'), [x, y] = mid(mk); ev(mk, 'pointerdown', x, y); ev(document.body, 'pointermove', x, y + 90); ev(document.body, 'pointerup', x, y + 90); const r = S.routes.find((r) => r.to === 'B.pitch'); ok('drag its bar: how far, also the other way', r.d < -0.5, r.d.toFixed(2)); mk.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); ok('double-click takes it off', !S.routes.some((r) => r.to === 'B.pitch')); } while (past.length) undo();
   for (const i of [0, 1, 2]) { const c = $(`[data-c=env][data-e="${i}"]`), e = eOf(+c.dataset.e), W = c.clientWidth, H = c.clientHeight; for (const [k, X, Y] of [['a', 'xa', 'top'], ['r', 'xr', 'bot']]) { const g = epts(e, W, H); path(c, [[g[X] / W, g[Y] / H], [g[X] / W + 0.6, g[Y] / H]]); } ok(`${['ADSR A', 'ADSR B', 'MOD ENV'][i]}: attack and release reach 2 minutes`, secs(eOf(+c.dataset.e).a) > 119 && secs(eOf(+c.dataset.e).r) > 119, tm(secs(e.a))); const g = epts(eOf(+c.dataset.e), W, H); ok('and it stays in its window', g.xr <= W && g.xr > g.xs); while (past.length) undo(); }
   { const c = $('[data-c=mix]'), H = c.clientHeight, py = (H - 16) / H; path(c, [[0.75, py], [1.2, py]]); ok('drag B\'s pan to the right', S.osc[1].pan === 1 && S.osc[0].pan === 0.5); undo(); const y = fy(S.osc[0].lev, H) / H; path(c, [[0.25, y], [0.25, 1.5]]); ok('drag A\'s fader down', S.osc[0].lev === 0 && S.osc[1].lev > 0.3); undo(); }
-  { const was = [S, now], look = () => { drawMorph(); return $('[data-c=morph]').toDataURL(); }; S = make('Blank'); S.osc[0].layers = [SHAPES.Sine(), SHAPES.Square()]; S.osc[1].on = true; S.osc[1].pitch = semi(12); now = [{}, {}]; const [a, b, c] = morphAt()(0.125), p0 = look(); ok('the morph scope: A, B an octave up, and their sum', Math.abs(c - a - b) < 1e-6 && a > 0.1 && b > a, [a, b, c].map((v) => v.toFixed(2)).join(' ')); now = [{ scan: 1 }, {}]; ok('it moves when A morphs', look() !== p0 && Math.abs(morphAt()(0.05)[0] - a) > 0.02); [S, now] = was; }
+  { const c = $('[data-c=morph]'), rows = () => { drawMorph(); const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data, mid = c.height / 2; let far = 0; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 60) far = Math.max(far, Math.abs(y - mid)); return far; }; heard = null; ok('no sound: the morph scope is flat', rows() < 10, rows().toFixed(0) + ' px'); }
   { $('[data-ft="1"]').click(); const b = [...popEl.children].at(-1); ok('the filter menu has its three kinds', popEl.children.length === 3 && b.textContent === 'High-pass'); b.click(); ok('and picks one', S.osc[1].type === 'high' && $('.osc.B .tag').textContent === 'FILTER B'); undo(); }
   for (const k of ['pitch', 'wamt', 'voices', 'detune', 'drift']) { const el = $(`.osc.A .pic[data-p=${k}]`), a = PIC[k](0.1, S.osc[0]), v = S.osc[0][k], b = PIC[k](0.9, S.osc[0]); path(el, [[0.5, 0.5], [0.5, -0.7]]); ok(`${k}: its picture changes and dragging sets it`, a !== b && S.osc[0][k] > v); undo(); }
   // sound, rendered offline
