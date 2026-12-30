@@ -33,7 +33,8 @@ under way. `main` has everything up to PR #50, and no pull request is open:
   Lo-fi 0.8 %.
 
 **Agate** (branch `wavetable`, on top of `compressor`; not pushed): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
-waves are a new shared part of the core (`model/waves.ts`). Same branch: the **clipper and limiter** on the Mixer's Master strip.
+waves are a new shared part of the core (`model/waves.ts`). Same branch: the **clipper and limiter** on the Mixer's Master strip,
+and Agate's face on a CRT (`primitives/tube.ts`; full size draws 30 pictures a second on the Raspberry Pi, 57 without the tube).
 
 ## Next
 1. Effects: sound research, then EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
@@ -41,7 +42,7 @@ waves are a new shared part of the core (`model/waves.ts`). Same branch: the **c
 3. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
 
 ## Waiting on the maintainer
-- **Agate:** a listen in the studio, and a look at the Master strip's clipper and limiter.
+- **Agate:** a listen in the studio, a look at the CRT, and at the Master strip's clipper and limiter.
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
 - **Sound:** where the low-end switch goes (the clipper and limiter are on the Master strip now); preset levels.
@@ -51,6 +52,8 @@ waves are a new shared part of the core (`model/waves.ts`). Same branch: the **c
 - **Touch screens:** full size is Tab or a double-click. Is that enough?
 
 ## Known problems
+- `design/check-skin.sh agate` fails on the flat style ("screenshot failed"), cause not looked into: Agate is unseen in flat and brand.
+- Agate's smallest words are hard to read in a small panel.
 - `?e2e=arrange` has two old drag failures. Garnet's strum timing check fails in about 1 headless run of 3.
 - Shared Play measures 5–11 ms apart in about 1 run of 3 on the Raspberry Pi (limit 5 ms). Two real machines over Wi-Fi
   have not been measured.
