@@ -90,6 +90,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-acti
 .sg svg.i{width:15px;height:12px}
 .ft{display:flex;justify-content:space-between;gap:4px}
 .cnr{position:absolute;inset:5px 5px auto;z-index:1;display:flex;justify-content:space-between;align-items:start;pointer-events:none}
+.tag.c{--c:var(--dev-agate-live);position:absolute;left:5px;top:5px;pointer-events:none}
 .cnr .b{pointer-events:auto;height:22px;min-width:28px}.cnr svg.i{width:16px;height:13px}
 .tag{height:20px;padding:0 7px;display:grid;place-items:center;border-radius:10px;border:1.5px solid var(--c);color:var(--c);font:800 11px/1 var(--fwm-font-ui);white-space:nowrap;background:var(--dev-lcd)}
 .keys{flex:none;height:clamp(56px,10vh,110px);position:relative;display:flex;gap:2px;background:var(--dev-keybed);padding:2px;border-radius:7px;touch-action:none;user-select:none}
@@ -201,7 +202,7 @@ function tables(w) {
 const WORKLET = `
 const N=${N},MIPS=${MIPS},TAU=6.283185307,cl=(v)=>v<0?0:v>1?1:v;
 class V extends AudioWorkletProcessor{
- constructor(o){super();const q=o.processorOptions||{};this.T=q.T||[[],[]];this.p=q.p;this.v=[];this.l=[0,1,2].map(()=>({ph:0,h:[0,0]}));this.n=0;this.age=0;this.loop={e:0,st:0};this.inc=new Float64Array(7);this.pl=new Float64Array(7);this.pr=new Float64Array(7);this.w=[new Float32Array(2048),new Float32Array(2048)];this.at=0;this.b=[0,1,2,3].map(()=>new Float32Array(128));this.pk=[[0,0],[0,0]];this.f=[220,220];this.t=[new Float32Array(2048),new Float32Array(2048)];this.tv=null;this.tf=[220,220];for(const n of q.notes||[])this.on(n);this.offAt=q.offAt;
+ constructor(o){super();const q=o.processorOptions||{};this.T=q.T||[[],[]];this.p=q.p;this.v=[];this.l=[0,1,2].map(()=>({ph:0,h:[0,0]}));this.n=0;this.age=0;this.loop={e:0,st:0};this.inc=new Float64Array(7);this.pl=new Float64Array(7);this.pr=new Float64Array(7);this.w=[new Float32Array(2048),new Float32Array(2048)];this.at=0;this.b=[0,1,2,3].map(()=>new Float32Array(128));this.pk=[[0,0],[0,0]];this.f=[220,220];for(const n of q.notes||[])this.on(n);this.offAt=q.offAt;
   this.port.onmessage=({data:d})=>{if(d.p)this.p=d.p;if(d.T)this.T=d.T;if(d.t)this.T[d.o][d.i]=d.t;if(d.on)this.on(d.on);if(d.off)this.off(d.off);}}
  off(n){for(const v of this.v)if(v.n===n&&v.gate){v.gate=0;for(const e of v.e)e.st=3;}}
  on(n){this.off(n);if(this.v.length>=8)this.v.sort((a,b)=>a.gate-b.gate||a.age-b.age).shift();const r=()=>Math.random()*2-1;
@@ -211,7 +212,7 @@ class V extends AudioWorkletProcessor{
  env(e,q,dt,loop){if(e.st===0){e.e+=dt/q.A;if(e.e>=1){e.e=1;e.st=1;}}else if(e.st===3)e.e*=Math.exp(-6.9*dt/q.R);else{e.e=q.s+(e.e-q.s)*Math.exp(-6.9*dt/q.D);if(loop&&e.e-q.s<.004)e.st=0,e.e=Math.min(e.e,.999);}return e.e;}
  process(_,[out]){const L=out[0],R=out[1]||L,p=this.p,n=L.length,dt=n/sampleRate;if(!p)return true;
   if(this.offAt!=null&&currentTime>=this.offAt){for(const v of this.v)this.off(v.n);this.offAt=null;}
-  const g=p.lfo.map((q,i)=>this.step(this.l[i],q,n)),e3g=this.env(this.loop,p.env3,dt,true);let best=null,loud=-1;const w0=this.at;for(const w of this.w)w.fill(0,w0,w0+n);for(const w of this.t)w.fill(0,w0,w0+n);let bv=null;const low=[1e9,1e9];for(const b of this.b)b.fill(0);
+  const g=p.lfo.map((q,i)=>this.step(this.l[i],q,n)),e3g=this.env(this.loop,p.env3,dt,true);let best=null,loud=-1;const w0=this.at;for(const w of this.w)w.fill(0,w0,w0+n);const low=[1e9,1e9];for(const b of this.b)b.fill(0);
   for(const v of this.v){
    const src={};p.lfo.forEach((q,i)=>{const x=this.step(v.l[i],q,n);src['lfo'+(i+1)]=q.trig==='note'?x:g[i];});
    const was=[v.e[0].e,v.e[1].e];src.envA=this.env(v.e[0],p.osc[0],dt);src.envB=this.env(v.e[1],p.osc[1],dt);const e3=this.env(v.e[2],p.env3,dt);src.env3=p.env3.trig==='free'?e3g:e3;
@@ -224,7 +225,7 @@ class V extends AudioWorkletProcessor{
     const mip=Math.max(0,Math.min(MIPS-1,Math.ceil(Math.log2(bf*rat*N/2/(sampleRate*.47)))))*N,uni=q.uni;
     const fc=Math.min(.45*sampleRate,40*500**E.cut),G=Math.tan(Math.PI*fc/sampleRate),K=1.9-1.78*E.res,a1=1/(1+G*(G+K)),z=o.z,open=q.type==='low'&&E.cut>.995&&E.res<.02;
     const lv=E.lev**2*.62/Math.sqrt(uni),th=E.pan*Math.PI/2,gl=Math.cos(th)*1.414*lv,gr=Math.sin(th)*1.414*lv,l0=o.gl??gl,r0=o.gr??gr;o.gl=gl;o.gr=gr;
-    const sw=this.w[k],tap=v===this.tv?this.t[k]:null;if(tap)this.tf[k]=bf;if(amp>.02)low[k]=Math.min(low[k],bf);const wp=a<.005?0:q.warp==='bend'?1:q.warp==='sync'?2:q.warp==='fold'?3:4,bd=.5+.46*a,b1=.5/bd,b2=.5/(1-bd),fd=(1+5*a)*1.57,cr=2**(7-6.6*a),ci=1/cr,ph=o.ph,inc=this.inc,pl=this.pl,pr=this.pr,ty=q.type==='low'?0:q.type==='band'?1:2,gn=p.gain;
+    const sw=this.w[k];if(amp>.02)low[k]=Math.min(low[k],bf);const wp=a<.005?0:q.warp==='bend'?1:q.warp==='sync'?2:q.warp==='fold'?3:4,bd=.5+.46*a,b1=.5/bd,b2=.5/(1-bd),fd=(1+5*a)*1.57,cr=2**(7-6.6*a),ci=1/cr,ph=o.ph,inc=this.inc,pl=this.pl,pr=this.pr,ty=q.type==='low'?0:q.type==='band'?1:2,gn=p.gain;
     for(let u=0;u<uni;u++){const c=uni>1?u/(uni-1)*2-1:0;inc[u]=bf*2**(c*E.detune*30/1200)/sampleRate;pl[u]=1-c*.6;pr[u]=1+c*.6;}
     for(let i=0;i<n;i++){const w=i/n,s=(from+(E.scan-from)*w)*last,ia=Math.min(last,s|0),ib=Math.min(last,ia+1),t=s-ia,A=T[ia],B=T[ib];let l=0,r=0;
      for(let u=0;u<uni;u++){let h=ph[u]+inc[u];if(h>=1)h-=1;ph[u]=h;let win=1;
@@ -233,17 +234,17 @@ class V extends AudioWorkletProcessor{
       if(wp===3)y=Math.sin(y*fd)*.62;else if(wp===4)y=Math.round(y*cr)*ci;
       l+=y*pl[u];r+=y*pr[u];}
      const e=was[k]+(amp-was[k])*w;
-     l*=e;r*=e;if(tap)tap[w0+i]=(l+r)*lv;
+     l*=e;r*=e;
      if(!open){let v3=l-z[1],v1=a1*(z[0]+G*v3),v2=z[1]+G*v1;z[0]=2*v1-z[0];z[1]=2*v2-z[1];l=ty===0?v2:ty===1?v1*K:l-K*v1-v2;v3=r-z[3];v1=a1*(z[2]+G*v3);v2=z[3]+G*v1;z[2]=2*v1-z[2];z[3]=2*v2-z[3];r=ty===0?v2:ty===1?v1*K:r-K*v1-v2;}
      l*=(l0+(gl-l0)*w)*gn;r*=(r0+(gr-r0)*w)*gn;L[i]+=l;R[i]+=r;sw[w0+i]+=l+r;this.b[k*2][i]+=l;this.b[k*2+1][i]+=r;
     }}
-   const top=Math.max(v.e[0].e,v.e[1].e)+(v.gate?1:0)+v.age*1e-6;if(top>loud){loud=top;bv=v;best={eff,e:v.e.map(x=>({e:x.e,st:x.st})),l:v.l.map(x=>x.ph)};}
+   const top=Math.max(v.e[0].e,v.e[1].e)+(v.gate?1:0)+v.age*1e-6;if(top>loud){loud=top;best={eff,e:v.e.map(x=>({e:x.e,st:x.st})),l:v.l.map(x=>x.ph)};}
   }
   this.v=this.v.filter(v=>v.gate||v.e[0].e>1e-4||v.e[1].e>1e-4);
   for(let i=0;i<n;i++){L[i]=Math.tanh(L[i]);R[i]=Math.tanh(R[i]);}
   for(let k=0;k<2;k++){if(low[k]<1e8)this.f[k]=low[k];for(let c=0;c<2;c++){let m=this.pk[k][c];for(const x of this.b[k*2+c])m=Math.max(m,Math.abs(x));this.pk[k][c]=m;}}
-  this.tv=bv;this.at=(w0+n)%2048;
-  if(++this.n%6===0){const un=x=>{const y=new Float32Array(2048);y.set(x.subarray(this.at));y.set(x.subarray(0,this.at),2048-this.at);return y;},w=this.w.map(un),t=this.t.map(un);this.port.postMessage({v:best,l:this.l.map(x=>x.ph),loop:this.loop.e,w,t,tf:this.tf,pk:this.pk,f:this.f});this.pk=[[0,0],[0,0]];}return true;}
+  this.at=(w0+n)%2048;
+  if(++this.n%6===0){const un=x=>{const y=new Float32Array(2048);y.set(x.subarray(this.at));y.set(x.subarray(0,this.at),2048-this.at);return y;},w=this.w.map(un);this.port.postMessage({v:best,l:this.l.map(x=>x.ph),loop:this.loop.e,w,pk:this.pk,f:this.f});this.pk=[[0,0],[0,0]];}return true;}
 }
 registerProcessor('agate',V);`;
 const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
@@ -287,7 +288,7 @@ function build() {
       <div class="lcd"><canvas data-c="scope" aria-label="What comes out of ${a}"></canvas></div></div></section>`; };
   $('#main').innerHTML = osc(0) + `<section class="mid" aria-label="Mixer"><div class="ab">${AB.map((a, i) => `<button class="b" data-ab="${i}" style="--c:var(--dev-agate-${a.toLowerCase()})" aria-label="Wavetable ${a}" data-tip="${a}: on / off">${a}</button>`).join('')}</div>
     <div class="lcd"><canvas data-c="mix" aria-label="Mixer: a fader and a pan for A and for B"></canvas><div class="marks up" data-for="A.lev A.pan"></div><div class="marks up r" data-for="B.lev B.pan"></div>${zones([['A.lev', 'A Level'], ['B.lev', 'B Level'], ['A.pan', 'A Pan'], ['B.pan', 'B Pan']], 'g4')}</div>
-    <div class="lcd"><canvas data-c="morph" aria-label="The morph: A, B and the two together" data-tip="The morph, live, on your newest note: A, B, and both together in white"></canvas></div></section>` + osc(1);
+    <div class="lcd"><canvas data-c="morph" aria-label="C: what A and B make together" data-tip="C = A + B, what you hear"></canvas><span class="tag c">C</span></div></section>` + osc(1);
 }
 function drawMods() {
   $('#mods').innerHTML = S.lfo.map((l, i) => `<section class="mod" style="${m('lfo' + (i + 1))}" aria-label="LFO ${i + 1}"><div class="hd"><button class="chip" data-src="lfo${i + 1}" data-tip="Drag it onto anything to make it move">LFO ${i + 1}</button>${seg('lfo.' + i, 'shape', l.shape, [['sine', ico(I.sine), 'Sine'], ['tri', ico(I.tri), 'Triangle'], ['ramp', ico(I.ramp), 'Ramp'], ['rnd', ico(I.rnd), 'Random']])}</div><div class="lcd"><canvas data-c="lfo" data-l="${i}" aria-label="LFO ${i + 1}: drag sideways, slower or faster"></canvas></div><div class="ft">${seg('lfo.' + i, 'trig', l.trig, [['note', 'Each note'], ['free', 'Free run']])}${seg('lfo.' + i, 'tempo', l.tempo, [['hz', 'Hz'], ['sync', 'Sync']])}</div></section>`).join('')
@@ -395,40 +396,24 @@ function drawMix() {
     g.fillStyle = col.live; const on = (k) => S.routes.some((r) => r.to === `${AB[i]}.${k}`); if (on('pan') && now[i].pan != null) { g.beginPath(); g.arc(px(now[i].pan), py, 3.5, 0, 7); g.fill(); } if (on('lev') && now[i].lev != null) { g.beginPath(); g.arc(cx + w * 0.42, fy(now[i].lev, H), 3.5, 0, 7); g.fill(); }
   }
 }
-/** The morph: the newest note itself, held still on A's wave (or B's), so everything else is seen moving against it. */
-function morphLive(W) {
-  if (!fresh()) return null; const [a, b] = heard.t, loud = (w) => w.reduce((m, v) => Math.max(m, Math.abs(v)), 0), la = loud(a), lb = loud(b); if (Math.max(la, lb) < 1e-3) return null;
-  const on = [la > 1e-3, lb > 1e-3], len = clamp(Math.round(ctx.sampleRate / Math.min(...heard.tf.filter((_, i) => on[i]))), 40, 1000), w = on[0] ? a : b, half = Math.min(500, Math.round(ctx.sampleRate / heard.tf[on[0] ? 0 : 1] / 2));
-  const sum = new Float64Array(2049); for (let i = 0; i < 2048; i++) sum[i + 1] = sum[i] + w[i]; let at = 0, best = -1e9; // the newest cycle whose first half is the fullest
-  for (let i = 2048 - 2 * len; i < 2048 - len; i++) { if (i + half > 2048) break; const m = sum[i + half] - sum[i]; if (i >= 0 && m > best) { best = m; at = i; } }
-  return Array.from({ length: W + 1 }, (_, x) => { const p = at + (x / W) * (len - 1), i = p | 0, t = p - i, v = (z) => z[i] + ((z[i + 1] ?? z[i]) - z[i]) * t, l = v(a), r = v(b); return [l, r, l + r]; });
-}
-let msize = 0.5;
-function drawMorph() {
-  const [g, W, H] = pen($('[data-c=morph]')), y = morphLive(W) ?? Array.from({ length: W + 1 }, () => [0, 0, 0]), quiet = !y[0].some(Boolean) && !y[W >> 1].some(Boolean); // no sound: a flat line
-  const top = Math.max(0.02, ...y.map((v) => Math.max(...v.map(Math.abs)))); msize = top > msize ? top : Math.max(top, msize * 0.97); const k = (H / 2 - 8) / msize;
-  g.strokeStyle = col.ink; g.globalAlpha = 0.12; g.lineWidth = 1; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.moveTo(W / 2, 0); g.lineTo(W / 2, H); g.stroke();
-  const line = (i) => { g.beginPath(); y.forEach((v, x) => g.lineTo(x, H / 2 - v[i] * k)); };
-  for (const i of [0, 1]) if (S.osc[i].on && !quiet) { line(i); g.strokeStyle = hue(i, 0); g.lineWidth = 1.6; g.lineJoin = 'round'; g.globalAlpha = 0.75; g.stroke(); }
-  line(2); glow(g, col.live, 2.4);
-}
-// a scope each: about three waves of the lowest note, standing still, as tall as fits
-const size = [0.1, 0.1];
+// scopes for A, B and C = A + B, the end result: about three waves of the lowest note, standing still, as tall as fits
+const size = [0.1, 0.1, 0.1], add2 = (a, b) => a.map((v, i) => v + b[i]), loudest = (w) => w.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+const lowest = (h) => Math.min(...h.f.filter((_, i) => loudest(h.w[i]) > 1e-4)); // the lowest note that sounds, on either side
 function drawScope(o) {
-  const [g, W, H] = pen(cv(o, 'scope')), w = fresh() && S.osc[o].on ? heard.w[o] : null; g.strokeStyle = col.ink; g.globalAlpha = 0.12; g.lineWidth = 1; g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo((W * i) / 4, 0); g.lineTo((W * i) / 4, H); } g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  const [g, W, H] = pen(o < 2 ? cv(o, 'scope') : $('[data-c=morph]')), ink = o < 2 ? hue(o, 0) : col.live, w = !fresh() ? null : o < 2 ? (S.osc[o].on ? heard.w[o] : null) : add2(heard.w[0], heard.w[1]); g.strokeStyle = col.ink; g.globalAlpha = 0.12; g.lineWidth = 1; g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo((W * i) / 4, 0); g.lineTo((W * i) / 4, H); } g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
   g.beginPath(); let pk = 0; if (w) for (const v of w) pk = Math.max(pk, Math.abs(v));
-  if (pk < 1e-4) { g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.globalAlpha = 0.6; g.strokeStyle = hue(o, 0); g.lineWidth = 2; return g.stroke(); }
-  size[o] = pk > size[o] ? pk : Math.max(pk, size[o] * 0.96); const len = Math.min(1400, Math.max(120, Math.round((3 * ctx.sampleRate) / heard.f[o]))), k = (H / 2 - 8) / Math.max(size[o], 0.004); let at = 0, best = -1;
+  if (pk < 1e-4) { g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.globalAlpha = 0.6; g.strokeStyle = ink; g.lineWidth = 2; return g.stroke(); }
+  size[o] = pk > size[o] ? pk : Math.max(pk, size[o] * 0.96); const len = Math.min(1400, Math.max(120, Math.round((3 * ctx.sampleRate) / (o < 2 ? heard.f[o] : lowest(heard))))), k = (H / 2 - 8) / Math.max(size[o], 0.004); let at = 0, best = -1;
   for (let i = 1; i < w.length - len; i++) if (w[i - 1] < 0 && w[i] >= 0) { let m = 0; for (let j = i; j < i + 24; j++) m += w[j]; if (m > best) { best = m; at = i; } }
-  for (let x = 0; x <= W; x++) g.lineTo(x, H / 2 - w[at + Math.floor((x / W) * (len - 1))] * k); glow(g, hue(o, 0), 2);
+  for (let x = 0; x <= W; x++) g.lineTo(x, H / 2 - w[at + Math.floor((x / W) * (len - 1))] * k); glow(g, ink, 2);
 }
 const fresh = () => heard && ctx?.state === 'running' && performance.now() - heardAt < 250;
 let lastT = 0;
 function frame(t) {
-  requestAnimationFrame(frame); if (fresh()) { drawMorph(); drawScope(0); drawScope(1); } // the scopes at the screen's own speed, the rest at half
+  requestAnimationFrame(frame); if (fresh()) { drawScope(0); drawScope(1); drawScope(2); } // the scopes at the screen's own speed, the rest at half
   if (t - lastT < 30) return; lastT = t;
   if (fresh() && heard.v) now = heard.v.eff.map((e) => ({ ...e })); else now = S.osc.map((o, i) => { const r = {}; for (const k of MODK) { let v = o[k]; for (const x of S.routes) if (x.to === `${AB[i]}.${k}` && x.src.startsWith('lfo')) { const li = +x.src[3] - 1, d = lw(S.lfo[li].shape, S.lfo[li].shape === 'rnd' ? (performance.now() / 1000) * hz(S.lfo[li]) : lph(li)) * x.d; v += k === 'pitch' ? d ** 3 / 2 : d; } r[k] = clamp(v); } return r; });
-  for (let o = 0; o < 2; o++) { drawLand(o); drawFilter(o); } $$('[data-c=env]').forEach(drawEnv); $$('[data-c=lfo]').forEach(drawLfo); drawMix(); if (!fresh()) { drawMorph(); drawScope(0); drawScope(1); } livePics();
+  for (let o = 0; o < 2; o++) { drawLand(o); drawFilter(o); } $$('[data-c=env]').forEach(drawEnv); $$('[data-c=lfo]').forEach(drawLfo); drawMix(); if (!fresh()) { drawScope(0); drawScope(1); drawScope(2); } livePics();
 }
 
 // ---------- layers and tools ----------
@@ -545,7 +530,7 @@ if (q.has('selftest')) (async () => {
   { const mk = $('.osc.B .pic[data-p=pitch] .mk'), [x, y] = mid(mk); ev(mk, 'pointerdown', x, y); ev(document.body, 'pointermove', x, y + 90); ev(document.body, 'pointerup', x, y + 90); const r = S.routes.find((r) => r.to === 'B.pitch'); ok('drag its bar: how far, also the other way', r.d < -0.5, r.d.toFixed(2)); mk.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); ok('double-click takes it off', !S.routes.some((r) => r.to === 'B.pitch')); } while (past.length) undo();
   for (const i of [0, 1, 2]) { const c = $(`[data-c=env][data-e="${i}"]`), e = eOf(+c.dataset.e), W = c.clientWidth, H = c.clientHeight; for (const [k, X, Y] of [['a', 'xa', 'top'], ['r', 'xr', 'bot']]) { const g = epts(e, W, H); path(c, [[g[X] / W, g[Y] / H], [g[X] / W + 0.6, g[Y] / H]]); } ok(`${['ADSR A', 'ADSR B', 'MOD ENV'][i]}: attack and release reach 2 minutes`, secs(eOf(+c.dataset.e).a) > 119 && secs(eOf(+c.dataset.e).r) > 119, tm(secs(e.a))); const g = epts(eOf(+c.dataset.e), W, H); ok('and it stays in its window', g.xr <= W && g.xr > g.xs); while (past.length) undo(); }
   { const c = $('[data-c=mix]'), H = c.clientHeight, py = (H - 16) / H; path(c, [[0.75, py], [1.2, py]]); ok('drag B\'s pan to the right', S.osc[1].pan === 1 && S.osc[0].pan === 0.5); undo(); const y = fy(S.osc[0].lev, H) / H; path(c, [[0.25, y], [0.25, 1.5]]); ok('drag A\'s fader down', S.osc[0].lev === 0 && S.osc[1].lev > 0.3); undo(); }
-  { const c = $('[data-c=morph]'), rows = () => { drawMorph(); const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data, mid = c.height / 2; let far = 0; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 60) far = Math.max(far, Math.abs(y - mid)); return far; }; heard = null; ok('no sound: the morph scope is flat', rows() < 10, rows().toFixed(0) + ' px'); }
+  { const c = $('[data-c=morph]'), rows = () => { drawScope(2); const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data, mid = c.height / 2; let far = 0; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 60) far = Math.max(far, Math.abs(y - mid)); return far; }; heard = null; ok('no sound: C is flat', rows() < 10, rows().toFixed(0) + ' px'); }
   { $('[data-ft="1"]').click(); const b = [...popEl.children].at(-1); ok('the filter menu has its three kinds', popEl.children.length === 3 && b.textContent === 'High-pass'); b.click(); ok('and picks one', S.osc[1].type === 'high' && $('.osc.B .tag').textContent === 'FILTER B'); undo(); }
   for (const k of ['pitch', 'wamt', 'voices', 'detune', 'drift']) { const el = $(`.osc.A .pic[data-p=${k}]`), a = PIC[k](0.1, S.osc[0]), v = S.osc[0][k], b = PIC[k](0.9, S.osc[0]); path(el, [[0.5, 0.5], [0.5, -0.7]]); ok(`${k}: its picture changes and dragging sets it`, a !== b && S.osc[0][k] > v); undo(); }
   // sound, rendered offline
@@ -562,8 +547,8 @@ if (q.has('selftest')) (async () => {
   { // live: each side's scope and meter get their own sound
     const s = make('Blank'); s.osc[1].on = true; s.osc[1].pitch = semi(12); for (const o of s.osc) o.voices = o.drift = 0; /* one steady voice: detuned ones cancel now and then */ const c = new OfflineAudioContext(2, 48000, 48000); await c.audioWorklet.addModule(url); let last = null; const n = new AudioWorkletNode(c, 'agate', { outputChannelCount: [2], processorOptions: { T: tabs(s), p: params(s), notes: [57] } }); n.port.onmessage = ({ data }) => { last = data; }; n.connect(c.destination); await c.startRendering(); await wait(200);
     const ups = (w) => w.reduce((k, v, i) => k + (i && w[i - 1] < 0 && v >= 0 ? 1 : 0), 0); ok('a scope for A and one for B, an octave apart', last && Math.abs(ups(last.w[0]) - 9.4) < 1.5 && Math.abs(ups(last.w[1]) - 18.8) < 2 && last.pk[0][0] > 0.05 && last.pk[1][1] > 0.05, last && `${ups(last.w[0])} / ${ups(last.w[1])} waves, peaks ${last.pk.flat().map((v) => v.toFixed(2)).join(' ')}`); }
-  { const run = async (o) => { const s = make('Blank'); Object.assign(s.osc[0], { layers: [SHAPES.Saw()], cut: 0.2, voices: 0, drift: 0 }, o); const c = new OfflineAudioContext(2, 24000, 48000); await c.audioWorklet.addModule(url); const got = [], n = new AudioWorkletNode(c, 'agate', { outputChannelCount: [2], processorOptions: { T: tabs(s), p: params(s), notes: [45, 57] } }); n.port.onmessage = ({ data }) => got.push(data); n.connect(c.destination); await c.startRendering(); await wait(200); return got; };
-    const g = await run({}), t = g.at(-1).t[0], ups = t.reduce((k, v, i) => k + (i && t[i - 1] < 0 && v >= 0 ? 1 : 0), 0); ok('the live morph: the newest note alone, before the filter', Math.abs(g.at(-1).tf[0] - 220) < 1 && Math.max(...t) > 0.1 && ups >= 8 && ups <= 11, `${ups} waves, ${g.length} pictures in 0.5 s`); ok('60 pictures a second', g.length >= 29); }
+  { const s = make('Blank'); s.osc[1].on = true; for (const [i, o] of s.osc.entries()) Object.assign(o, { layers: [SHAPES.Saw()], voices: 0, drift: 0, cut: 0.5, pitch: semi(12 * i) }); const c = new OfflineAudioContext(2, 24576, 48000); await c.audioWorklet.addModule(url); const got = [], n = new AudioWorkletNode(c, 'agate', { outputChannelCount: [2], processorOptions: { T: tabs(s), p: params(s), notes: [57] } }); n.port.onmessage = ({ data }) => got.push(data); n.connect(c.destination); const b = await c.startRendering(); await wait(200);
+    const C = add2(...got.at(-1).w), L = b.getChannelData(0), R = b.getChannelData(1), end = got.length * 6 * 128, un = (v) => Math.atanh(v); let off = 0; for (let i = 0; i < 2048; i++) off = Math.max(off, Math.abs(C[i] - un(L[end - 2048 + i]) - un(R[end - 2048 + i]))); ok('C is what comes out, after filters and faders', off < 1e-3 && loudest(C) > 0.1, `off by ${off.toExponential(1)}`); ok('60 pictures a second', got.length >= 29); }
   for (const n of Object.keys(SOUNDS)) { const [d] = await rend(make(n), CHORDS[0], n === 'Glacier' ? 14 : 2.5); let x = 0; for (const v of d) x = Math.max(x, Math.abs(v)); ok(`${n}: level`, x > 0.08 && x < 0.97 && d.every(Number.isFinite), `peak ${db(x).toFixed(1)} dB`); }
   { const s = make('Choir'); s.osc.forEach((o) => { o.voices = 0.67; }); const t0 = performance.now(); await rend(s, [48, 52, 55, 59, 60, 64, 67, 71], 2); out.push(`INFO 8 notes, both wavetables with 5 voices: ${((performance.now() - t0) / 20).toFixed(0)} % of real time`); const t1 = performance.now(); await rend(make('Dusk'), CHORDS[0], 2); out.push(`INFO Dusk, 5 notes: ${((performance.now() - t1) / 20).toFixed(0)} %`); }
   await wait(100); ok('no errors', !err.length, err.join());
