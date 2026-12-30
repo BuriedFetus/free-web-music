@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agate: draw your waves, morph through them</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=VT323&family=Big+Shoulders+Display:wght@800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="skins/app.css">
+<link rel="stylesheet" href="skins/device-base.css">
+<style>
+/* Mock-up of a wavetable synth. Up to 8 layers, each one cycle you draw (or its harmonics); Scan glides through them.
+   Real sound: an AudioWorklet with band-limited tables. All waves are made here, by formula or by hand.
+   ?selftest checks the layout, the drawing and the sound. ?show=<sound> opens one. */
+:where(.agate){
+  --dev-case:#1a1d1c;--dev-case2:#0f1211;--dev-edge:#38403c;--dev-silk:#d8e4dc;--dev-acc:#7dffb2;
+  --dev-lcd:#060a08;--dev-lcdink:#b9d8c6;--dev-btn:#2b322f;--dev-btn2:#1b201e;--dev-btnink:#d8e4dc;--dev-btnedge:#050706;
+  --dev-key:#dfe7dd;--dev-keyb:#141816;--dev-cap:#dfe7dd;--dev-capd:#8c998f;
+  --dev-agate-near:#7dffb2;   /* the first layer … */
+  --dev-agate-far:#ffb84a;    /* … to the last */
+  --dev-agate-live:#fffbe8;   /* the wave you hear */
+}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--fwm-bg);padding:8px;height:100vh;overflow:hidden;font:14px/1.3 var(--fwm-font-ui)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--dev-acc);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.agate{height:100%;max-width:1900px;margin:auto;display:grid;grid-template:auto minmax(0,1fr) auto clamp(64px,12vh,120px)/100%;gap:8px;padding:10px;color:var(--dev-silk);
+  background:linear-gradient(160deg,var(--dev-case),var(--dev-case2));border:1px solid var(--dev-edge);border-radius:calc(14px*var(--fwm-round))}
+.top{display:flex;gap:8px;align-items:center}
+.top b{font:900 24px/1 var(--fwm-font-display);letter-spacing:.1em;margin-right:auto}
+.b{height:36px;min-width:36px;padding:0 8px;display:grid;grid-auto-flow:column;gap:6px;place-items:center;border:1px solid var(--dev-btnedge);border-radius:calc(7px*var(--fwm-round));background:linear-gradient(var(--dev-btn),var(--dev-btn2));color:var(--dev-btnink);font-weight:700;font-size:13px}
+.b[aria-pressed=true]{background:var(--dev-acc);color:var(--dev-lcd)}
+.b:disabled{opacity:.35;cursor:default}
+.scr{display:grid;grid-template-columns:minmax(0,1fr) clamp(76px,8vw,130px) minmax(0,1.25fr);gap:8px;min-height:0}
+.lcd{position:relative;background:var(--dev-lcd);color:var(--dev-lcdink);border-radius:calc(9px*var(--fwm-round));overflow:hidden;min-height:0;box-shadow:inset 0 0 0 1px var(--dev-edge)}
+.lcd::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,color-mix(in srgb,var(--dev-lcd) 45%,transparent) 2px 3px);opacity:.6}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.edit{display:grid;grid-template-rows:auto minmax(0,1fr) minmax(60px,26%);gap:6px;min-height:0}
+.tools{display:flex;gap:4px}
+#draw{cursor:crosshair}#harm{cursor:ns-resize}#land{cursor:grab}
+.layers{display:flex;flex-direction:column-reverse;gap:4px;min-height:0}
+.lay,.plus{position:relative;flex:1 1 0;max-height:14%;min-height:0;border:1px solid var(--dev-edge);border-radius:6px;background:var(--dev-lcd);padding:0;overflow:hidden;touch-action:none}
+.lay{cursor:grab}
+.lay svg{width:100%;height:100%;display:block}
+.lay path{fill:none;stroke:var(--c);stroke-width:2;vector-effect:non-scaling-stroke}
+.lay i{position:absolute;left:5px;top:2px;font:18px/1 var(--fwm-font-screen);color:var(--c)}
+.lay.sel{outline:2px solid var(--c);outline-offset:-1px;background:color-mix(in srgb,var(--c) 14%,var(--dev-lcd))}
+.lay.moving{opacity:.4}
+.plus{border-style:dashed;background:none;color:var(--dev-silk);display:grid;place-items:center}
+.set{display:grid;grid-template-columns:1.35fr 1.1fr 1fr 1fr;gap:8px}
+.sec{background:var(--dev-sec);border-radius:8px;padding:6px 8px;display:flex;flex-direction:column;gap:6px;justify-content:space-between}
+.sec h2{margin:0;font:800 13px/1 var(--fwm-font-ui);color:var(--dev-acc);display:flex;gap:4px;align-items:center;min-height:26px;flex-wrap:wrap}
+.sec h2 span{margin-right:auto}
+.sg{display:flex;gap:2px}
+.sg button{height:26px;min-width:28px;padding:0 6px;border:0;border-radius:5px;background:var(--dev-btn);color:var(--dev-btnink);font:700 12px/1 var(--fwm-font-ui);display:grid;place-items:center;white-space:nowrap}
+.sg button[aria-pressed=true]{background:var(--dev-acc);color:var(--dev-lcd)}
+.sg svg.i{width:18px;height:14px}
+.ks{display:flex;justify-content:space-around;gap:4px}
+.kn{display:grid;justify-items:center;gap:2px;font-size:12px;line-height:1.1;white-space:nowrap;user-select:none}
+.kn output{font:17px/1 var(--fwm-font-screen);color:var(--dev-lcdink)}
+.knob{width:clamp(38px,5.6vh,58px);aspect-ratio:1;cursor:ns-resize;touch-action:none;border-radius:50%}
+.knob svg{width:100%;height:100%;display:block}
+.knob path{fill:none;stroke-width:4;stroke-linecap:round;stroke:color-mix(in srgb,var(--dev-silk) 20%,transparent)}
+.knob path+path{stroke:var(--dev-acc)}
+.knob circle{fill:var(--dev-cap)}.knob line{stroke:var(--dev-lcd);stroke-width:3.5;stroke-linecap:round}
+.keys{position:relative;display:flex;gap:2px;background:var(--dev-keybed);padding:2px;border-radius:7px;touch-action:none;user-select:none}
+.keys .w{flex:1;background:var(--dev-key);border-radius:0 0 4px 4px}
+.keys .k{position:absolute;top:2px;height:60%;width:2.6%;translate:-50%;background:var(--dev-keyb);border-radius:0 0 4px 4px;z-index:1}
+.keys .on{background:var(--dev-acc)}
+.pop{position:fixed;z-index:20;display:grid;grid-template-columns:repeat(4,84px);gap:6px;padding:8px;background:var(--dev-case);border:1px solid var(--dev-edge);border-radius:10px;box-shadow:0 calc(10px*var(--fwm-depth)) calc(26px*var(--fwm-depth)) var(--dev-btnedge)}
+.pop button{height:62px;border:1px solid var(--dev-edge);border-radius:7px;background:var(--dev-lcd);color:var(--dev-silk);display:grid;place-items:center;align-content:center;gap:4px;font-size:13px;font-weight:600}
+.pop button:hover{border-color:var(--dev-acc);color:var(--dev-acc)}
+.pop svg{width:44px;height:22px;fill:none;stroke:currentColor;stroke-width:2;overflow:visible}
+.tip{position:fixed;z-index:30;pointer-events:none;background:var(--dev-silk);color:var(--dev-case);border-radius:6px;padding:5px 9px;font-size:13px;max-width:240px}
+#log{position:fixed;right:8px;bottom:8px;z-index:99;margin:0;padding:8px;background:var(--dev-lcd);color:var(--dev-silk);font-size:12px}
+</style>
+</head>
+<body>
+<main class="agate">
+  <div class="top">
+    <b>AGATE</b>
+    <button class="b" id="undo" aria-label="Undo" data-tip="Undo"></button>
+    <button class="b" id="sounds" aria-label="Sounds" data-tip="Sounds" aria-haspopup="dialog"></button>
+    <button class="b" id="play" aria-label="Play" data-tip="Play some chords" aria-pressed="false"></button>
+  </div>
+  <div class="scr">
+    <div class="edit">
+      <div class="tools" id="tools"></div>
+      <div class="lcd"><canvas id="draw" aria-label="The layer's wave: draw it"></canvas></div>
+      <div class="lcd"><canvas id="harm" aria-label="The layer's harmonics: drag the bars"></canvas></div>
+    </div>
+    <div class="layers" id="layers" aria-label="Layers"></div>
+    <div class="lcd"><canvas id="land" aria-label="All layers, and the wave you hear: drag to scan"></canvas></div>
+  </div>
+  <div class="set" id="set"></div>
+  <div class="keys" id="keys" aria-label="Keys"></div>
+</main>
+<script>
+'use strict';
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), N = 1024, MAXL = 8, TAU = 2 * Math.PI, BPM = 90;
+const ico = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', stop: '<rect x="6" y="6" width="12" height="12" fill="currentColor"/>', undo: '<path d="M4 9h11a5 5 0 010 10h-4M8 5L4 9l4 4"/>',
+  sounds: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h5"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', line: '<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.5"/><circle cx="19" cy="5" r="1.5"/>',
+  smooth: '<path d="M2 14c4-12 7-12 10-2s6 8 10-2"/>', shapes: '<path d="M2 12c2-8 5-8 7 0M11 16V8h5v8M18 16l4-8v8"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/>', del: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  sine: '<path d="M2 12c3-10 7-10 10 0s7 10 10 0"/>', tri: '<path d="M2 12l5-8 10 16 5-8"/>', ramp: '<path d="M3 20L20 4v16"/>', rnd: '<path d="M2 14h5V6h5v12h5V9h5"/>',
+};
+
+// ---------- waves (all made here) ----------
+const cyc = (f) => Float32Array.from({ length: N }, (_, i) => f(i / N));
+const add = (amps, ph = 0) => cyc((p) => amps.reduce((s, a, k) => s + a * Math.sin(TAU * (k + 1) * p + ph * k * k), 0));
+const level = (w) => { const m = Math.max(...w.map(Math.abs)) || 1; return w.map((v) => (v / m) * 0.9); };
+const har = (n, f) => Array.from({ length: n }, (_, k) => f(k + 1));
+/** A sung vowel: harmonics of a 130 Hz voice, loud near its formants. */
+const vowel = (fs) => level(add(har(40, (h) => (fs.reduce((s, [f, w, a]) => s + a * Math.exp(-(((h * 130 - f) / w) ** 2)), 0) + 0.02) / Math.sqrt(h)), 0.13));
+const SHAPES = {
+  Sine: () => add([0.9]), Triangle: () => level(add(har(31, (h) => (h % 2 ? (h % 4 === 1 ? 1 : -1) / h ** 2 : 0)))), Saw: () => level(add(har(200, (h) => 1 / h))), Square: () => level(add(har(199, (h) => (h % 2 ? 1 / h : 0)))),
+  Pulse: () => level(cyc((p) => (p < 0.12 ? 1 : -0.14))), Organ: () => level(add([1, 0.8, 0.5, 0.5, 0, 0.3, 0, 0.35])), Voice: () => vowel([[750, 160, 1], [1200, 160, 0.6], [2600, 260, 0.3]]), Noise: () => { let v = 0; return level(cyc((p) => ((p * 64) % 1 < 1 / 16 && (v = Math.random() * 2 - 1), v))); },
+};
+const mix = (a, b, t) => level(a.map((v, i) => v + (b[i] - v) * t));
+const P0 = { scan: 0, lfoShape: 'sine', rate: 0.35, amount: 0.5, trig: 'free', tempo: 'hz', warp: 'bend', wamt: 0, voices: 0.5, detune: 0.3, cutoff: 0.8, reso: 0.15, attack: 0.3, release: 0.5, drift: 0.35, level: 0.7 };
+const SOUNDS = {
+  Dusk: () => [[SHAPES.Sine(), SHAPES.Triangle(), mix(SHAPES.Triangle(), SHAPES.Saw(), 0.5), level(add(har(24, (h) => 1 / h ** 1.3))), level(add(har(24, (h) => (h % 2 ? 1 : 0.15) / h)))], { rate: 0.18, amount: 0.8, scan: 0.45, cutoff: 0.58, attack: 0.55, release: 0.7 }],
+  Choir: () => [[vowel([[730, 130, 1], [1090, 140, 0.6], [2440, 240, 0.3]]), vowel([[530, 110, 1], [1840, 180, 0.5], [2480, 240, 0.3]]), vowel([[270, 90, 1], [2290, 220, 0.4], [3010, 260, 0.3]]), vowel([[570, 110, 1], [840, 120, 0.7], [2410, 240, 0.15]]), vowel([[300, 90, 1], [870, 120, 0.4], [2240, 240, 0.1]])], { rate: 0.25, amount: 0.9, scan: 0.5, cutoff: 0.75, attack: 0.45, release: 0.6, voices: 0.75 }],
+  Terminal: () => [[0.5, 0.38, 0.26, 0.16, 0.09, 0.05].map((d) => level(cyc((p) => (p < d ? 1 : -d / (1 - d))))), { tempo: 'sync', rate: 0.5, lfoShape: 'rnd', amount: 0.9, scan: 0.5, cutoff: 0.85, attack: 0.05, release: 0.35, voices: 0.25, trig: 'note' }],
+  Glass: () => [[add([0.9]), level(add([1, 0, 0, 0.6])), level(add([1, 0, 0.2, 0, 0, 0, 0.6])), level(add([1, 0.3, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0.3])), level(add([1, 0, 0.5, 0, 0.2, 0, 0, 0, 0.4, 0, 0, 0, 0, 0, 0, 0.35]))], { rate: 0.3, amount: 0.55, scan: 0.4, cutoff: 0.9, attack: 0.02, release: 0.75, voices: 0.25 }],
+  Growl: () => [[SHAPES.Saw(), level(cyc((p) => Math.sin(TAU * p + 3 * Math.sin(TAU * p)))), level(cyc((p) => Math.sin(TAU * p + 5 * Math.sin(2 * TAU * p)))), level(cyc((p) => Math.sin(5 * Math.sin(TAU * p)))), SHAPES.Square()], { tempo: 'sync', rate: 0.6, lfoShape: 'tri', amount: 1, scan: 0.5, cutoff: 0.6, reso: 0.35, warp: 'fold', wamt: 0.2, attack: 0.02, release: 0.3 }],
+  Blank: () => [[SHAPES.Sine()], {}],
+};
+let S = null, past = [], sel = 0, tool = 'pen';
+const save = () => { past.push(JSON.stringify({ p: S.p, layers: S.layers.map((l) => Array.from(l, (v) => +v.toFixed(4))), sel })); if (past.length > 60) past.shift(); $('#undo').disabled = false; };
+const undo = () => { if (!past.length) return; const o = JSON.parse(past.pop()); S = { p: o.p, layers: o.layers.map((l) => Float32Array.from(l)) }; sel = o.sel; all(); };
+const load = (name) => { const [layers, p] = SOUNDS[name](); S = { layers, p: { ...P0, ...p } }; sel = 0; all(); };
+
+// ---------- band-limited tables: for each layer, one per octave ----------
+function fft(re, im, inv) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = ((inv ? 1 : -1) * TAU) / len;
+    for (let k = 0; k < len / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k); for (let i = k; i < n; i += len) { const j = i + len / 2, x = re[j] * c - im[j] * s, y = re[j] * s + im[j] * c; re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y; } }
+  }
+  if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+const spectrum = (w) => { const re = Float64Array.from(w), im = new Float64Array(N); fft(re, im); return [re, im]; };
+const MIPS = 9;
+function tables(w) {
+  const [re, im] = spectrum(w), out = new Float32Array(N * MIPS);
+  re[0] = im[0] = 0; // no DC
+  let e = 0; for (let k = 1; k < N; k++) e += re[k] ** 2 + im[k] ** 2;
+  const g = 0.32 / Math.max(0.02, Math.sqrt(e) / N); // every layer about as loud
+  for (let m = 0; m < MIPS; m++) {
+    const top = N / 2 >> m, a = re.map((v, k) => (Math.min(k, N - k) < top ? v : 0)), b = im.map((v, k) => (Math.min(k, N - k) < top ? v : 0));
+    fft(a, b, true); for (let i = 0; i < N; i++) out[m * N + i] = a[i] * g;
+  }
+  return out;
+}
+
+// ---------- the voice ----------
+const WORKLET = `
+const N=${N},MIPS=${MIPS},TAU=6.283185307;
+class V extends AudioWorkletProcessor{
+ constructor(o){super();this.T=o.processorOptions?.T||[];this.p=o.processorOptions?.p;this.v=[];this.lfo=0;this.hold=[0,0];this.n=0;this.age=0;this.sm={};
+  for(const n of o.processorOptions?.notes||[])this.on(n);
+  this.port.onmessage=({data:d})=>{if(d.p)this.p=d.p;if(d.T)this.T=d.T;if(d.t)this.T[d.i]=d.t;if(d.on)this.on(d.on);if(d.off)for(const v of this.v)if(v.n===d.off)v.gate=0;}}
+ on(n){this.v=this.v.filter(v=>v.env>1e-4||v.gate);for(const v of this.v)if(v.n===n)v.gate=0;if(this.v.length>=8)this.v.sort((a,b)=>a.gate-b.gate||a.age-b.age).shift();
+  this.v.push({n,f:440*2**((n-69)/12),gate:1,env:0,age:this.age++,lfo:0,hold:[Math.random()*2-1,Math.random()*2-1],ph:Array.from({length:5},Math.random),z:[0,0,0,0],d:0,dt:Math.random()*2-1,d2:0,d2t:Math.random()*2-1});}
+ wave(s,ph,h){return s==='sine'?Math.sin(TAU*ph):s==='tri'?1-4*Math.abs(ph-.5):s==='ramp'?1-2*ph:h[0]+(h[1]-h[0])*Math.min(1,ph*5);}
+ process(_,[out]){const L=out[0],R=out[1]||L,p=this.p,n=L.length;if(!p||!this.T.length)return true;
+  const last=this.T.length-1,ga=1-Math.exp(-1/(sampleRate*(.002+p.attack**3*3))),gr=1-Math.exp(-1/(sampleRate*(.01+p.release**3*3)));
+  this.lfo+=p.hz*n/sampleRate;while(this.lfo>=1){this.lfo--;this.hold=[this.hold[1],Math.random()*2-1];}
+  let shown=null,loud=0;const uni=p.voices<.2?1:p.voices<.6?3:5;
+  for(const v of this.v){
+   v.lfo+=p.hz*n/sampleRate;while(v.lfo>=1){v.lfo--;v.hold=[v.hold[1],Math.random()*2-1];}
+   if(Math.random()<n/sampleRate/2)v.dt=Math.random()*2-1;if(Math.random()<n/sampleRate/2)v.d2t=Math.random()*2-1;v.d+=(v.dt-v.d)*n/sampleRate*.8;v.d2+=(v.d2t-v.d2)*n/sampleRate*.8;
+   const m=p.trig==='note'?this.wave(p.lfoShape,v.lfo,v.hold):this.wave(p.lfoShape,this.lfo,this.hold);
+   const goal=Math.max(0,Math.min(1,p.scan+m*p.amount*.5+v.d2*p.drift*.12)),from=v.s??goal;v.s=goal;
+   const bf=v.f*2**(v.d*p.drift*12/1200),rat=p.warp==='sync'?1+p.wamt*3:p.warp==='bend'?1+p.wamt*2:p.warp==='fold'?1+p.wamt*2:1;
+   const mip=Math.max(0,Math.min(MIPS-1,Math.ceil(Math.log2(bf*rat*N/2/(sampleRate*.47)))))*N;
+   const fc=Math.min(.45*sampleRate,60*333**p.cutoff*(1+.25*v.env)),g=Math.tan(Math.PI*fc/sampleRate),k=1.9-1.75*p.reso,a1=1/(1+g*(g+k)),z=v.z;
+   for(let i=0;i<n;i++){
+    v.env+=((v.gate?1.02:0)-v.env)*(v.gate?ga:gr);if(v.env>1)v.env=1;
+    const s=(from+(goal-from)*i/n)*last,a=Math.min(last,s|0),b=Math.min(last,a+1),t=s-a,A=this.T[a],B=this.T[b];let l=0,r=0;
+    for(let u=0;u<uni;u++){const c=uni>1?u/(uni-1)*2-1:0;let ph=v.ph[u]+=bf*2**(c*p.detune*25/1200)/sampleRate;if(ph>=1)ph=v.ph[u]-=1;let win=1;
+     if(p.warp==='bend'){const q=.5+.46*p.wamt;ph=ph<q?.5*ph/q:.5+.5*(ph-q)/(1-q);}else if(p.warp==='sync'){const w=ph;ph=(ph*rat)%1;win=1-p.wamt*Math.max(0,(w-.8)*5);}
+     const x=ph*N,j=x|0,f=x-j,j0=mip+(j&(N-1)),j1=mip+((j+1)&(N-1));let y=(A[j0]+(A[j1]-A[j0])*f)*(1-t)+(B[j0]+(B[j1]-B[j0])*f)*t;y*=win;
+     if(p.warp==='fold')y=Math.sin(y*(1+5*p.wamt)*1.57)*.62;else if(p.warp==='crush'){const q=2**(7-6.6*p.wamt);y=p.wamt>.01?Math.round(y*q)/q:y;}
+     l+=y*(1-c*.7);r+=y*(1+c*.7);}
+    const e=v.env*.36/Math.sqrt(uni);
+    for(let c=0;c<2;c++){const x=(c?r:l)*e,s1=z[c*2],s2=z[c*2+1],v3=x-s2,v1=a1*(s1+g*v3),v2=s2+g*v1;z[c*2]=2*v1-s1;z[c*2+1]=2*v2-s2;(c?R:L)[i]+=v2*p.level;}
+   }
+   if(v.gate||v.env>loud){loud=v.env;shown=goal;}
+  }
+  this.v=this.v.filter(v=>v.gate||v.env>1e-4);
+  for(let i=0;i<n;i++){L[i]=Math.tanh(L[i]);R[i]=Math.tanh(R[i]);}
+  if(++this.n%6===0)this.port.postMessage({s:shown,l:this.lfo,h:this.hold});return true;}
+}
+registerProcessor('agate',V);`;
+const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+let ctx = null, node = null, heard = null, heardAt = 0, starting = null;
+const DIVS = [['2 bars', 8], ['1 bar', 4], ['1/2', 2], ['1/4', 1], ['1/8', 0.5], ['1/16', 0.25]], div = (r) => DIVS[Math.round(r * (DIVS.length - 1))];
+const hz = () => (S.p.tempo === 'sync' ? BPM / 60 / div(S.p.rate)[1] : 0.03 * 400 ** S.p.rate);
+const params = () => ({ ...S.p, hz: hz() });
+const send = (m) => node?.port.postMessage(m);
+const sendAll = () => send({ p: params(), T: S.layers.map(tables) });
+function sound() {
+  return (starting ??= (async () => {
+    ctx = new AudioContext(); await ctx.audioWorklet.addModule(url);
+    node = new AudioWorkletNode(ctx, 'agate', { outputChannelCount: [2], processorOptions: { T: S.layers.map(tables), p: params() } });
+    node.port.onmessage = ({ data }) => { heard = data; heardAt = performance.now(); };
+    // a small room, so pads breathe (in the studio: the Reverb send)
+    const len = ctx.sampleRate * 2.2 | 0, ir = ctx.createBuffer(2, len, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < len; i++) { y += (Math.random() * 2 - 1 - y) * 0.35; d[i] = y * Math.exp((-4.5 * i) / len); } }
+    const rv = new ConvolverNode(ctx, { buffer: ir }), wet = new GainNode(ctx, { gain: 0.22 }); node.connect(ctx.destination); node.connect(rv).connect(wet).connect(ctx.destination);
+    await ctx.resume();
+  })());
+}
+
+// ---------- drawing ----------
+let col = {};
+const rgb = (h) => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = h; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data; };
+const colours = () => { const s = getComputedStyle($('.agate')), v = (k) => s.getPropertyValue(k).trim(); col = { near: rgb(v('--dev-agate-near')), far: rgb(v('--dev-agate-far')), live: v('--dev-agate-live'), ink: v('--dev-lcdink'), bg: v('--dev-lcd') }; };
+const hue = (t, a = 1) => `rgba(${[0, 1, 2].map((i) => Math.round(col.near[i] + (col.far[i] - col.near[i]) * t)).join()},${a})`;
+const hueOf = (i) => hue(S.layers.length > 1 ? i / (S.layers.length - 1) : 0);
+function pen(cv) { const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } const g = cv.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, r.width, r.height); return [g, r.width, r.height]; }
+const glow = (g, c, w = 2) => { g.strokeStyle = c; g.lineJoin = 'round'; g.globalAlpha = 0.16; g.lineWidth = w * 4; g.stroke(); g.globalAlpha = 1; g.lineWidth = w; g.stroke(); };
+const at = (w, p) => w[Math.min(N - 1, Math.floor(p * N))];
+function drawEdit() {
+  const w = S.layers[sel], [g, W, H] = pen($('#draw')), y = (v) => H / 2 - v * (H / 2 - 12), c = hueOf(sel);
+  g.strokeStyle = col.ink; g.lineWidth = 1; g.globalAlpha = 0.13; g.beginPath(); for (let i = 1; i < 16; i++) { g.moveTo((W * i) / 16, 0); g.lineTo((W * i) / 16, H); } for (let i = 1; i < 8; i++) { g.moveTo(0, (H * i) / 8); g.lineTo(W, (H * i) / 8); } g.stroke();
+  g.globalAlpha = 0.35; g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  g.beginPath(); for (let x = 0; x <= W; x++) g.lineTo(x, y(at(w, x / W))); g.lineTo(W, H / 2); g.lineTo(0, H / 2); g.fillStyle = c; g.globalAlpha = 0.1; g.fill();
+  g.beginPath(); for (let x = 0; x <= W; x++) g.lineTo(x, y(at(w, x / W))); glow(g, c, 2.5);
+  if (stroke?.line) { g.beginPath(); g.moveTo(stroke.x0 * W, y(stroke.y0)); g.lineTo(stroke.x * W, y(stroke.y)); g.strokeStyle = col.live; g.setLineDash([5, 5]); g.stroke(); g.setLineDash([]); }
+}
+const BARS = 32, mag = (re, im, k) => (Math.hypot(re[k], im[k]) * 2) / N, bar = (m) => clamp(1 + (20 * Math.log10(m + 1e-9)) / 54);
+function drawHarm() {
+  const [re, im] = spectrum(S.layers[sel]), [g, W, H] = pen($('#harm')), bw = W / BARS; g.fillStyle = hueOf(sel);
+  for (let k = 1; k <= BARS; k++) { const h = bar(mag(re, im, k)) * (H - 10); g.globalAlpha = 0.14; g.fillRect((k - 1) * bw + 1.5, 5, bw - 3, H - 10); g.globalAlpha = 0.9; g.fillRect((k - 1) * bw + 1.5, H - 5 - Math.max(2, h), bw - 3, Math.max(2, h)); }
+  g.globalAlpha = 1;
+}
+/** A wave after Warp, as it is heard. */
+function warped(w, p) {
+  const a = S.p.wamt, k = S.p.warp; let v;
+  if (k === 'bend') { const q = 0.5 + 0.46 * a; p = p < q ? (0.5 * p) / q : 0.5 + (0.5 * (p - q)) / (1 - q); } else if (k === 'sync') { const z = 1 - a * Math.max(0, (p - 0.8) * 5); return w((p * (1 + 3 * a)) % 1) * z; }
+  v = w(p); return k === 'fold' && a > 0.01 ? Math.sin(v * (1 + 5 * a) * 1.57) : k === 'crush' && a > 0.01 ? Math.round(v * 2 ** (6 - 6.6 * a)) / 2 ** (6 - 6.6 * a) : v;
+}
+const morph = (s) => { const x = s * (S.layers.length - 1), a = Math.floor(x), b = Math.min(S.layers.length - 1, a + 1), t = x - a, A = S.layers[a], B = S.layers[b]; return (p) => { const i = Math.min(N - 1, Math.floor(p * N)); return A[i] + (B[i] - A[i]) * t; }; };
+const geo = (t, W, H) => ({ x: W * (0.05 + 0.2 * t), w: W * (0.8 - 0.14 * t), y: H * (0.84 - 0.68 * t), a: H * (0.13 - 0.03 * t) });
+const trace = (g, f, q) => { g.beginPath(); for (let i = 0; i <= 180; i++) g.lineTo(q.x + (q.w * i) / 180, q.y - warped(f, i / 180.001) * q.a); };
+const still = document.createElement('canvas'); let stale = true, scanNow = 0;
+function drawLand() {
+  const cv = $('#land'), r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (stale || still.width !== Math.round(r.width * d) || still.height !== Math.round(r.height * d)) {
+    stale = false; still.width = Math.round(r.width * d); still.height = Math.round(r.height * d);
+    const g = still.getContext('2d'), W = r.width, H = r.height, L = S.layers.length, steps = L > 1 ? (L - 1) * Math.max(3, Math.round(28 / (L - 1))) : 0; g.setTransform(d, 0, 0, d, 0, 0);
+    for (let i = steps; i >= 0; i--) { // far to near, each hiding what is behind it
+      const t = steps ? i / steps : 0, q = geo(t, W, H), own = !steps || Math.abs((t * (L - 1)) % 1) < 1e-6 || Math.abs(((t * (L - 1)) % 1) - 1) < 1e-6; trace(g, morph(t), q);
+      g.save(); g.lineTo(q.x + q.w, q.y + q.a * 1.3); g.lineTo(q.x, q.y + q.a * 1.3); g.fillStyle = col.bg; g.globalAlpha = 0.72; g.fill(); g.restore();
+      trace(g, morph(t), q); if (own) glow(g, hue(t), 2); else { g.strokeStyle = hue(t, 0.3); g.lineWidth = 1; g.stroke(); }
+    }
+  }
+  const [g, W, H] = pen(cv); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(still, 0, 0); g.restore();
+  // the ruler: the layers, how far Motion reaches, Scan (what you drag) and the wave you hear
+  const rx = (t) => { const q = geo(t, W, H); return q.x + q.w + 14; }, reach = S.p.amount / 2, a = geo(0, W, H), b = geo(1, W, H);
+  const seg = (s, e, c, w) => { g.beginPath(); g.moveTo(rx(s), geo(s, W, H).y); g.lineTo(rx(e), geo(e, W, H).y); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.stroke(); };
+  g.globalAlpha = 0.3; seg(0, 1, col.ink, 2); g.globalAlpha = 0.45; if (S.layers.length > 1) seg(clamp(S.p.scan - reach), clamp(S.p.scan + reach), hue(S.p.scan), 7); g.globalAlpha = 1;
+  g.font = `18px ${getComputedStyle(cv).getPropertyValue('--fwm-font-screen')}`; g.textBaseline = 'middle';
+  S.layers.forEach((_, i) => { const t = S.layers.length > 1 ? i / (S.layers.length - 1) : 0; g.fillStyle = hue(t); g.fillText(i + 1, rx(t) + 14, geo(t, W, H).y); });
+  const h = geo(S.p.scan, W, H); g.beginPath(); g.arc(rx(S.p.scan), h.y, 8, 0, 7); g.fillStyle = hue(S.p.scan); g.fill();
+  const q = geo(scanNow, W, H); trace(g, morph(scanNow), q); g.strokeStyle = col.bg; g.lineWidth = 8; g.globalAlpha = 0.6; g.stroke(); glow(g, col.live, 3); g.beginPath(); g.arc(rx(scanNow), q.y, 4.5, 0, 7); g.fillStyle = col.live; g.fill();
+}
+const lfoWave = (ph) => ({ sine: Math.sin(TAU * ph), tri: 1 - 4 * Math.abs(ph - 0.5), ramp: 1 - 2 * ph, rnd: Math.sin(Math.floor(performance.now() / 1000 * hz()) * 78.233) })[S.p.lfoShape];
+function frame() {
+  requestAnimationFrame(frame);
+  const live = heard?.s != null && performance.now() - heardAt < 200, ph = heard && ctx?.state === 'running' ? heard.l : ((performance.now() / 1000) * hz()) % 1;
+  const goal = live ? heard.s : clamp(S.p.scan + lfoWave(ph) * S.p.amount * 0.5); scanNow += (goal - scanNow) * 0.5; drawLand();
+}
+
+// ---------- the layer list and its tools ----------
+const thumb = (w) => `<svg viewBox="0 0 64 24" preserveAspectRatio="none"><path d="${Array.from({ length: 65 }, (_, i) => `${i ? 'L' : 'M'}${i} ${(12 - at(w, i / 64.1) * 9).toFixed(1)}`).join('')}"/></svg>`;
+function drawLayers() {
+  $('#layers').innerHTML = S.layers.map((w, i) => `<button class="lay ${i === sel ? 'sel' : ''}" style="--c:${hueOf(i)}" data-i="${i}" aria-label="Layer ${i + 1}" data-tip="Draw on this layer · drag: reorder">${thumb(w)}<i>${i + 1}</i></button>`).join('') + (S.layers.length < MAXL ? `<button class="plus" aria-label="Add a layer" data-tip="Add a layer">${ico(I.plus)}</button>` : '');
+}
+function drawTools() {
+  const b = (id, tip, on, dis) => `<button class="b" data-t="${id}" aria-label="${tip}" data-tip="${tip}" ${on == null ? '' : `aria-pressed="${on}"`} ${dis ? 'disabled' : ''}>${ico(I[id])}</button>`;
+  $('#tools').innerHTML = b('pen', 'Draw freely', tool === 'pen') + b('line', 'Draw a straight line', tool === 'line') + b('smooth', 'Smooth it') + b('shapes', 'Start from a shape') + '<span style="flex:1"></span>' + b('copy', 'Duplicate this layer', null, S.layers.length >= MAXL) + b('del', 'Remove this layer', null, S.layers.length < 2);
+}
+const changed = (i = sel) => { stale = true; send({ i, t: tables(S.layers[i]) }); drawEdit(); drawHarm(); const e = $(`.lay[data-i="${i}"] svg`); if (e) e.outerHTML = thumb(S.layers[i]); };
+const relayer = () => { sel = clamp(sel, 0, S.layers.length - 1); stale = true; sendAll(); drawLayers(); drawTools(); drawEdit(); drawHarm(); };
+const all = () => { relayer(); drawSet(); $('#undo').disabled = !past.length; };
+const insert = (i, w) => { if (S.layers.length >= MAXL) return; save(); S.layers.splice(i, 0, w); sel = i; relayer(); };
+$('#tools').onclick = (e) => {
+  const b = e.target.closest('[data-t]'); if (!b) return; const t = b.dataset.t;
+  if (t === 'pen' || t === 'line') { tool = t; drawTools(); }
+  if (t === 'smooth') { save(); const w = S.layers[sel], k = 14, o = new Float32Array(N); for (let i = 0; i < N; i++) { let s = 0; for (let j = -k; j <= k; j++) s += w[(i + j + N) % N]; o[i] = s / (2 * k + 1); } S.layers[sel] = o; changed(); }
+  if (t === 'shapes') pop(b, Object.keys(SHAPES).map((n) => [n, SHAPES[n]()]), (n) => { save(); S.layers[sel] = SHAPES[n](); changed(); });
+  if (t === 'copy') insert(sel + 1, S.layers[sel].slice());
+  if (t === 'del' && S.layers.length > 1) { save(); S.layers.splice(sel, 1); relayer(); }
+};
+$('#layers').onpointerdown = (e) => {
+  if (e.target.closest('.plus')) return insert(S.layers.length, S.layers.at(-1).slice());
+  const b = e.target.closest('.lay'); if (!b) return; const from = +b.dataset.i; let to = from, live = false;
+  const mv = (ev) => { if (!live && Math.abs(ev.clientY - e.clientY) < 8) return; live = true; $$('.lay').forEach((x) => { const r = x.getBoundingClientRect(); if (ev.clientY >= r.top && ev.clientY <= r.bottom) to = +x.dataset.i; x.classList.toggle('moving', +x.dataset.i === from); x.classList.toggle('sel', +x.dataset.i === to); }); };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (live && to !== from) { save(); S.layers.splice(to, 0, S.layers.splice(from, 1)[0]); } sel = to; relayer(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+};
+$('#layers').onkeydown = (e) => { const b = e.target.closest('.lay'); if ((e.key === 'Enter' || e.key === ' ') && b) { sel = +b.dataset.i; relayer(); e.preventDefault(); } if (e.key === 'Enter' && e.target.closest('.plus')) insert(S.layers.length, S.layers.at(-1).slice()); };
+
+// ---------- drawing with the pointer ----------
+let stroke = null;
+const drag = (el, start, move, end) => { el.onpointerdown = (e) => { el.setPointerCapture?.(e.pointerId); const r = el.getBoundingClientRect(), f = (ev) => [clamp((ev.clientX - r.left) / r.width), clamp((ev.clientY - r.top) / r.height)]; start(...f(e)); el.onpointermove = (ev) => { for (const c of ev.getCoalescedEvents?.().length ? ev.getCoalescedEvents() : [ev]) move(...f(c)); }; el.onpointerup = el.onpointercancel = () => { el.onpointermove = el.onpointerup = el.onpointercancel = null; end?.(); }; }; };
+const val = (y) => { const H = $('#draw').clientHeight; return clamp((H / 2 - y * H) / (H / 2 - 12), -1, 1); };
+function lay(x0, y0, x1, y1) { let a = Math.round(x0 * (N - 1)), b = Math.round(x1 * (N - 1)), s = y0, t = y1; if (a > b) { [a, b] = [b, a]; [s, t] = [t, s]; } const w = S.layers[sel]; for (let i = a; i <= b; i++) w[i] = b === a ? t : s + ((t - s) * (i - a)) / (b - a); }
+drag($('#draw'), (x, y) => { save(); stroke = { line: tool === 'line', x0: x, y0: val(y), x, y: val(y) }; if (!stroke.line) { lay(x, val(y), x, val(y)); changed(); } }, (x, y) => { const v = val(y); if (stroke.line) { stroke.x = x; stroke.y = v; drawEdit(); } else { lay(stroke.x, stroke.y, x, v); stroke.x = x; stroke.y = v; changed(); } }, () => { const s = stroke; stroke = null; if (s.line) lay(s.x0, s.y0, s.x, s.y); changed(); });
+const setBar = (x, y) => { const k = Math.min(BARS, Math.floor(x * BARS) + 1), v = 1 - clamp((y * $('#harm').clientHeight - 5) / ($('#harm').clientHeight - 10)), [re, im] = spectrum(S.layers[sel]), old = Math.hypot(re[k], im[k]), m = v < 0.02 ? 0 : (10 ** (((v - 1) * 54) / 20) * N) / 2; const [c, s] = old > 1e-3 ? [re[k] / old, im[k] / old] : [0, -1]; re[k] = re[N - k] = c * m; im[k] = s * m; im[N - k] = -s * m; fft(re, im, true); const pk = Math.max(1, ...re.map(Math.abs)); S.layers[sel] = Float32Array.from(re, (z) => z / pk); changed(); };
+drag($('#harm'), (x, y) => { save(); setBar(x, y); }, setBar);
+const scanTo = (_, y) => { S.p.scan = clamp((0.84 - y) / 0.68); send({ p: params() }); };
+drag($('#land'), (x, y) => { save(); scanTo(x, y); }, scanTo);
+
+// ---------- settings ----------
+const pct = (v) => Math.round(v * 100) + '%', t3 = (o) => (v) => { const s = o + v ** 3 * 3; return s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(1) + ' s'; };
+const K = { rate: ['Rate', () => (S.p.tempo === 'sync' ? div(S.p.rate)[0] : hz() < 1 ? hz().toFixed(2) + ' Hz' : hz().toFixed(1) + ' Hz')], amount: ['Amount', pct], wamt: ['Amount', pct], voices: ['Voices', (v) => (v < 0.2 ? '1' : v < 0.6 ? '3' : '5')], detune: ['Detune', pct], drift: ['Drift', pct], cutoff: ['Cutoff', (v) => { const f = 60 * 333 ** v; return f > 999 ? (f / 1000).toFixed(1) + 'k' : Math.round(f) + ''; }], reso: ['Reso', pct], attack: ['Attack', t3(0.002)], release: ['Release', t3(0.01)], level: ['Level', pct] };
+const arc = (v) => { const a = (t) => ((-225 + 270 * t) * Math.PI) / 180, q = (t) => `${(24 + 20 * Math.cos(a(t))).toFixed(1)} ${(24 + 20 * Math.sin(a(t))).toFixed(1)}`; return `M${q(0)}A20 20 0 ${v > 2 / 3 ? 1 : 0} 1 ${q(v)}`; };
+const face = (v) => `<svg viewBox="0 0 48 48"><path d="${arc(1)}"/><path d="${arc(Math.max(0.001, v))}"/><circle cx="24" cy="24" r="14"/><line x1="24" y1="21" x2="24" y2="12" transform="rotate(${-135 + 270 * v} 24 24)"/></svg>`;
+const kn = (k) => `<div class="kn"><div class="knob" data-k="${k}" role="slider" tabindex="0" aria-label="${K[k][0]}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${S.p[k]}">${face(S.p[k])}</div><output>${K[k][1](S.p[k])}</output>${K[k][0]}</div>`;
+const sg = (k, list) => `<div class="sg" role="group">${list.map(([v, label, tip]) => `<button data-s="${k}" data-v="${v}" aria-pressed="${S.p[k] === v}" ${tip ? `data-tip="${tip}" aria-label="${tip}"` : ''}>${label}</button>`).join('')}</div>`;
+function drawSet() {
+  const w = (d) => ico(d);
+  $('#set').innerHTML = `
+  <div class="sec"><h2><span>Motion</span>${sg('lfoShape', [['sine', w(I.sine), 'Sine'], ['tri', w(I.tri), 'Triangle'], ['ramp', w(I.ramp), 'Ramp'], ['rnd', w(I.rnd), 'Random']])}</h2><h2>${sg('trig', [['note', 'Each note'], ['free', 'Free run']])}<span></span>${sg('tempo', [['hz', 'Hz'], ['sync', 'Sync']])}</h2><div class="ks">${kn('rate')}${kn('amount')}${kn('drift')}</div></div>
+  <div class="sec"><h2><span>Warp</span></h2><h2>${sg('warp', [['bend', 'Bend', 'Bend: squeezes one half of the wave'], ['fold', 'Fold', 'Fold: the tops fold back'], ['sync', 'Sync', 'Sync: the wave starts again inside itself'], ['crush', 'Crush', 'Crush: stairs, like an old computer']])}</h2><div class="ks">${kn('wamt')}${kn('voices')}${kn('detune')}</div></div>
+  <div class="sec"><h2><span>Filter</span></h2><div class="ks">${kn('cutoff')}${kn('reso')}</div></div>
+  <div class="sec"><h2><span>Amp</span></h2><div class="ks">${kn('attack')}${kn('release')}${kn('level')}</div></div>`;
+}
+const setP = (k, v) => { S.p[k] = v; send({ p: params() }); if (k === 'wamt') stale = true; const e = $(`[data-k=${k}]`); if (e) { e.innerHTML = face(v); e.setAttribute('aria-valuenow', v); e.nextElementSibling.textContent = K[k][1](v); } };
+$('#set').onclick = (e) => { const b = e.target.closest('[data-s]'); if (!b) return; save(); S.p[b.dataset.s] = b.dataset.v; stale = true; send({ p: params() }); drawSet(); };
+$('#set').onpointerdown = (e) => { const k = e.target.closest('.knob')?.dataset.k; if (!k) return; e.preventDefault(); save(); const y = e.clientY, v = S.p[k]; const mv = (ev) => setP(k, clamp(v + (y - ev.clientY) / 160)), up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); };
+$('#set').ondblclick = (e) => { const k = e.target.closest('.knob')?.dataset.k; if (k) setP(k, P0[k]); };
+$('#set').onkeydown = (e) => { const k = e.target.dataset.k, d = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02 }[e.key]; if (k && d) { e.preventDefault(); setP(k, clamp(S.p[k] + d)); } };
+
+// ---------- keys, chords ----------
+const LOW = 48, WHITE = [0, 2, 4, 5, 7, 9, 11], QW = 'awsedftgyhujkolp;', down = new Map();
+{ let h = '', x = 0; const n = 21; for (let i = 0; i < n; i++) { const m = LOW + 12 * Math.floor(i / 7) + WHITE[i % 7]; h += `<div class="w" data-n="${m}"></div>`; if (![2, 6].includes(i % 7) && i < n - 1) h += `<div class="k" data-n="${m + 1}" style="left:${((i + 1) / n) * 100}%"></div>`; } $('#keys').innerHTML = h; }
+const lit = (n, on) => $(`#keys [data-n="${n}"]`)?.classList.toggle('on', on);
+async function noteOn(n) { lit(n, true); await sound(); send({ on: n }); } const noteOff = (n) => { lit(n, false); send({ off: n }); };
+$('#keys').onpointerdown = (e) => { const hit = (ev) => +document.elementFromPoint(ev.clientX, ev.clientY)?.dataset.n || 0; let n = hit(e); if (n) noteOn(n); const mv = (ev) => { const m = hit(ev); if (m !== n) { if (n) noteOff(n); n = m; if (n) noteOn(n); } }, up = () => { if (n) sound().then(() => noteOff(n)); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); };
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return undo(); } if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const i = QW.indexOf(e.key.toLowerCase()); if (i >= 0 && !down.has(e.key)) { down.set(e.key, LOW + 12 + i); noteOn(LOW + 12 + i); } });
+addEventListener('keyup', (e) => { if (down.has(e.key)) { noteOff(down.get(e.key)); down.delete(e.key); } });
+const CHORDS = [[48, 60, 63, 67, 70], [44, 60, 63, 67, 72], [53, 60, 63, 68, 72], [43, 59, 62, 65, 70]]; let playing = null, step = 0;
+async function togglePlay() { const b = $('#play'); if (playing) { clearInterval(playing); playing = null; CHORDS.flat().forEach(noteOff); } else { await sound(); const next = () => { CHORDS[(step + 3) % 4].forEach(noteOff); CHORDS[step].forEach(noteOn); step = (step + 1) % 4; }; step = 0; next(); playing = setInterval(next, (60000 / BPM) * 4); } b.setAttribute('aria-pressed', !!playing); b.innerHTML = ico(playing ? I.stop : I.play); b.setAttribute('aria-label', playing ? 'Stop' : 'Play'); }
+$('#play').onclick = togglePlay; $('#undo').onclick = undo;
+$('#sounds').onclick = (e) => pop(e.currentTarget, Object.keys(SOUNDS).map((n) => [n, SOUNDS[n]()[0].at(n === 'Blank' ? 0 : 2)]), (n) => { save(); load(n); });
+
+// ---------- menus, tips ----------
+let popEl = null; const shut = () => { popEl?.remove(); popEl = null; };
+function pop(btn, items, pick) { const was = popEl?.btn === btn; shut(); if (was) return; popEl = document.createElement('div'); popEl.className = 'pop'; popEl.btn = btn; popEl.innerHTML = items.map(([n, w]) => `<button data-n="${n}">${thumb(w).replace('preserveAspectRatio="none"', '')}<span>${n}</span></button>`).join(''); $('.agate').append(popEl); const r = btn.getBoundingClientRect(); popEl.style.left = clamp(r.left, 8, innerWidth - popEl.offsetWidth - 8) + 'px'; popEl.style.top = clamp(r.bottom + 6, 8, innerHeight - popEl.offsetHeight - 8) + 'px'; popEl.onclick = (e) => { const n = e.target.closest('[data-n]')?.dataset.n; if (n) { shut(); pick(n); } }; }
+addEventListener('pointerdown', (e) => { if (popEl && !popEl.contains(e.target) && !popEl.btn.contains(e.target)) shut(); }, true); addEventListener('keydown', (e) => e.key === 'Escape' && shut());
+let tipEl = null; addEventListener('pointerover', (e) => { tipEl?.remove(); tipEl = null; const b = e.target.closest?.('[data-tip]'); if (!b || e.pointerType === 'touch') return; tipEl = Object.assign(document.createElement('div'), { className: 'tip', textContent: b.dataset.tip }); $('.agate').append(tipEl); const r = b.getBoundingClientRect(); tipEl.style.left = clamp(r.left, 8, innerWidth - tipEl.offsetWidth - 8) + 'px'; tipEl.style.top = (r.bottom + tipEl.offsetHeight + 10 < innerHeight ? r.bottom + 6 : r.top - tipEl.offsetHeight - 6) + 'px'; }); addEventListener('pointerdown', () => { tipEl?.remove(); tipEl = null; });
+
+$('#undo').innerHTML = ico(I.undo); $('#sounds').innerHTML = ico(I.sounds); $('#play').innerHTML = ico(I.play);
+const q = new URLSearchParams(location.search); colours(); load(SOUNDS[q.get('show')] ? q.get('show') : 'Dusk'); if (q.has('layer')) { sel = +q.get('layer'); relayer(); }
+new ResizeObserver(() => { stale = true; drawEdit(); drawHarm(); }).observe($('.scr')); frame();
+
+// ---------- ?selftest ----------
+if (q.has('selftest')) (async () => {
+  const out = [], ok = (n, v, x = '') => out.push(`${v ? 'PASS' : 'FAIL'} ${n} ${x}`), err = []; addEventListener('error', (e) => err.push(e.message));
+  await document.fonts.ready; const ev = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, clientX: x, clientY: y, button: 0 })); HTMLElement.prototype.setPointerCapture = () => {};
+  const path = (el, pts) => { const r = el.getBoundingClientRect(), g = (p) => [r.left + p[0] * r.width, r.top + p[1] * r.height]; ev(el, 'pointerdown', ...g(pts[0])); for (const p of pts.slice(1)) ev(el, 'pointermove', ...g(p)); ev(el, 'pointerup', ...g(pts.at(-1))); };
+  const bad = $$('.agate *').filter((e) => !e.closest('svg') && e.tagName !== 'CANVAS' && e.offsetParent && (e.scrollWidth > e.clientWidth + 1 || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1) && getComputedStyle(e).display !== 'inline'); ok('everything fits', !bad.length, bad.map((e) => e.className || e.tagName).slice(0, 5).join());
+  const over = $$('.sec').filter((s) => { const r = s.getBoundingClientRect(); return $$('*', s).some((e) => e.getBoundingClientRect().right > r.right + 1 || e.getBoundingClientRect().bottom > r.bottom + 1); }); ok('knobs stay in their boxes', !over.length);
+  const b = SOUNDS.Dusk()[0].length; path($('#draw'), [[0, 0.5], [0.25, 0.1], [0.5, 0.5], [0.75, 0.9], [1, 0.5]]); ok('drawing changes the wave', S.layers[0][256] > 0.75 && S.layers[0][768] < -0.75, S.layers[0][256].toFixed(2)); ok('no holes in it', S.layers[0].every((v, i, a) => !i || Math.abs(v - a[i - 1]) < 0.02));
+  tool = 'line'; path($('#draw'), [[0, 0.5], [0.3, 0.2], [0.5, 0.1]]); ok('the line tool is straight', Math.abs(S.layers[0][256] - S.layers[0][511] / 2) < 0.03); tool = 'pen'; undo(); undo(); ok('undo, twice', Math.abs(S.layers[0][256] - 0.9) < 0.02);
+  path($('#harm'), [[2.5 / BARS, 0.3], [2.5 / BARS, 0.25]]); { const [re, im] = spectrum(S.layers[0]); ok('a harmonic bar adds that harmonic', mag(re, im, 3) > 0.05 && mag(re, im, 5) < 0.01, mag(re, im, 3).toFixed(2)); } undo();
+  const l3 = S.layers[2]; const [a, z] = [$('.lay[data-i="2"]'), $('.lay[data-i="0"]')].map((e) => e.getBoundingClientRect()); ev($('.lay[data-i="2"]'), 'pointerdown', a.left + 9, a.top + 9); ev(document.body, 'pointermove', z.left + 9, z.top + 9); ev(document.body, 'pointerup', z.left + 9, z.top + 9); ok('drag a layer to reorder', S.layers[0] === l3); undo();
+  while (S.layers.length < MAXL) ev($('.plus'), 'pointerdown', 0, 0); ok('8 layers at most, all on screen', !$('.plus') && $$('.lay').every((e) => e.clientHeight > 14), $('.lay').clientHeight + ' px'); while (past.length) undo(); ok('undo to the start', S.layers.length === b);
+  path($('#land'), [[0.5, 0.84], [0.5, 0.16]]); ok('drag the landscape to scan', S.p.scan > 0.98, S.p.scan.toFixed(2)); undo();
+  // sound, rendered offline
+  const rend = async (layers, p, notes, secs = 1.2) => { const c = new OfflineAudioContext(2, 48000 * secs, 48000); await c.audioWorklet.addModule(url); const o = S; S = { layers, p: { ...P0, amount: 0, drift: 0, voices: 0, attack: 0, cutoff: 1, reso: 0, ...p } }; const n = new AudioWorkletNode(c, 'agate', { outputChannelCount: [2], processorOptions: { T: layers.map(tables), p: params(), notes } }); S = o; n.connect(c.destination); return (await c.startRendering()).getChannelData(0); };
+  const spec = (d, from = 24000) => { const n = 16384, re = Float64Array.from(d.slice(from, from + n), (v, i) => v * (0.5 - 0.5 * Math.cos((TAU * i) / n))), im = new Float64Array(n); fft(re, im); return (f) => { let m = 0; const k = Math.round((f * n) / 48000); for (let i = k - 3; i <= k + 3; i++) m = Math.max(m, Math.hypot(re[i], im[i])); return m; }; }, db = (x) => 20 * Math.log10(x + 1e-9);
+  const pair = [SHAPES.Sine(), SHAPES.Saw()]; const h2 = async (s) => { const f = spec(await rend(pair, { scan: s }, [57])); return db(f(440) / f(220)); }; const [s0, s5, s1] = [await h2(0), await h2(0.5), await h2(1)]; ok('Scan: sine, half way, saw', s0 < -50 && s5 > s0 + 20 && s1 > s5 + 2, [s0, s5, s1].map((v) => v.toFixed(0)).join(' / ') + ' dB');
+  { const f0 = 440 * 2 ** ((96 - 69) / 12), f = spec(await rend([SHAPES.Saw()], {}, [96])); let w = 0; for (let x = 300; x < 20000; x += 50) if (Math.min(x % f0, f0 - (x % f0)) > 120) w = Math.max(w, f(x)); ok('a high saw does not alias', db(w / f(f0)) < -50, db(w / f(f0)).toFixed(0) + ' dB'); }
+  for (const n of Object.keys(SOUNDS)) { const [layers, p] = SOUNDS[n](), d = await rend(layers, { ...P0, ...p }, CHORDS[0], 2); let m = 0, r = 0; for (const v of d) { m = Math.max(m, Math.abs(v)); r += v * v; } ok(`${n}: level`, m > 0.1 && m < 0.98 && d.every(Number.isFinite), `peak ${db(m).toFixed(1)}, average ${db(Math.sqrt(r / d.length)).toFixed(1)} dB`); }
+  for (const k of ['bend', 'fold', 'sync', 'crush']) { const x = await rend([SHAPES.Triangle()], { warp: k, wamt: 0.8 }, [57]), y = await rend([SHAPES.Triangle()], { warp: k, wamt: 0 }, [57]), f = spec(x), g = spec(y); ok(`Warp ${k} changes the sound`, Math.max(...[2, 3, 5, 7].map((h) => Math.abs(db(f(220 * h) + 0.5) - db(g(220 * h) + 0.5)))) > 3); }
+  { const t0 = performance.now(), [l, p] = SOUNDS.Choir(); await rend(l, { ...P0, ...p }, [48, 52, 55, 59, 60, 64, 67, 71], 3); out.push(`INFO 8 notes, 5 voices each: ${((performance.now() - t0) / 30).toFixed(0)} % of real time`); }
+  ok('no errors', !err.length, err.join()); document.body.append(Object.assign(document.createElement('pre'), { id: 'log', textContent: out.join('\n') })); document.title = out.some((l) => l.startsWith('FAIL')) ? 'FAIL' : 'PASS'; fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+})();
+</script>
+</body>
+</html>
