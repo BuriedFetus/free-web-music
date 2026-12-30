@@ -63,6 +63,7 @@ What the user wants:
 ## Effects & routing
 - Effects (**reverb, delay**, chorus, EQ, compressor, distortion…) are devices of kind `effect`, in the same library.
 - Each track: **insert chain** (ordered effect slots) → fader/pan → **sends** to **return buses** (shared reverb/delay) → master.
+- **Effects chain per instrument** (agreed 2026-12-30, mock-up `design/kit/effects.html`, not built): add, remove and reorder effects on each instrument and on Master. **Sidechain is one of the effects** (from an instrument or one Flint pad, to an instrument; threshold, amount, attack, release) and replaces the Mixer strip's Duck. First new ones: Compressor, EQ, Distortion, Chorus, Phaser. Reverb and Delay stay shared sends.
 - **Routing graph** in the project model: any audio out → any audio in (buses, group tracks, sidechain inputs), with cycle prevention. A routing view shows and edits it.
 - Tape/recorder devices later sit anywhere in that graph (one track or master).
 

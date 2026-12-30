@@ -24,6 +24,9 @@ under way. `main` has everything up to PR #50, and no pull request is open:
   `docs/VITRIOL.md`. SNAP and Vitriol share pens (`primitives/pens.ts`), pop-up place (`useBeside.ts`) and LFO (`dsp/song_lfo.rs`).
 - **Trigger and Tempo** (#50): every envelope and LFO asks the same two questions in the same words (UI rule 10).
 
+**In progress: effects** (branch `effects`): a chain per instrument, with Sidechain as an effect (`PLAN.md` → Effects & routing). Only the
+mock-up exists, `design/kit/effects.html`; it waits for the maintainer's look before the engine work.
+
 ## Next
 1. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
 2. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
