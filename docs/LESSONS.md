@@ -106,4 +106,7 @@ three gained nothing.
 Agate's keys opened with no height on a big screen: the core scaled an instrument again only when a piece *changed size*, and here
 nothing else did. Fixed in the core (`studio/Fit.tsx` now also sees pieces arrive), so every instrument has it. And a face full of
 controls up to its corner needs the studio's badge kept off it at every panel shape: `primitives/useClearOfBadge.ts` works it
-out, with a test over many sizes. Use it for the next face like that, instead of leaving a corner empty by eye.
+out, with a test over many sizes. Use it for the next face like that, instead of leaving a corner empty by eye. The hook must also measure again when only the *scale* changes or
+the panel's zoom ends (no ResizeObserver sees either): before that, the same screen placed the face in two different spots.
+And a drawn face keeps pictures of its words: a font that arrives late must repaint them (`freshPal` in `pens.ts`), and a wider
+stand-in font must still fit (`letter`).

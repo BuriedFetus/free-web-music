@@ -134,9 +134,9 @@
   --dev-vitriol-panel: rgba(7,4,10,.92);/* the dock and the small settings */
   --dev-vitriol-edge: #33234a;    /* their edges */
   --dev-vitriol-hi: #20152e;      /* a switch that is on */
-  --dev-agate-case: #161a18;      /* Agate: between the screens */
+  --dev-agate-case: #0b120e;      /* Agate: between the screens */
   --dev-agate-bg: #060a08;        /* the screens */
-  --dev-agate-edge: #38403c;      /* their edges */
+  --dev-agate-edge: #2c5040;      /* their edges */
   --dev-agate-ink: #b9d8c6;       /* grid, icons */
   --dev-agate-a: #5df0a8;         /* wavetable A, its first layer … */
   --dev-agate-a2: #d6f06a;        /* … its last */

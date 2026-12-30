@@ -45,6 +45,8 @@ export interface FaceIO {
 export interface Face {
   spots: Record<string, { x: number; y: number }>;
   hint(): string | null;
+  /** Where a place of the face is on the curved glass (both in face pixels). */
+  onGlass(x: number, y: number): { x: number; y: number };
   /** The layer being drawn on, and a new wave for it (the shapes menu). */
   selected(o: 0 | 1): number;
   destroy(): void;
@@ -107,8 +109,15 @@ const wander = (x: number) => Math.sin(x * 5.1 + 1.4) * 0.5 + Math.sin(x * 11.7 
 
 export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
   let g = null as unknown as CanvasRenderingContext2D;
-  const pens = createPens<Ink>({ root: () => io.root(), prefix: '--dev-agate-', tokens: INKS, scene: () => scene, pen: (to) => { g = to; } });
-  const { C, css, neon, fill, word, still } = pens;
+  const pens = createPens<Ink>({ root: () => io.root(), prefix: '--dev-agate-', tokens: INKS, font: '--fwm-font-screen', letter: 0.41, scene: () => scene, pen: (to) => { g = to; } });
+  const { C, css, neon, fill, still } = pens;
+  // the terminal's letters are small for their size
+  const word = (t: string, x: number, y: number, c: Parameters<typeof pens.word>[3], size = 15) => pens.word(t, x, y + size * 0.05, c, size * 1.36);
+  /** A key on the tube: lit = filled with light, else its outline. */
+  const keyBox = (b: Box, lit: boolean, ink: readonly number[], r = 6) => {
+    fill(ink as never, lit ? 0.86 : 0.1, () => g.roundRect(b.x + 0.75, b.y + 0.75, b.w - 1.5, b.h - 1.5, r));
+    if (!lit) { g.strokeStyle = css(ink as never, 0.5); g.lineWidth = 1.2; g.stroke(); }
+  };
   const spots: Face['spots'] = {};
   let hits: Hit[] = [], ptr: { x: number; y: number } | null = null, hinted: string | null = null, said: { x: number; y: number; t: string } | null = null;
   const sel: [number, number] = [0, 0];
@@ -218,7 +227,7 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
     const b = toolBox(o), w = (b.w - 4) / 2, h = (b.h - 12) / 4, boxOf = (i: number): Box => ({ x: b.x + (i % 2) * (w + 4), y: b.y + Math.floor(i / 2) * (h + 4), w: i === 6 ? b.w : w, h });
     still('tools' + o, TOOLS.map(([t]) => +active(o, t) + 2 * +dead(o, t)), b, () => TOOLS.forEach(([t], i) => {
       const q = boxOf(i), hot = active(o, t);
-      fill(hot ? C[o ? 'b' : 'a'] : C.btn, 1, () => g.roundRect(q.x, q.y, q.w, q.h, 6));
+      keyBox(q, hot, C[o ? 'b' : 'a']);
       icon(TOOLPIC[t], q.x + q.w / 2, q.y + q.h / 2, hot ? C.bg : C.btnink, dead(o, t) ? 0.3 : 1);
     }));
     TOOLS.forEach(([t, title], i) => hit({ id: t, o, ...boxOf(i), title, more: '', cursor: 'pointer' }));
@@ -281,7 +290,7 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
       dot(b.x + clamp(fx, 0.03, 0.97) * b.w, clamp(y(f(fx)), b.y + 8, b.y + b.h - 8), 5.5, c);
       g.beginPath(); g.roundRect(b.x + 5, b.y + 6, 64, 20, 10); g.strokeStyle = css(c); g.lineWidth = 1.5; g.stroke();
       word('FILTER ' + 'AB'[o], b.x + 37, b.y + 20.5, c, 12);
-      fill(C.btn, 1, () => g.roundRect(q.x, q.y, q.w, q.h, 5));
+      keyBox(q, false, c, 5);
       icon(FPIC[kind], q.x + q.w / 2, q.y + q.h / 2, C.btnink);
     });
     const lc = io.live(id('cut', o)), lr = io.live(id('res', o));
@@ -366,7 +375,7 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
       hit({ id: 'fader', o, x, y: MIX.y, w: MIX.w / 2, h: MIX.h - PANH, title: `Level ${'AB'[o]}`, more: 'Drag · double-click: back to 0 dB', cursor: 'ns-resize', to: id('lev', o) });
       hit({ id: 'pan', o, x, y: MIX.y + MIX.h - PANH, w: MIX.w / 2, h: PANH, title: `Pan ${'AB'[o]}`, more: 'Drag · double-click: the middle', cursor: 'ew-resize', to: id('pan', o) });
       const b = abBox(o);
-      still('ab' + o, [+on(o)], b, () => { fill(on(o) ? c : C.btn, 1, () => g.roundRect(b.x, b.y, b.w, b.h, 8)); word('AB'[o], b.x + b.w / 2, b.y + 24, on(o) ? C.bg : C.btnink, 20); });
+      still('ab' + o, [+on(o)], b, () => { keyBox(b, on(o), c, 8); word('AB'[o], b.x + b.w / 2, b.y + 24, on(o) ? C.bg : C.btnink, 20); });
       hit({ id: 'ab', o, ...b, title: `Wavetable ${'AB'[o]}`, more: 'On / off', cursor: 'pointer' });
     }
   }
@@ -379,7 +388,7 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
   const pair = (key: string, n: number, x: number, y: number, w: number, on2: boolean, names: [string, string], ink: readonly number[], tip: string) => {
     names.forEach((t, i) => {
       const b: Box = { x: x + i * (w / 2 + 1), y, w: w / 2 - 1, h: 25 }, lit = on2 === (i === 1);
-      fill((lit ? ink : C.btn) as never, 1, () => g.roundRect(b.x, b.y, b.w, b.h, 6));
+      keyBox(b, lit, ink);
       word(t, b.x + b.w / 2, b.y + 17, (lit ? C.bg : C.btnink) as never, 13);
       hitsLater.push({ id: key + i, v: n, ...b, title: `${tip}: ${t}`, more: '', cursor: 'pointer' });
     });
@@ -396,7 +405,7 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
         chip(src, x, MODY, cw, 26);
         if (i < 3) for (let k = 0; k < 5; k++) {
           const q: Box = { x: x + MODW - (5 - k) * 35 + 3, y: MODY, w: 32, h: 26 }, lit = shape === k;
-          fill(lit ? ink : C.btn, 1, () => g.roundRect(q.x, q.y, q.w, q.h, 6));
+          keyBox(q, lit, ink);
           icon(() => { for (let j = 0; j <= 24; j++) { const px = -10 + (20 * j) / 24, py = -5.5 * (k === 4 ? [0.3, -0.7, 0.9, -0.2, 0.5][Math.min(4, Math.floor(j / 5))] : lfo(k, 0.0001 + (j / 24) * 0.9998)); if (j) g.lineTo(px, py); else g.moveTo(px, py); } }, q.x + q.w / 2, q.y + q.h / 2, lit ? C.bg : C.btnink);
           hitsLater.push({ id: 'shape', v: i * 10 + k, ...q, title: LSHAPE[k], more: '', cursor: 'pointer' });
         }
@@ -470,17 +479,16 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
       g.beginPath(); g.roundRect(seen.x, seen.y, seen.w, seen.h, 7); g.strokeStyle = css(C.ink, 0.45); g.lineWidth = 1.2; g.stroke();
     }
     if (said) {
-      g.font = `600 20px ${getFont()}`;
+      g.font = `500 27px ${pens.font()}`;
       const w = g.measureText(said.t).width + 24, x = clamp(said.x + 16, 6, W - w - 6), y = clamp(said.y - 46, 6, H - 40);
       fill(C.live, 1, () => g.roundRect(x, y, w, 32, 7));
       word(said.t, x + w / 2, y + 23, C.bg, 20);
     }
   }
-  let font = 'sans-serif';
-  const getFont = () => font;
 
   function draw() {
-    if (ticks++ % 60 === 0) { pens.readPal(); font = getComputedStyle(io.root()).getPropertyValue('--fwm-font-ui').trim() || 'sans-serif'; }
+    ticks++;
+    pens.freshPal();
     viz = io.viz();
     if (viz && viz.length < VZ.scope + 3 * PIC) viz = null;
     for (let i = 0; i < 4; i++) pk[i] = Math.max(viz?.[i] ?? 0, pk[i] * 0.86);
@@ -507,14 +515,17 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
   // ---- the pointer ----
   interface Drag { hit: Hit; x: number; y: number; moved: boolean; from: Record<string, number>; part?: Part; ids: string[] }
   let drag: Drag | null = null;
-  const toLocal = (e: PointerEvent) => { const s = pointerSpace(cv); return { x: s.fx(e) * W, y: s.fy(e) * H }; };
+  const toLocal = (e: PointerEvent) => { const s = pointerSpace(cv), [u, v] = scene.toFace(s.fx(e), s.fy(e)); return { x: clamp(u) * W, y: clamp(v) * H }; };
+  const onGlass = (x: number, y: number) => { const [u, v] = scene.toGlass(x / W, y / H); return { x: u * W, y: v * H }; };
   const under = (p: { x: number; y: number }) => { for (let i = hits.length - 1; i >= 0; i--) if (inside(hits[i], p)) return hits[i]; return null; };
   let tipped = '';
   const tip = (h: Hit | null) => {
     const k = h ? h.id + h.title + h.more + (h.o ?? '') : '';
     if (k === tipped) return;
     tipped = k;
-    io.tip(h && { title: h.title, more: h.more, box: h });
+    if (!h) return io.tip(null);
+    const p = onGlass(h.x, h.y), q = onGlass(h.x + h.w, h.y + h.h);
+    io.tip({ title: h.title, more: h.more, box: { x: p.x, y: p.y, w: q.x - p.x, h: q.y - p.y } });
   };
   const inDraw = (o: 0 | 1, p: { x: number; y: number }) => { const b = drawBox(o); return { x: clamp((p.x - b.x) / b.w), y: clamp((b.y + b.h / 2 - p.y) / (b.h / 2 - 8), -1, 1), h: clamp((b.y + b.h - 5 - p.y) / (b.h - 10)) }; };
   /** The line so far: shown, and heard at most every 60 ms. */
@@ -650,7 +661,7 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
     if (e.pointerType === 'touch') ptr = null; // the finger is gone
     io.touch(null);
     if (!sure) return;
-    const at = { x: h.x + h.w / 2, y: h.y };
+    const at = onGlass(h.x + h.w / 2, h.y);
     switch (h.id) {
       case 'ab': return io.set(id('on', o), on(o) ? 0 : 1);
       case 'plus': return insert(o, io.layers(o).length, io.layers(o)[io.layers(o).length - 1]);
@@ -676,10 +687,11 @@ export function createFace(cv: HTMLCanvasElement, io: FaceIO): Face {
   const on3 = [['pointerdown', down], ['pointermove', move], ['pointerup', up], ['pointercancel', up], ['pointerleave', leave], ['dblclick', dbl]] as [string, EventListener][];
   for (const [t, f] of on3) cv.addEventListener(t, f);
 
-  const scene: Scene = createScene(cv, { width: W, calm: () => io.calm(), draw: (pic) => { pens.on(pic); draw(); } });
+  const scene: Scene = createScene(cv, { width: W, calm: () => io.calm(), tube: () => pens.glow(), draw: (pic) => { pens.on(pic); draw(); } });
   return {
     spots,
     hint: () => hinted,
+    onGlass,
     selected: pick,
     destroy() {
       scene.destroy();

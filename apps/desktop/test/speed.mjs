@@ -35,7 +35,7 @@ for (const id of names.length ? names : ids) {
     const chip = await a.run(`(() => { const g = document.createElement('canvas').getContext('webgl'), e = g?.getExtension('WEBGL_debug_renderer_info'); return g ? g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) : 'none'; })()`);
     if (/none|swiftshader|llvmpipe/i.test(chip)) console.log(`(no graphics chip here: ${chip}. These numbers say nothing about a real screen)`);
     // the face's pictures: frames in which something was drawn on a canvas of the instrument's panel
-    await a.run(`(() => { const P = CanvasRenderingContext2D.prototype; window.__drew = false; for (const k of ['drawImage', 'stroke', 'fill', 'fillRect']) { const f = P[k]; P[k] = function (...x) { if (!window.__drew && this.canvas.isConnected && this.canvas.closest('.fwm-pane .fwm-devwrap')) window.__drew = true; return f.apply(this, x); }; } })()`);
+    await a.run(`(() => { window.__drew = false; for (const [P, k] of [...['drawImage', 'stroke', 'fill', 'fillRect'].map((k) => [CanvasRenderingContext2D.prototype, k]), [WebGLRenderingContext.prototype, 'drawArrays']]) { const f = P[k]; P[k] = function (...x) { if (!window.__drew && this.canvas.isConnected && this.canvas.closest('.fwm-pane .fwm-devwrap')) window.__drew = true; return f.apply(this, x); }; } })()`);
     await a.run(`(() => { const b = document.querySelector('.fwm-ib--sound'); if (b.getAttribute('aria-pressed') !== 'true') b.click(); })()`);
     await sleep(1500);
     await a.run(`document.querySelector('.fwm-ib--play').click()`);

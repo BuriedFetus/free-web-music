@@ -30,7 +30,12 @@ export function useClearOfBadge(room: RefObject<HTMLElement | null>, ratio: numb
     see();
     const ro = new ResizeObserver(see);
     for (const x of [el, pane, ph]) ro.observe(x);
-    return () => ro.disconnect();
+    // a new scale changes no layout size, so no ResizeObserver sees it; and the panel's zoom animation moves everything while it runs
+    const mo = new MutationObserver(see), fit = el.closest('.fwm-fit__in');
+    if (fit) mo.observe(fit, { attributes: true, attributeFilter: ['style'] });
+    const ends = ['animationend', 'transitionend'] as const;
+    for (const e of ends) pane.addEventListener(e, see);
+    return () => { ro.disconnect(); mo.disconnect(); for (const e of ends) pane.removeEventListener(e, see); };
   }, [room, ratio, strip]);
   return at ? { room: { placeItems: at.end ? 'end' : 'center' }, face: { width: at.width } } : {};
 }

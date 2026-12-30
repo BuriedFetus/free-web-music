@@ -7,6 +7,11 @@ export interface Box { x: number; y: number; w: number; h: number }
 export const TAU = Math.PI * 2;
 export const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
 
+// A font that arrives late: the kept words are painted again (document.fonts.check says yes before it knows the font at all).
+let arrived = 0;
+if (typeof document !== 'undefined') document.fonts?.addEventListener?.('loadingdone', () => arrived++);
+let ruler: CanvasRenderingContext2D | null | undefined;
+
 export interface PensOptions<T extends string> {
   /** The element whose tokens are read (a skin or a look can change them at any time). */
   root(): HTMLElement;
@@ -14,17 +19,31 @@ export interface PensOptions<T extends string> {
   prefix: string;
   tokens: readonly T[];
   scene(): Scene;
+  /** The token of the words' font (default: --fwm-font-ui). */
+  font?: string;
+  /** How wide that font's letters are (parts of their size). A wider one in its place is drawn smaller, so words still fit. */
+  letter?: number;
   /** The picture being drawn changed (a kept picture has its own): draw on this one from now on. */
   pen(g: CanvasRenderingContext2D): void;
 }
 export function createPens<T extends string>(o: PensOptions<T>) {
   const C = {} as Record<T, RGB>;
-  let font = 'sans-serif', glowDial = 1, look = '';
+  let font = 'sans-serif', glowDial = 1, look = '', narrow = 1, readAt = -Infinity, seen = -1;
   let g = null as unknown as CanvasRenderingContext2D;
   const on = (to: CanvasRenderingContext2D) => { g = to; o.pen(to); };
   const css = (c: RGB, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-  return {
+  const pens = {
     C, css, on,
+    glow: () => glowDial,
+    font: () => font,
+    /** Before every picture: reads the look again once a second, and at once when a font has arrived (a resting face draws only twice a second, so don't count pictures). */
+    freshPal() {
+      const now = performance.now();
+      if (now - readAt < 1000 && seen === arrived) return;
+      readAt = now;
+      seen = arrived;
+      pens.readPal();
+    },
     /** Read the colours again (now and then: a look may have changed). */
     readPal() {
       const el = o.root(), probe = document.createElement('span');
@@ -38,9 +57,13 @@ export function createPens<T extends string>(o: PensOptions<T>) {
       }
       probe.remove();
       const cs = getComputedStyle(el), dial = parseFloat(cs.getPropertyValue('--fwm-glow'));
-      font = cs.getPropertyValue('--fwm-font-ui').trim() || 'sans-serif';
+      font = cs.getPropertyValue(o.font ?? '--fwm-font-ui').trim() || 'sans-serif';
       glowDial = Number.isFinite(dial) ? Math.min(1.5, dial) : 1;
-      look = JSON.stringify(C) + font + glowDial;
+      look = JSON.stringify(C) + font + glowDial + arrived;
+      if (o.letter && (ruler ??= document.createElement('canvas').getContext('2d'))) {
+        ruler.font = `500 100px ${font}`;
+        narrow = Math.min(1, (o.letter * 1000) / (ruler.measureText('Free run 0').width || 1));
+      }
     },
     /** Stroke what `path` traces: a wide faint line under a thin one. */
     neon(c: RGB, thin: number, glow: number, a: number, path: () => void) {
@@ -78,7 +101,7 @@ export function createPens<T extends string>(o: PensOptions<T>) {
     },
     word(t: string, x: number, y: number, c: RGB, size = 15, align: CanvasTextAlign = 'center') {
       g.fillStyle = css(c);
-      g.font = `500 ${size}px ${font}`;
+      g.font = `500 ${size * narrow}px ${font}`;
       g.textAlign = align;
       g.fillText(t, x, y);
     },
@@ -90,4 +113,5 @@ export function createPens<T extends string>(o: PensOptions<T>) {
         try { paint(); } finally { on(was); }
       }, alpha == null ? undefined : Math.min(0.999, alpha)),
   };
+  return pens;
 }

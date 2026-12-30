@@ -23,6 +23,12 @@ Built from the approved mock-up. The sound in the studio is not judged by ear ye
 
 Scopes: A and B after their filter, ADSR and fader; C = A + B, before the soft limit at the end. Flat when nothing sounds.
 
+## The tube
+The whole face is shown on a cathode ray tube (`primitives/tube.ts`, `createScene`'s `tube`): curved glass, scanlines, a phosphor glow that
+follows the look's `--fwm-glow`, darker corners. The graphics chip does it to the finished picture. The pointer and the tooltips go through
+the same curve (`toFace`, `toGlass`), so what you grab is what you see. Without WebGL the face is flat. The words use `--fwm-font-screen`.
+A browser's own `--screenshot` shows a WebGL canvas empty: copy it onto a plain canvas first.
+
 ## The waves are song data
 A layer is a short text: the name of a built-in wave, or a drawn cycle of 512 points (about 1.4 KB). In the shared song each layer has
 its own key, so two people can draw on two layers at once, and Undo takes back only your own line. Song files, sounds and saved sounds
@@ -34,4 +40,4 @@ a small part of that work in each block and fades the new wave in over 10 ms.
 ## Measured
 `cargo test --release --test agate`: aliasing under -71 dB; a wave turned upside down under a held note makes no click; eight notes on
 both wavetables cost 7 % of one core on the Raspberry Pi with 3 voices each, 10 % with 7 (native; the browser is about twice that).
-The face: 60 pictures a second small, 57 at full size. The 14 sounds are within about 3 dB of -16 LUFS on chords (the bass and the pluck lower).
+The face: 58 pictures a second small, 30 at full size (1024×768, with the tube). The 14 sounds are within about 3 dB of -16 LUFS on chords (the bass and the pluck lower).

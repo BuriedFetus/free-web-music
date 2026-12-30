@@ -7,6 +7,7 @@ import { formatParam } from '../src/model/params';
 import { decodeWave, encodeWave, MAX_LAYERS, SHAPES, WAVE_N } from '../src/model/waves';
 import { barsOf, lay, setBar, smooth } from '../src/devices/agate/shape';
 import { placeFace } from '../src/primitives/useClearOfBadge';
+import { toFace, toGlass } from '../src/primitives/tube';
 import { soundEdited } from '../src/devices/soundEdited';
 
 const entry = LIBRARY.find((d) => d.id === 'agate')!;
@@ -116,6 +117,13 @@ describe('Agate', () => {
       const x = (w - width) * part, y = (h - width / ratio) * part;
       expect(x >= -0.01 && y >= -0.01 && (x >= badge.r - 0.01 || y + strip * width >= badge.b - 0.01), `${w}×${h}`).toBe(true);
       expect(width / Math.min(w, h * ratio)).toBeGreaterThan(h > 300 ? 0.87 : 0.8);
+    }
+  });
+  it('the curved glass shows all of the face, and a click lands on what is under it', () => {
+    for (let u = 0; u <= 1; u += 0.1) for (let v = 0; v <= 1; v += 0.1) {
+      const [x, y] = toGlass(u, v), [a, b] = toFace(x, y);
+      expect(x >= -1e-9 && x <= 1 + 1e-9 && y >= -1e-9 && y <= 1 + 1e-9).toBe(true);
+      expect(Math.abs(a - u) + Math.abs(b - v)).toBeLessThan(1e-4);
     }
   });
 });

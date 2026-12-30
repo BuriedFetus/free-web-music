@@ -2789,12 +2789,12 @@ async function runAgate(p: Project, engineRef: { current: Engine | null }, ok: (
     const dev = () => p.deviceStore(id, man)!;
     const val = (k: string) => dev().getState().params[k] ?? man.params.find((q) => q.id === k)!.default;
     const layers = (t: 'A' | 'B') => dev().getState().waves![t];
-    type F = { spots: Record<string, { x: number; y: number }>; hint(): string | null };
+    type F = { spots: Record<string, { x: number; y: number }>; hint(): string | null; onGlass(x: number, y: number): { x: number; y: number } };
     const cv = () => $('.fwm-devwrap .fwm-agate__scene canvas') as HTMLCanvasElement & { fwmFace?: F };
     await until('the face', () => !!cv()?.fwmFace?.spots.land0, 4000);
     const ev = (type: string, x: number, y: number) => {
-      const r = cv().getBoundingClientRect();
-      cv().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: r.left + (x / 1200) * r.width, clientY: r.top + (y / 675) * r.height, pointerId: 9, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+      const r = cv().getBoundingClientRect(), q = cv().fwmFace!.onGlass(x, y);
+      cv().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: r.left + (q.x / 1200) * r.width, clientY: r.top + (q.y / 675) * r.height, pointerId: 9, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
     };
     const from = async (k: string) => { await until(k, () => !!cv().fwmFace!.spots[k], 2000); await sleep(60); return { ...cv().fwmFace!.spots[k] }; };
     const drag = async (k: string, dx: number, dy: number, ox = 0, oy = 0) => {
@@ -2804,7 +2804,7 @@ async function runAgate(p: Project, engineRef: { current: Engine | null }, ok: (
       ev('pointerup', x + dx, y + dy);
       await sleep(60);
     };
-    const dbl = async (k: string) => { const l = await from(k), r = cv().getBoundingClientRect(); cv().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + (l.x / 1200) * r.width, clientY: r.top + (l.y / 675) * r.height })); await sleep(60); };
+    const dbl = async (k: string) => { const f = await from(k), l = cv().fwmFace!.onGlass(f.x, f.y), r = cv().getBoundingClientRect(); cv().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + (l.x / 1200) * r.width, clientY: r.top + (l.y / 675) * r.height })); await sleep(60); };
     const undo = async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })); await sleep(80); };
     const pop = () => $('.fwm-devwrap .fwm-agate__pop');
     const part = new URLSearchParams(location.search).get('part');
