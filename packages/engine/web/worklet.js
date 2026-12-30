@@ -19,13 +19,14 @@
 //   {t:'seek', row, pos, at}                       while playing: move so that row `row` is `pos` steps in at `at`
 //                                                  (corrects drift between people; the global clock keeps running)
 //   {t:'mix', slot, p, v}                          mixer strip: p 0 level (0.8 = 0 dB), 1 pan (-1..1), 2 mute, 3 send A, 4 send B
-//   {t:'master', p, v}                             master: p 0 level
+//   {t:'master', p, v}                             master: p 0 level … 6 (fwm_master)
 //   {t:'fx', p, v}                                 master effects setting (numbers: see FX_PARAMS in engine.js)
 //   {t:'chain', ids}                               master chain order (16 + n: added effect in cell n)
 //   {t:'ins', slot, cell, kind} {t:'insp', slot, cell, p, v} {t:'insorder', slot, ids}   added effects (slot 16: Master)
 //   {t:'watchfx', slot}                            whose chain is on screen (16 Master), -1 none (tick then carries `fx`)
 //   {t:'probe', src}                               Scope panel source: -2 off, -1 master, 0.. a slot (tick then carries `probe`)
 //   {t:'chain', ids:[…]}                           effects chain order (0 reverb, 1 delay, 2 lo-fi, 3 low-pass)
+//   {t:'wave', slot, table, layer, w}  {t:'layers', slot, table, n}    Agate: a drawn cycle, how many layers
 //   {t:'at', at, m}                                 do `m` ('on' | 'off' | 'param') at audio time `at`, to the sample
 //                                                  (other people's live keys and knob turns, played evenly)
 //   {t:'sample', slot, l, r?}                      Geode: load a tape (Float32Arrays at this context's rate); replies {t:'sampleSet', slot, ok}
@@ -35,7 +36,7 @@
 // Every block the devices get the song's tempo and place (fwm_tempo), so Motion and echoes follow the song.
 // Messages out: {t:'ready'} and ~60×/s {t:'tick', scope, devices, transport, meters}
 // (devices[slot].viz: a device's numbers for its panel's pictures, when it has any)
-// (meters: peak per slot L/R since the last tick, then master L/R).
+// (meters: peak per slot L/R since the last tick, then master L/R, then the clipper and the limiter).
 // MessagePort is used everywhere for now; a SharedArrayBuffer ring comes later behind the same API.
 const UI_EVERY = 6; // blocks between UI snapshots (~16 ms at 48 kHz)
 const PAD_NOTE = 36; // drum machines: pad i = note 36 + i
@@ -408,6 +409,11 @@ export class FwmEngine extends Processor {
         else this.seq.start(m.row, this.target(m));
         break;
       case 'sample': this.port.postMessage({ t: 'sampleSet', slot: m.slot, ok: this.sample(m.slot, m.l, m.r) }); break;
+      case 'wave':
+        this.view(x.fwm_wave_ptr(), x.fwm_wave_len()).set(m.w.subarray(0, x.fwm_wave_len()));
+        x.fwm_wave_set(m.slot, m.table, m.layer);
+        break;
+      case 'layers': x.fwm_wave_layers(m.slot, m.table, m.n); break;
       case 'cmd': x.fwm_command(m.slot, m.c, m.v ?? 0); break;
       case 'capture':
         if (this.cap && m.slot !== this.cap.slot) this.flushCap(true);

@@ -399,7 +399,7 @@ describe('Project (mixer)', () => {
     you.setMasterLevel(0.6);
     expect(mira.masterLevel).toBe(0.6);
     const file = you.toFile();
-    expect(file.master).toEqual({ level: 0.6 });
+    expect(file.master).toMatchObject({ level: 0.6 });
     mira.initSong(m);
     expect(you.masterLevel).toBe(0.8);
     you.loadFile(file, { basalt: m }, null);
@@ -633,5 +633,21 @@ describe('effects on an instrument', () => {
     expect(mira.fxGet(bass, c + '.character')).toBe('punch');
     expect(you.moveFx(bass, c, 0, 'master')).toBe(true);
     expect(mira.fxGet('master', mira.chain('master')[0] + '.punch.ratio')).toBe(1);
+  });
+  it('the master\'s clipper and limiter are shared, saved, and can never be set over -1 dB', () => {
+    const [a, b] = pair();
+    expect(b.masterEnd).toEqual({ clip: true, drive: 0, limit: true, ceiling: -1 });
+    a.setMasterEnd({ drive: 6, ceiling: -9 });
+    b.setMasterEnd({ clip: false });
+    expect(a.masterEnd).toEqual({ clip: false, drive: 6, limit: true, ceiling: -9 });
+    const file = JSON.parse(JSON.stringify(a.toFile()));
+    const c = new Project(new Y.Doc());
+    c.loadFile(file, {}, null);
+    expect(c.masterEnd).toEqual(a.masterEnd);
+    delete file.master;
+    c.loadFile(file, {}, null); // an older song: the defaults, not what the last song had
+    expect(c.masterEnd).toEqual({ clip: true, drive: 0, limit: true, ceiling: -1 });
+    a.setMasterEnd({ ceiling: 20, drive: NaN });
+    expect(a.masterEnd).toEqual({ clip: false, drive: 0, limit: true, ceiling: -1 });
   });
 });

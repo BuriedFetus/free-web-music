@@ -152,6 +152,9 @@ const DEV_TOKENS: [string, string][] = [
   ['--dev-vitriol-acid, --dev-vitriol-accent, --dev-vitriol-slide, --dev-vitriol-toad, --dev-vitriol-mouth, --dev-vitriol-eye', 'Vitriol: the acid (notes), accents, slides, the toad, its mouth, its eyes'],
   ['--dev-vitriol-flame, --dev-vitriol-spark, --dev-vitriol-scope, --dev-vitriol-clock, --dev-vitriol-duct, --dev-vitriol-fly', 'Vitriol: burner (dirt), coil (accent), scope (wave), pendulum (echo), drain (reverb), flies (LFOs)'],
   ['--dev-vitriol-panel, --dev-vitriol-edge, --dev-vitriol-hi', 'Vitriol: the dock and small settings, their edges, a switch that is on'],
+  ['--dev-agate-case, --dev-agate-bg, --dev-agate-edge, --dev-agate-ink, --dev-agate-btn, --dev-agate-btnink', 'Agate: between the screens, screens, their edges, grid and icons, small buttons, what is on them'],
+  ['--dev-agate-a, --dev-agate-a2, --dev-agate-b, --dev-agate-b2, --dev-agate-live', 'Agate: wavetable A (first layer, last), wavetable B (first, last), the wave you hear'],
+  ['--dev-agate-lfo1, --dev-agate-lfo2, --dev-agate-lfo3, --dev-agate-env3', 'Agate: LFO 1, 2, 3 and the MOD ENV, and what they move'],
 ];
 const AREAS: [string, string][] = [
   ['&', 'the studio root: set tokens here'],

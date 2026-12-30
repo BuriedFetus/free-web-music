@@ -6,12 +6,13 @@
 // Layout (top-level types never conflict when two people start at once):
 //   fwm.meta       Y.Map    { schema, bpm, swing, keyRoot, keyScale }
 //   fwm.order      Y.Array  track ids, in display order
-//   fwm.meta       also holds the master: masterLevel
+//   fwm.meta       also holds the master: masterLevel, masterClip, masterDrive, masterLimit, masterCeiling
 //   fwm.tracks     Y.Map    trackId → Y.Map { device, name, ch (MIDI channel, 0-15), seq: Y.Map{dir,rate,own,mute},
 //                                              mixer as flat keys (no nested map to race over):
 //                                              'mix.level', 'mix.pan', 'mix.solo', 'mix.rev', 'mix.dly',
 //                                              its effects as flat keys (model/fx.ts): 'fx.chain', 'fx.lofi~k3x9.age',
 //                                              params: Y.Map<paramId, number>, routes: Y.Array<Route>,
+//                                              waves: Y.Map (instruments with drawn waves: 'A.n', 'A.0'…, model/waves.ts),
 //                                              pats: Y.Array<patternId> (this instrument's patterns, in order) }
 //   fwm.patterns   Y.Map    `${trackId}|${patternId}` → Y.Map { name, len, notes: Y.Map<noteId, Note>,
 //                                                               auto: Y.Map<`${param}@${step}`, number> }
@@ -24,7 +25,8 @@
 // Every local edit is tagged with this user's `origin`, so the UndoManager only undoes your own changes.
 import * as Y from 'yjs';
 import type { DeviceId, DeviceManifest, Direction, SeqNote } from '@fwm/engine';
-import { canRoute, defaults, MAX_ROUTES, type DeviceState, type DeviceStore, type Route } from './deviceStore';
+import { canRoute, defaults, MAX_ROUTES, type DeviceState, type DeviceStore, type Route, type SoundInit } from './deviceStore';
+import { cleanWaves, MAX_LAYERS, wavesFromFlat, wavesToFlat, type Waves } from './waves';
 import { DEFAULT_KEY, SCALES, type SongKey } from './scales';
 import { clampFx, FX_ALL, FX_DEFAULTS, FX_FOR_MASTER, FX_FOR_TRACK, fxDefault, fxKind, isFxChoice, MASTER, MAX_FX, parseFrom, type FxId, type FxKind } from './fx';
 
@@ -73,6 +75,15 @@ export interface MixSettings {
 }
 export const DEFAULT_MIX: MixSettings = { level: 0.8, pan: 0, solo: false, rev: 0, dly: 0 };
 /** Fader position (0..1) in dB, as the engine applies it: gain = (v / 0.8)³, so 0.8 = 0 dB, 1 = +5.8 dB. */
+/** The master's clipper and limiter. */
+export interface MasterEnd { clip: boolean; drive: number; limit: boolean; ceiling: number }
+/** Both on, the clipper not pushed, the ceiling where streaming services want it. The ceiling cannot go higher: ears. */
+export const DEFAULT_END: MasterEnd = { clip: true, drive: 0, limit: true, ceiling: -1 };
+export const DRIVE_MAX = 12, CEILING_MIN = -24, CEILING_MAX = -1;
+function cleanEnd(e: Partial<Record<keyof MasterEnd, unknown>>): MasterEnd {
+  const num = (v: unknown, lo: number, hi: number, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+  return { clip: e.clip !== false, drive: num(e.drive, 0, DRIVE_MAX, 0), limit: e.limit !== false, ceiling: num(e.ceiling, CEILING_MIN, CEILING_MAX, CEILING_MAX) };
+}
 export const faderDb = (v: number) => (v <= 0 ? -Infinity : 60 * Math.log10(Math.min(1, v) / 0.8));
 const MIX_KEYS = Object.keys(DEFAULT_MIX) as (keyof MixSettings)[];
 function clampMix<K extends keyof MixSettings>(k: K, v: MixSettings[K]): MixSettings[K] {
@@ -95,7 +106,7 @@ export interface SongFile {
   swing: number;
   key: SongKey;
   /** Master fader (0..1, 0.8 = 0 dB). Missing in older files: 0 dB. */
-  master?: { level: number };
+  master?: { level: number } & Partial<MasterEnd>;
   /** Master effects (keys of model/fx.ts FX_DEFAULTS). Missing: defaults. */
   fx?: Record<string, number | boolean | string>;
   tracks: {
@@ -114,6 +125,8 @@ export interface SongFile {
     /** MIDI channel, 0-15. Missing in older files: in order. */
     ch?: number;
     patterns: { id: string; name: string; len: number; notes: Note[]; auto: Record<string, number>; lens?: Record<string, number> }[];
+    /** Agate: its drawn waves, layer by layer (model/waves.ts). */
+    waves?: Waves;
     /** Geode: which tape it plays (the sound itself is never in the song, see model/sampleStore.ts). */
     tape?: TapeMeta;
   }[];
@@ -294,6 +307,19 @@ export class Project {
     const v = this.meta.get('masterLevel') as number | undefined;
     return v != null && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : DEFAULT_MIX.level;
   }
+  /** The end of the master: the clipper (`drive`: dB pushed into it) and the limiter (`ceiling`: the loudest peak it lets out, dB). */
+  get masterEnd(): MasterEnd {
+    return cleanEnd({ clip: this.meta.get('masterClip'), drive: this.meta.get('masterDrive'), limit: this.meta.get('masterLimit'), ceiling: this.meta.get('masterCeiling') });
+  }
+  setMasterEnd(patch: Partial<MasterEnd>) {
+    const write = () => this.putEnd({ ...this.masterEnd, ...patch });
+    if (patch.clip != null || patch.limit != null) this.action(write);
+    else this.transact(write);
+  }
+  private putEnd(e: MasterEnd) {
+    const c = cleanEnd(e);
+    for (const [k, v] of [['masterClip', c.clip], ['masterDrive', c.drive], ['masterLimit', c.limit], ['masterCeiling', c.ceiling]] as const) if (this.meta.get(k) !== v) this.meta.set(k, v);
+  }
   setMasterLevel(v: number) {
     this.transact(() => this.meta.set('masterLevel', Math.max(0, Math.min(1, v))));
   }
@@ -450,7 +476,7 @@ export class Project {
       bpm: this.bpm,
       swing: this.swing,
       key: this.key,
-      master: { level: this.masterLevel },
+      master: { level: this.masterLevel, ...this.masterEnd },
       fx: {
         // Master's own four are always written whole (also when taken out); added ones and newer settings when they differ
         ...Object.fromEntries(Object.keys(FX_DEFAULTS).filter((k) => k === 'chain' || (FX_ALL as string[]).includes(k.split('.')[0]))
@@ -471,6 +497,7 @@ export class Project {
           ...(this.fxFile(t.id) ? { fx: this.fxFile(t.id) } : {}),
           ...(validCh(m.get('ch')) ? { ch: m.get('ch') as number } : {}),
           ...(this.tape(t.id) ? { tape: this.tape(t.id)! } : {}),
+          ...(this.waves(m) ? { waves: this.waves(m) } : {}),
           patterns: this.patternList(t.id).map((p) => ({
             ...p,
             notes: this.notes(t.id, p.id).map(([, n]) => n),
@@ -481,6 +508,13 @@ export class Project {
       }),
       rows: this.rows(),
     };
+  }
+  /** A track's drawn waves as they are in the song (its tables are the names before '.n'). */
+  private waves(t: Y.Map<unknown>): Waves | undefined {
+    const w = t.get('waves') as Y.Map<unknown> | undefined;
+    if (!w?.size) return undefined;
+    const tables = [...w.keys()].filter((k) => k.endsWith('.n')).map((k) => k.slice(0, -2)).sort();
+    return wavesFromFlat(Object.fromEntries(tables.map((k) => [k, ['Sine']])), (k) => w.get(k));
   }
   private contentHash(file: SongFile = this.toFile()): string {
     const { name: _n, ...rest } = file;
@@ -526,6 +560,7 @@ export class Project {
       this.meta.set('name', file.name || 'Untitled');
       this.meta.set('bpm', Math.max(40, Math.min(240, Math.round(file.bpm || 120))));
       this.meta.set('swing', Math.max(0, Math.min(0.6, file.swing || 0)));
+      this.putEnd(cleanEnd(file.master ?? {}));
       const ml = Number(file.master?.level);
       if (Number.isFinite(ml)) this.meta.set('masterLevel', Math.max(0, Math.min(1, ml)));
       if (file.key) {
@@ -550,6 +585,7 @@ export class Project {
         const routes = new Y.Array<Route>();
         routes.push((ft.routes ?? []).filter((r) => canRoute(manifest, r.src, r.target)).slice(0, MAX_ROUTES));
         t.set('routes', routes);
+        this.putWaves(t, manifest, ft.waves);
         for (const k of MIX_KEYS) if (ft.mix?.[k] != null) t.set('mix.' + k, clampMix(k, ft.mix[k] as never));
         const old = !ft.fx && ft.mix?.duck ? { chain: OLD_DUCK, [OLD_DUCK + '.from']: ft.mix.duck, [OLD_DUCK + '.amount']: ft.mix.duckAmt ?? 0.5 } : {};
         for (const [k, v] of Object.entries(ft.fx ?? old)) {
@@ -589,7 +625,7 @@ export class Project {
     }
   }
   /** Start from scratch: one instrument (`manifest`, e.g. Basalt) with an empty P1 in TRACK 1, 120 BPM, no key. */
-  initSong(manifest: DeviceManifest, init?: { params?: Record<string, number>; routes?: Route[] }) {
+  initSong(manifest: DeviceManifest, init?: SoundInit) {
     this.action(() => {
       this.replaceAll({ schema: SCHEMA, name: 'Untitled', bpm: 120, swing: 0, key: { root: 0, scale: 'chromatic' }, tracks: [], rows: [] }, {}, null);
       this.addTrackRaw(manifest, init, 0, null);
@@ -667,14 +703,14 @@ export class Project {
    * placed in song row `row` (default: the first row; a first row is made if the song has none).
    * Copies of the same device are fine.
    */
-  addTrack(manifest: DeviceManifest, init?: { params?: Record<string, number>; routes?: Route[] }, preset = 0, row?: string | null): string {
+  addTrack(manifest: DeviceManifest, init?: SoundInit, preset = 0, row?: string | null): string {
     let id = '';
     this.action(() => {
       id = this.addTrackRaw(manifest, init, preset, row);
     });
     return id;
   }
-  private addTrackRaw(manifest: DeviceManifest, init?: { params?: Record<string, number>; routes?: Route[] }, preset = 0, row?: string | null): string {
+  private addTrackRaw(manifest: DeviceManifest, init?: SoundInit, preset = 0, row?: string | null): string {
     const id = uid('t');
     const sameKind = this.tracks().filter((t) => t.device === manifest.id).length;
     {
@@ -691,6 +727,7 @@ export class Project {
       const routes = new Y.Array<Route>();
       routes.push((init?.routes ?? []).filter((r) => canRoute(manifest, r.src, r.target)).slice(0, MAX_ROUTES));
       t.set('routes', routes);
+      this.putWaves(t, manifest, init?.waves);
       const pats = new Y.Array<string>();
       t.set('pats', pats);
       this.tracksMap.set(id, t);
@@ -702,6 +739,14 @@ export class Project {
       (r.get('cells') as Y.Map<string>).set(id, pat);
     }
     return id;
+  }
+  /** Drawn waves, made together with their track (inside a transaction). */
+  private putWaves(t: Y.Map<unknown>, manifest: DeviceManifest, waves?: Waves) {
+    const w = cleanWaves(manifest.waves, waves);
+    if (!w) return;
+    const m = new Y.Map<unknown>();
+    for (const [k, v] of wavesToFlat(w)) m.set(k, v);
+    t.set('waves', m);
   }
   /** A new empty pattern (inside a transaction). */
   private makePattern(track: string, pats: Y.Array<string>, name: string, len: number, from?: Y.Map<unknown>, withAuto = true): string {
@@ -753,7 +798,7 @@ export class Project {
    * The track gets a new Y.Map under the same id, so every device store and engine slot (here and at every peer's)
    * is rebuilt for the new instrument, the way an undone removal is.
    */
-  swapDevice(id: string, manifest: DeviceManifest, init?: { params?: Record<string, number>; routes?: Route[] }, preset = 0, oldBase = ''): boolean {
+  swapDevice(id: string, manifest: DeviceManifest, init?: SoundInit, preset = 0, oldBase = ''): boolean {
     const old = this.tracksMap.get(id);
     if (!old || old.get('device') === manifest.id) return false;
     const oldName = old.get('name') as string;
@@ -773,6 +818,7 @@ export class Project {
       const routes = new Y.Array<Route>();
       routes.push((init?.routes ?? []).filter((r) => canRoute(manifest, r.src, r.target)).slice(0, MAX_ROUTES));
       t.set('routes', routes);
+      this.putWaves(t, manifest, init?.waves);
       const pats = new Y.Array<string>();
       const ids = (old.get('pats') as Y.Array<string>).toArray();
       pats.push(ids);
@@ -1186,10 +1232,12 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 function createYDeviceStore(project: Project, t: Y.Map<unknown>, manifest: DeviceManifest, track: string): DeviceStore {
   const params = t.get('params') as Y.Map<number>;
   const routes = t.get('routes') as Y.Array<Route>;
+  const waves = t.get('waves') as Y.Map<unknown> | undefined;
   const read = (): DeviceState => ({
     params: { ...defaults(manifest), ...(params.toJSON() as Record<string, number>) },
     routes: routes.toArray(),
     preset: (t.get('preset') as number | undefined) ?? 0,
+    waves: wavesFromFlat(manifest.waves, (k) => waves?.get(k)),
   });
   let state = read();
   const listeners = new Set<() => void>();
@@ -1199,6 +1247,7 @@ function createYDeviceStore(project: Project, t: Y.Map<unknown>, manifest: Devic
   };
   params.observe(update);
   routes.observe(update);
+  waves?.observe(update);
   t.observe((e) => e.keysChanged.has('preset') && update());
   const spec = (id: string) => manifest.params.find((p) => p.id === id);
 
@@ -1223,6 +1272,8 @@ function createYDeviceStore(project: Project, t: Y.Map<unknown>, manifest: Devic
         for (const [k, v] of Object.entries({ ...defaults(manifest), ...patch.params })) params.set(k, v);
         routes.delete(0, routes.length);
         routes.push((patch.routes ?? []).filter((r) => canRoute(manifest, r.src, r.target)).slice(0, MAX_ROUTES));
+        const w = cleanWaves(manifest.waves, patch.waves);
+        if (w) for (const [k, v] of wavesToFlat(w)) if (waves?.get(k) !== v) waves?.set(k, v);
       });
     },
     addRoute(route) {
@@ -1242,6 +1293,16 @@ function createYDeviceStore(project: Project, t: Y.Map<unknown>, manifest: Devic
     },
     removeRoute(index) {
       if (index < routes.length) project.transact(() => routes.delete(index, 1));
+    },
+    setWave(table, layer, wave) {
+      if (waves && layer >= 0 && layer < (state.waves?.[table]?.length ?? 0) && state.waves![table][layer] !== wave) project.transact(() => waves.set(`${table}.${layer}`, wave));
+    },
+    setLayers(table, list) {
+      if (!waves || !state.waves?.[table] || !list.length || list.length > MAX_LAYERS) return;
+      project.transact(() => {
+        for (const [k, v] of wavesToFlat({ [table]: list })) if (waves.get(k) !== v) waves.set(k, v);
+        for (let i = list.length; i < MAX_LAYERS; i++) if (waves.has(`${table}.${i}`)) waves.delete(`${table}.${i}`);
+      });
     },
   };
 }

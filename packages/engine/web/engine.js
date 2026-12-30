@@ -10,7 +10,7 @@
 // The worklet and WASM files are found next to this module (`new URL(..., import.meta.url)`,
 // which Vite, webpack 5 and Rollup all understand), or under `base` if given.
 
-export const KINDS = { basalt: 1, flint: 2, garnet: 3, opal: 4, quartz: 5, geode: 6, vabeer: 7, snap: 8, vitriol: 9 };
+export const KINDS = { basalt: 1, flint: 2, garnet: 3, opal: 4, quartz: 5, geode: 6, vabeer: 7, snap: 8, vitriol: 9, agate: 10 };
 export const MOD_SOURCES = { lfo: 0, amp: 1, filt: 2, e1: 3, e2: 4, e3: 5, l1: 6, l2: 7, l3: 8 };
 /** Mixer strip settings. level: 0..1 (0.8 = 0 dB), pan: -1..1, mute: 0/1, sendA / sendB: 0..1. */
 export const MIX = { level: 0, pan: 1, mute: 2, sendA: 3, sendB: 4 };
@@ -36,6 +36,8 @@ export const ADDED_PARAMS = {
 export const MASTER_SLOT = 16;
 /** Peak meter index of the master in `tick.meters` (L; R is the next one). */
 export const MASTER_METER = 32;
+/** Where `tick.meters` says what the clipper left of the loudest peak (1 = it did nothing); the limiter's is the next one. */
+export const MASTER_REDUCTION = MASTER_METER + 2;
 
 const DEFAULT_URLS = () => ({
   wasm: new URL('./fwm_engine.wasm', import.meta.url).href,
@@ -49,20 +51,21 @@ const DEFAULT_URLS = () => ({
   vabeer: new URL('./vabeer.json', import.meta.url).href,
   snap: new URL('./snap.json', import.meta.url).href,
   vitriol: new URL('./vitriol.json', import.meta.url).href,
+  agate: new URL('./agate.json', import.meta.url).href,
 });
 
 export async function createEngine({ base, context, manifests } = {}) {
   const ctx = context || new AudioContext({ latencyHint: 'interactive' });
   const urls = base
     ? Object.fromEntries(
-        Object.entries({ wasm: 'fwm_engine.wasm', worklet: 'worklet.js', basalt: 'basalt.json', flint: 'flint.json', garnet: 'garnet.json', opal: 'opal.json', quartz: 'quartz.json', geode: 'geode.json', vabeer: 'vabeer.json', snap: 'snap.json', vitriol: 'vitriol.json' }).map(([k, f]) => [
+        Object.entries({ wasm: 'fwm_engine.wasm', worklet: 'worklet.js', basalt: 'basalt.json', flint: 'flint.json', garnet: 'garnet.json', opal: 'opal.json', quartz: 'quartz.json', geode: 'geode.json', vabeer: 'vabeer.json', snap: 'snap.json', vitriol: 'vitriol.json', agate: 'agate.json' }).map(([k, f]) => [
           k,
           new URL(f, new URL(base, location.href)).href,
         ]),
       )
     : DEFAULT_URLS();
   const loadManifest = async (m) => (typeof m === 'object' ? m : (await fetch(m)).json());
-  const [wasm, basalt, flint, garnet, opal, quartz, geode, vabeer, snap, vitriol] = await Promise.all([
+  const [wasm, basalt, flint, garnet, opal, quartz, geode, vabeer, snap, vitriol, agate] = await Promise.all([
     fetch(urls.wasm).then((r) => {
       if (!r.ok) throw new Error('engine wasm: HTTP ' + r.status);
       return r.arrayBuffer();
@@ -76,8 +79,9 @@ export async function createEngine({ base, context, manifests } = {}) {
     loadManifest(manifests?.vabeer ?? urls.vabeer),
     loadManifest(manifests?.snap ?? urls.snap),
     loadManifest(manifests?.vitriol ?? urls.vitriol),
+    loadManifest(manifests?.agate ?? urls.agate),
   ]);
-  const manifest = { basalt, flint, garnet, opal, quartz, geode, vabeer, snap, vitriol };
+  const manifest = { basalt, flint, garnet, opal, quartz, geode, vabeer, snap, vitriol, agate };
   await ctx.audioWorklet.addModule(urls.worklet);
   const node = new AudioWorkletNode(ctx, 'fwm-engine', {
     numberOfInputs: 0,
@@ -212,11 +216,17 @@ export async function createEngine({ base, context, manifests } = {}) {
       for (const k in settings) if (k in MIX) send({ t: 'mix', slot, p: MIX[k], v: Number(settings[k]) });
     },
     /** Master: setMaster({ level, glue, lowend }). glue: the clipper + true-peak limiter; lowend: the band's low end
-     *  (kick ducks the rest, one bass owns the lows, mono under 120 Hz). Both on unless set false. */
+     *  (kick ducks the rest, one bass owns the lows, mono under 120 Hz). Both on unless set false.
+     *  Inside glue: clip / limit switch the two apart, drive = dB pushed into the clipper (0..12), ceiling = the loudest
+     *  true peak the limiter lets out (-24..-1 dB). */
     setMaster(settings) {
       if (settings.level != null) send({ t: 'master', p: 0, v: settings.level });
       if (settings.glue != null) send({ t: 'master', p: 1, v: settings.glue ? 1 : 0 });
       if (settings.lowend != null) send({ t: 'master', p: 2, v: settings.lowend ? 1 : 0 });
+      if (settings.clip != null) send({ t: 'master', p: 3, v: settings.clip ? 1 : 0 });
+      if (settings.drive != null) send({ t: 'master', p: 4, v: settings.drive });
+      if (settings.limit != null) send({ t: 'master', p: 5, v: settings.limit ? 1 : 0 });
+      if (settings.ceiling != null) send({ t: 'master', p: 6, v: settings.ceiling });
     },
     /** Master effects settings, e.g. setFx({ 'reverb.size': 0.5, 'lofi.on': true }). Unknown keys are ignored. */
     setFx(settings) {
@@ -295,6 +305,14 @@ export async function createEngine({ base, context, manifests } = {}) {
         sampleWait.set(slot, res);
         send({ t: 'sample', slot, l, r });
       });
+    },
+    /** Agate: one cycle (a Float32Array of 1024 points, -1..1) for a layer of wavetable `table` (0 A, 1 B). Fades in, no click. */
+    setWave(slot, table, layer, wave) {
+      send({ t: 'wave', slot, table, layer, w: wave });
+    },
+    /** Agate: how many layers a wavetable has. */
+    setLayers(slot, table, n) {
+      send({ t: 'layers', slot, table, n });
     },
     /** A device action that is not a param (Geode: 1 play the tape (value 1) / stop (0), 2 seek, 3 clear the tape). */
     command(slot, cmd, value = 0) {

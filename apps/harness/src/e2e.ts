@@ -95,6 +95,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'vabeer') return runVaBeer(p, engineRef, ok, out);
   if (role === 'snap') return runSnap(p, engineRef, ok, out);
   if (role === 'vitriol') return runVitriol(p, engineRef, ok, out);
+  if (role === 'agate') return runAgate(p, engineRef, ok, out);
   if (role === 'manual') return runManual(ok, out);
   if (role === 'check') return runCheck(ok, out);
   if (role === 'look') return runLook(s.doc, ok, out);
@@ -947,6 +948,39 @@ async function runMixer(p: Project, engineRef: { current: Engine | null }, ok: (
     ok(L[32] < 0.001, `master fader down: silence (${L[32].toFixed(4)})`);
     p.setMasterLevel(0.8);
     btn('Stop')!.click();
+    // the end of the mix: clipper and limiter on the Master strip
+    const endBtn = (n: string) => $<HTMLButtonElement>(`.fwm-strip--master button[aria-label="${n}"]`)!, knob = (n: string) => $<HTMLElement>(`.fwm-strip--master [role=slider][aria-label="${n}"]`)!;
+    ok(endBtn('Clipper').ariaPressed === 'true' && endBtn('Limiter').ariaPressed === 'true' && knob('Clip') && !!knob('Ceiling'), 'Master: the clipper and the limiter are there, both on');
+    { const r = $('.fwm-strip--master')!.getBoundingClientRect(), q = $('.fwm-strip:not(.fwm-strip--master)')!, a = q.querySelector('.fwm-strip__fader')!.getBoundingClientRect().top, z = $('.fwm-strip--master .fwm-strip__fader')!.getBoundingClientRect();
+      const out2 = [...document.querySelectorAll('.fwm-strip--master *')].filter((x) => { const b = x.getBoundingClientRect(); return b.width > 0 && (b.left < r.left - 1 || b.right > r.right + 1); });
+      ok(!out2.length && Math.abs(z.top - a) < 1.5, `Master: nothing sticks out, its fader lines up with the others (${out2.map((x) => x.className).join(' ')} ${(z.top - a).toFixed(1)})`); }
+    p.setMasterLevel(1);
+    for (const id of [a, b]) p.setMix(id, { level: 1 });
+    p.setMasterEnd({ drive: 12 });
+    await until('stopped', () => !!btn('Play'));
+    btn('Play')!.click();
+    await sleep(700);
+    const red = async (ms: number) => { let c = 1, l = 1; const t0 = performance.now(); while (performance.now() - t0 < ms) { const m = engineRef.current?.last?.meters; if (m) { c = Math.min(c, m[34]); l = Math.min(l, m[35]); } await sleep(15); } return [c, l]; };
+    let R = await red(700);
+    L = await level(600);
+    ok(R[0] < 0.9 && R[1] < 1 && L[32] <= 0.9, `everything up, pushed into the clipper: both work (${R.map((x) => (20 * Math.log10(x)).toFixed(1)).join(' / ')} dB), the master stays under -1 dB (${(20 * Math.log10(L[32])).toFixed(1)})`);
+    ok([...document.querySelectorAll<HTMLElement>('.fwm-meter--gr i')].some((x) => parseFloat(x.style.getPropertyValue('--lvl')) > 2), 'their bars show it');
+    knob('Ceiling').focus();
+    for (let i = 0; i < 30; i++) knob('Ceiling').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await sleep(700);
+    const top = p.masterEnd.ceiling;
+    L = await level(700);
+    const got = 20 * Math.log10(L[32]);
+    ok(top < -2 && got <= top + 0.1 && got > top - 3, `the ceiling turned down holds the whole mix (${top} dB: ${got.toFixed(1)})`);
+    endBtn('Limiter').click();
+    await sleep(900); // it lets go in about a tenth of a second
+    R = await red(400);
+    ok(!p.masterEnd.limit && R[1] > 0.99, 'the limiter off: it takes nothing off');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
+    await sleep(100);
+    ok(p.masterEnd.limit && p.toFile().master?.ceiling === top, 'undo puts it back; the song file has the ceiling');
+    p.setMasterEnd({ drive: 0, ceiling: -1 });
+    btn('Stop')?.click();
   } catch (e) {
     out.push(`FAIL mixer: ${String(e)}`);
   }
@@ -2739,5 +2773,180 @@ async function runVitriol(p: Project, engineRef: { current: Engine | null }, ok:
   } catch (e) {
     out.push(`FAIL vitriol: ${String(e)}`);
   }
+  await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+}
+
+/** Agate: draw on both wavetables, drag every picture, link, the scopes show the sound, C = A + B, undo and sounds. */
+async function runAgate(p: Project, engineRef: { current: Engine | null }, ok: (c: boolean, l: string) => void, out: string[]) {
+  const errs: string[] = [];
+  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  try {
+    await sleep(400);
+    await addInst('Agate');
+    await sleep(600);
+    const id = p.tracks().find((t) => t.device === 'agate')!.id;
+    const man = deviceEntry('agate')!.manifest!;
+    const dev = () => p.deviceStore(id, man)!;
+    const val = (k: string) => dev().getState().params[k] ?? man.params.find((q) => q.id === k)!.default;
+    const layers = (t: 'A' | 'B') => dev().getState().waves![t];
+    type F = { spots: Record<string, { x: number; y: number }>; hint(): string | null };
+    const cv = () => $('.fwm-devwrap .fwm-agate__scene canvas') as HTMLCanvasElement & { fwmFace?: F };
+    await until('the face', () => !!cv()?.fwmFace?.spots.land0, 4000);
+    const ev = (type: string, x: number, y: number) => {
+      const r = cv().getBoundingClientRect();
+      cv().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: r.left + (x / 1200) * r.width, clientY: r.top + (y / 675) * r.height, pointerId: 9, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+    };
+    const from = async (k: string) => { await until(k, () => !!cv().fwmFace!.spots[k], 2000); await sleep(60); return { ...cv().fwmFace!.spots[k] }; };
+    const drag = async (k: string, dx: number, dy: number, ox = 0, oy = 0) => {
+      const s = await from(k), x = s.x + ox, y = s.y + oy;
+      ev('pointerdown', x, y);
+      if (dx || dy) for (let i = 1; i <= 6; i++) { ev('pointermove', x + (dx * i) / 6, y + (dy * i) / 6); await sleep(9); }
+      ev('pointerup', x + dx, y + dy);
+      await sleep(60);
+    };
+    const dbl = async (k: string) => { const l = await from(k), r = cv().getBoundingClientRect(); cv().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + (l.x / 1200) * r.width, clientY: r.top + (l.y / 675) * r.height })); await sleep(60); };
+    const undo = async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })); await sleep(80); };
+    const pop = () => $('.fwm-devwrap .fwm-agate__pop');
+    const part = new URLSearchParams(location.search).get('part');
+    for (const where of ['in its panel', 'full size'] as const) {
+      if (part && (part === 'full') !== (where === 'full size')) continue;
+      if (where === 'full size') {
+        dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+        await sleep(1500);
+      }
+      dev().load(deviceEntry('agate')!.presets![0], 0);
+      await sleep(80);
+      out.push(`INFO agate: ${where}, drawn at ×${(cv().getBoundingClientRect().width / 1200).toFixed(2)}`);
+      ok(val('pan1') === 0.5 && val('pan2') === 0.5 && !$('.fwm-devwrap .fwm-agate .fwm-keys'), `${where}: both wavetables start in the middle, no keys on screen`);
+      const br = cv().closest('.fwm-pane')?.querySelector(':scope > .fwm-ph')?.getBoundingClientRect(), cr = cv().getBoundingClientRect(), u = cr.width / 1200;
+      ok(!!br && br.right < cr.left + 520 * u && (br.right <= cr.left + 10 * u || br.bottom <= cr.top + 50 * u), `${where}: the studio's badge covers nothing of it`);
+      // draw
+      await sleep(450);
+      const a0 = layers('A')[0];
+      await drag('draw0', 120, -30, -80, 20);
+      const a1 = layers('A')[0];
+      ok(a0 === 'soft 1' && a1[0] === '~' && a1.length < 1500 && layers('A')[1] === 'soft 2', `${where}: a line drawn on A's first layer, only that one (${a1.length} letters)`);
+      await undo();
+      ok(layers('A')[0] === a0, `${where}: … undo takes it back`);
+      await sleep(450);
+      await drag('line1', 0, 0);
+      await drag('draw1', 150, 30, -80, -20);
+      ok(layers('B')[0][0] === '~', `${where}: a straight line on B`);
+      await drag('harm0', 0, 0);
+      await drag('draw0', 60, -20, -100, 0);
+      ok(layers('A')[0][0] === '~', `${where}: its harmonics as bars`);
+      await drag('pen0', 0, 0);
+      const n0 = layers('A').length;
+      await drag('plus0', 0, 0);
+      await drag('copy0', 0, 0);
+      ok(layers('A').length === n0 + 2 && layers('A')[n0 + 1] === layers('A')[n0], `${where}: add a layer, duplicate it`);
+      await drag('del0', 0, 0);
+      ok(layers('A').length === n0 + 1, `${where}: remove it`);
+      { const a = await from('layer00'), b = await from('layer02'), was = [...layers('A')]; await drag('layer00', b.x - a.x, b.y - a.y); ok(layers('A')[2] === was[0] && layers('A')[0] === was[1], `${where}: a layer dragged to another place`); }
+      await drag('shapes0', 0, 0);
+      ok(pop()?.querySelectorAll('button').length === 8, `${where}: eight shapes to start from`);
+      ([...pop()!.querySelectorAll('button')].find((b) => b.textContent === 'Organ') as HTMLButtonElement).click();
+      await sleep(80);
+      ok(layers('A')[2] === 'Organ' && !pop(), `${where}: … one replaces the layer`);
+      const chk = async (what: string, k: string, spot: string, dx: number, dy: number, dir: number, ox = 0, oy = 0) => {
+        const v0 = val(k);
+        await drag(spot, dx, dy, ox, oy);
+        ok(Math.sign(val(k) - v0) === dir, `${where}: ${what} (${k} ${v0.toFixed(2)} → ${val(k).toFixed(2)})`);
+      };
+      await chk('the landscape up = further through the layers', 'scan1', 'land0', 0, -50, 1);
+      await chk('pitch', 'pit2', 'pic10', 0, -20, 1);
+      await chk('warp', 'wa1', 'pic01', 0, -60, 1);
+      await chk('voices', 'vo1', 'pic02', 0, -80, 1);
+      await chk('detune', 'det1', 'pic03', 0, -40, 1);
+      await chk('drift down', 'dr1', 'pic04', 0, 30, -1);
+      await chk('the filter sideways = cutoff', 'cut1', 'filter0', 40, 0, 1);
+      await chk('… up = resonance', 'res1', 'filter0', 0, -40, 1);
+      await chk('the fader', 'lev2', 'fader1', 0, -50, 1);
+      await chk('the pan', 'pan1', 'pan0', -15, 0, -1);
+      await dbl('pan0');
+      ok(val('pan1') === 0.5, `${where}: a double-click brings the pan back to the middle`);
+      await chk('LFO 1 faster', 'l1r', 'lfo0', 60, 0, 1);
+      await drag('tempo13', 0, 0);
+      await drag('trig12', 0, 0);
+      await drag('shape14', 0, 0);
+      await drag('tempo11', 0, 0);
+      ok(val('my') === 1 && val('l3m') === 1 && val('l2w') === 4 && val('l2y') === 1, `${where}: tempo, trigger and shape buttons`);
+      await drag('tempo03', 0, 0);
+      for (const t of ['0', '1']) { const v = val(t === '0' ? 'aR' : 'bR'); await drag('env' + t, 25, 0, 90, 40); ok(val(t === '0' ? 'aR' : 'bR') > v, `${where}: ADSR ${'AB'[+t]}: a longer release`); }
+      for (const [k, n, on] of [['pic01', 4, 'Hard sync'], ['ftype1', 3, 'High-pass']] as const) {
+        await drag(k, 0, 0);
+        const r = pop()?.getBoundingClientRect(), s = cv().getBoundingClientRect(), b = [...(pop()?.querySelectorAll('button') ?? [])];
+        ok(!!r && r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1 && b.length === n && b.every((x) => x.scrollWidth <= x.clientWidth + 1), `${where}: ${k} opens ${n} kinds, all inside`);
+        (b.find((x) => x.textContent === on) as HTMLButtonElement)?.click();
+        await sleep(60);
+      }
+      ok(val('wk1') === 2 && val('ft2') === 2, `${where}: … and they are chosen`);
+      const rs = () => dev().getState().routes;
+      for (const r of [...rs()]) if (r) dev().removeRoute(0);
+      const drop = async (src: string, on: string, ox = 0) => { const a = await from(src), b = await from(on); await drag(src, b.x + ox - a.x, b.y - a.y); };
+      await drop('chip_l2', 'pic00');
+      await drop('chip_e3', 'filter1', 30);
+      await drop('chip_e1', 'land1');
+      await drop('chip_l1', 'pan1');
+      ok(rs().map((r) => r.src + r.target).join() === 'l2pit1,e3res2,e1scan2,l1pan2', `${where}: sources dropped on things move them (${rs().map((r) => r.src + '→' + r.target).join(', ')})`);
+      await drop('chip_l3', 'pic02');
+      ok(rs().length === 4, `${where}: … not on a choice (Voices)`);
+      const d0 = rs()[0].depth;
+      await drag('link0', 0, -30);
+      ok(rs()[0].depth > d0, `${where}: the bar dragged up = more`);
+      await dbl('link0');
+      ok(rs().length === 3, `${where}: a double-click removes it`);
+      let seen = false;
+      { const s = await from('pic01'); for (let i = 0; i < 20 && !seen; i++) { ev('pointermove', s.x, s.y); await sleep(60); seen = cv().fwmFace!.hint() === 'pic01'; } }
+      ok(seen, `${where}: ⋯ on Warp`);
+      await drag('ab1', 0, 0);
+      ok(val('on2') === 0, `${where}: B off`);
+      await drag('ab1', 0, 0);
+      if (where === 'full size') {
+        const k = () => document.querySelector<HTMLButtonElement>('.fwm-devwrap .fwm-agate__dock button[aria-label=Keys]');
+        k()!.click(); await sleep(300);
+        const r = cv().getBoundingClientRect(), q = $('.fwm-devwrap .fwm-agate .fwm-perf')?.getBoundingClientRect();
+        ok(!!q && q.top >= r.bottom - 1 && q.bottom <= innerHeight + 1, `the keys icon opens the keys under it, nothing covered (face to ${Math.round(r.bottom)}, keys ${Math.round(q?.top ?? 0)} to ${Math.round(q?.bottom ?? 0)} of ${innerHeight})`);
+        k()!.click(); await sleep(200);
+      }
+    }
+    // the sound
+    dev().load(deviceEntry('agate')!.presets![0], 0);
+    for (const [k, v] of [['aA', 0.1], ['bA', 0.1]] as const) dev().setParam(k, v);
+    if (!engineRef.current?.last) btn('Sound')?.click();
+    const find = () => Object.entries(engineRef.current?.last?.devices ?? {}).find(([, d]) => d?.eff.length === man.params.length);
+    await until('Agate in the engine', () => !!find(), 5000);
+    const slot = Number(find()![0]), viz = () => engineRef.current!.last!.devices[slot].viz!;
+    const top = (a: number) => Math.max(...Array.from(viz().slice(13 + a * 160, 173 + a * 160), Math.abs));
+    ok(viz().length === 493 && top(0) + top(1) + top(2) === 0, 'at rest every scope is flat');
+    engineRef.current!.noteOn(slot, 57, 0.9);
+    engineRef.current!.noteOn(slot, 64, 0.9);
+    await sleep(700);
+    ok(top(0) > 0.01 && top(1) > 0.01 && top(2) > 0.01 && Math.max(...Array.from(viz().slice(0, 4))) > 0.01, `playing: scopes and meters move (${[0, 1, 2].map((i) => top(i).toFixed(2)).join(', ')})`);
+    dev().setParam('on2', 0);
+    await sleep(500);
+    const same = Array.from(viz().slice(13, 173)).every((v, i) => Math.abs(v - viz()[13 + 320 + i]) < 1e-6);
+    ok(top(1) === 0 && same, 'B off: C is exactly A');
+    dev().load({ ...deviceEntry('agate')!.presets![0], waves: { A: ['Square'], B: ['Sine'] }, routes: [] });
+    for (const [k, v] of Object.entries({ aA: 0, vo1: 0, dr1: 0, on2: 0, cut1: 1, res1: 0 })) dev().setParam(k, v);
+    await sleep(500);
+    engineRef.current!.noteOff(slot, 64);
+    await until('one note', () => { const s = Array.from(viz().slice(13, 173)), t = Math.max(...s); return t > 0.05 && s.filter((v) => Math.abs(v) > t * 0.7).length > 130; }, 9000);
+    ok(true, 'the drawn waves reach the engine: a square is a square in the scope');
+    const before = layers('A')[0];
+    { const s = await from('draw0'); ev('pointerdown', s.x - 100, s.y); for (let i = 1; i <= 12; i++) { ev('pointermove', s.x - 100 + i * 16, s.y); await sleep(20); } }
+    const mid = layers('A')[0];
+    await sleep(250);
+    const flat = Array.from(viz().slice(13, 173)).filter((v) => Math.abs(v) < 0.03).length;
+    { const s = await from('draw0'); ev('pointerup', s.x + 92, s.y); }
+    await sleep(80);
+    ok(mid === before && layers('A')[0] !== before && flat > 25, `a line is heard while it is drawn, and in the song when it is done (${flat} flat points)`);
+    engineRef.current!.noteOff(slot, 57);
+    const file = JSON.stringify(p.toFile());
+    ok(file.includes('"waves"') && file.includes('"Sine"'), 'the song file has the waves');
+  } catch (e) {
+    out.push(`FAIL agate: ${String(e)}`);
+  }
+  ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
   await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
 }

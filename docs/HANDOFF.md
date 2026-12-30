@@ -3,7 +3,7 @@
 **This file says only what is true now. Keep it under about 100 lines:** when something is finished, move its notes to
 [HISTORY.md](HISTORY.md) and rewrite this page, don't stack a new section on top.
 
-## Now (2026-12-29)
+## Now (2026-12-30)
 Roadmap ([PLAN.md](PLAN.md)): steps 1 and 2 are done, **step 3 (new instruments built against the contract, #33)** is
 under way. `main` has everything up to PR #50, and no pull request is open:
 - **VA_BEER** (#42), the first instrument of step 3: `docs/VABEER.md`.
@@ -32,16 +32,19 @@ under way. `main` has everything up to PR #50, and no pull request is open:
 - Cost on the Raspberry Pi, of the time budget (native; the browser is about twice that): Sidechain 0.05 %, Filter 0.4 %, Compressor 0.6 %,
   Lo-fi 0.8 %.
 
+**Agate** (branch `wavetable`, on top of `compressor`; not pushed): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
+waves are a new shared part of the core (`model/waves.ts`). Same branch: the **clipper and limiter** on the Mixer's Master strip.
+
 ## Next
 1. Effects: sound research, then EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
 2. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
 3. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
 
 ## Waiting on the maintainer
-- **Agate** (wavetable synth, branch `wavetable`): a look and a listen at the third mock-up `design/kit/agate.html` (two wavetables, no knobs, a mixer and two scopes), before any engine work.
+- **Agate:** a listen in the studio, and a look at the Master strip's clipper and limiter.
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
-- **Sound:** where the glue and low-end switches go (Mixer master strip or ☰); preset levels.
+- **Sound:** where the low-end switch goes (the clipper and limiter are on the Master strip now); preset levels.
 - **Listening:** Quartz; Geode's new grains and room (#47), once there are speakers or headphones.
 - **Geode:** rings for Mica's voice only, with grains on the memory wall and as sparks (proposed); ideas for the other pop-ups.
 - **Manual:** should its pictures be framed like the studio's panels?

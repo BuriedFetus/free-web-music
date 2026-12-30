@@ -2,6 +2,7 @@
 // changes. Works the same whether the change came from this user, a preset, or (Phase 2) a peer.
 import { useEffect, useSyncExternalStore } from 'react';
 import type { DeviceId, Engine } from '@fwm/engine';
+import { decodeWave } from '../model/waves';
 import { MAX_ROUTES, type DeviceState, type DeviceStore } from '../model/deviceStore';
 
 export function useDeviceSync(engine: Engine | null, store: DeviceStore, slot: number, device: DeviceId, held?: HeldParams | null) {
@@ -22,6 +23,13 @@ export function useDeviceSync(engine: Engine | null, store: DeviceStore, slot: n
           if (route) engine.setRoute(slot, r, route.src, route.target, route.depth);
           else engine.clearRoute(slot, r);
         }
+      }
+      if (s.waves && sent?.waves !== s.waves) {
+        Object.entries(s.waves).forEach(([k, layers], t) => {
+          const was = sent?.waves?.[k];
+          layers.forEach((w, i) => was?.[i] !== w && engine.setWave(slot, t, i, decodeWave(w)));
+          if (was?.length !== layers.length) engine.setLayers(slot, t, layers.length);
+        });
       }
       sent = s;
     };

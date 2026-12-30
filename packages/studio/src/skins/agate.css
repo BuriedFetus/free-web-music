@@ -1,0 +1,18 @@
+/* Agate: a computer of its own, dark green glass and drawn light. The screen's colours (A green, B orange, the
+   LFOs) are the --dev-agate-* tokens (device-base.css). */
+:where(.agate, [data-device="agate"]) {
+  --dev-case: #1a1d1c;
+  --dev-case2: #0f1211;
+  --dev-edge: #38403c;
+  --dev-silk: #d8e4dc;
+  --dev-acc: #7dffb2;
+  --dev-lcd: #060a08;
+  --dev-lcdink: #b9d8c6;
+  --dev-btn: #2b322f;
+  --dev-btn2: #1b201e;
+  --dev-btnink: #d8e4dc;
+  --dev-btnedge: #050706;
+  --dev-sec: rgba(125, 255, 178, .06);
+  --dev-key: #dfe7dd;
+  --dev-keyb: #141816;
+}

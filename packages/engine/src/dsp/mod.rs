@@ -11,6 +11,7 @@ pub mod rng;
 pub mod smooth;
 pub mod song_lfo;
 pub mod svf;
+pub mod wavetable;
 
 pub use libm::{cosf, expf, powf, sinf, tanf};
 

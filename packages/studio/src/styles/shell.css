@@ -472,7 +472,15 @@
 .fwm-ms { min-width: 38px; min-height: 32px; border-radius: calc(6px * var(--fwm-round)); border: 1px solid color-mix(in srgb, var(--fwm-roll-ink) 35%, transparent); background: var(--fwm-roll-btn); color: var(--fwm-roll-ink); font-weight: 800; cursor: pointer; }
 .fwm-ms--m[aria-pressed=true] { background: var(--fwm-rec); color: var(--fwm-on-rec); }
 .fwm-ms--s[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-on-note); }
+/* the end of the mix, on Master: clipper and limiter */
+.fwm-ms--end { display: grid; place-items: center; padding: 0; }
+.fwm-ms--end svg { width: 19px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fwm-ms--end .is-dim { opacity: .4; stroke-dasharray: 2 3; }
+.fwm-ms--end[aria-pressed=true] { background: var(--fwm-ok); color: var(--fwm-roll-deep); }
+.fwm-strip__sends .is-off { opacity: .4; }
 .fwm-meter { display: flex; gap: 2px; height: 170px; }
+.fwm-meter--gr i::before { top: 0; bottom: auto; background: var(--fwm-ok); }
+.fwm-meter--gr i::after { display: none; }
 .fwm-meter i { --lvl: 0%; --hold: 0%; position: relative; width: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--fwm-roll-ink) 12%, transparent); }
 .fwm-meter i::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--lvl); background: linear-gradient(to top, var(--fwm-note) 0 75%, var(--fwm-rec) 100%); background-size: 100% 170px; background-position: bottom; }
 .fwm-meter i::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; bottom: calc(var(--hold) - 2px); background: var(--fwm-roll-ink); opacity: .8; }

@@ -7477,6 +7477,962 @@
      "defaultCC": 32
     }
    ]
+  },
+  {
+   "number": 9,
+   "id": "agate",
+   "name": "Agate",
+   "notes": "keys",
+   "presets": [
+    "Dusk",
+    "Choir",
+    "Terminal",
+    "Glass bells",
+    "Growl",
+    "Glacier",
+    "Worn tape keys",
+    "Sync lead",
+    "Rust bass",
+    "Radio dust",
+    "Half-speed strings",
+    "Pebble pluck",
+    "Slow gate",
+    "Blank page"
+   ],
+   "params": [
+    {
+     "id": "on1",
+     "label": "A: on",
+     "section": "a",
+     "cc": 2,
+     "nrpn": 0,
+     "type": "list",
+     "options": [
+      "Off",
+      "On"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 1,
+     "defaultCC": 96
+    },
+    {
+     "id": "scan1",
+     "label": "A: scan",
+     "section": "a",
+     "cc": 4,
+     "nrpn": 1,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.45,
+     "defaultCC": 58
+    },
+    {
+     "id": "pit1",
+     "label": "A: pitch",
+     "section": "a",
+     "cc": 8,
+     "nrpn": 2,
+     "type": "float",
+     "min": -24,
+     "max": 24,
+     "unit": "st",
+     "curve": "lin",
+     "default": 0.5,
+     "defaultCC": 64
+    },
+    {
+     "id": "wk1",
+     "label": "A: warp kind",
+     "section": "a",
+     "cc": 9,
+     "nrpn": 3,
+     "type": "list",
+     "options": [
+      "Bend",
+      "Fold",
+      "Hard sync",
+      "Crush"
+     ],
+     "optionCC": [
+      16,
+      48,
+      80,
+      112
+     ],
+     "default": 0,
+     "defaultCC": 16
+    },
+    {
+     "id": "wa1",
+     "label": "A: warp",
+     "section": "a",
+     "cc": 12,
+     "nrpn": 4,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0,
+     "defaultCC": 0
+    },
+    {
+     "id": "vo1",
+     "label": "A: voices",
+     "section": "a",
+     "cc": 13,
+     "nrpn": 5,
+     "type": "list",
+     "options": [
+      "1",
+      "3",
+      "5",
+      "7"
+     ],
+     "optionCC": [
+      16,
+      48,
+      80,
+      112
+     ],
+     "default": 1,
+     "defaultCC": 48
+    },
+    {
+     "id": "det1",
+     "label": "A: detune",
+     "section": "a",
+     "cc": 14,
+     "nrpn": 6,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.3,
+     "defaultCC": 38
+    },
+    {
+     "id": "dr1",
+     "label": "A: drift",
+     "section": "a",
+     "cc": 15,
+     "nrpn": 7,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.35,
+     "defaultCC": 45
+    },
+    {
+     "id": "ft1",
+     "label": "A: filter kind",
+     "section": "a",
+     "cc": 16,
+     "nrpn": 8,
+     "type": "list",
+     "options": [
+      "Low-pass",
+      "Band-pass",
+      "High-pass"
+     ],
+     "optionCC": [
+      21,
+      64,
+      106
+     ],
+     "default": 0,
+     "defaultCC": 21
+    },
+    {
+     "id": "cut1",
+     "label": "A: cutoff",
+     "section": "a",
+     "cc": 74,
+     "nrpn": 9,
+     "type": "float",
+     "min": 40,
+     "max": 20000,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.6,
+     "defaultCC": 77
+    },
+    {
+     "id": "res1",
+     "label": "A: resonance",
+     "section": "a",
+     "cc": 71,
+     "nrpn": 10,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.1,
+     "defaultCC": 13
+    },
+    {
+     "id": "lev1",
+     "label": "A: level",
+     "section": "a",
+     "cc": 17,
+     "nrpn": 11,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.75,
+     "defaultCC": 96
+    },
+    {
+     "id": "pan1",
+     "label": "A: pan",
+     "section": "a",
+     "cc": 18,
+     "nrpn": 12,
+     "type": "float",
+     "min": -1,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.5,
+     "defaultCC": 64
+    },
+    {
+     "id": "aA",
+     "label": "ADSR A: attack",
+     "section": "a",
+     "cc": 73,
+     "nrpn": 13,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.6062,
+     "defaultCC": 77
+    },
+    {
+     "id": "aD",
+     "label": "ADSR A: decay",
+     "section": "a",
+     "cc": 75,
+     "nrpn": 14,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.6499,
+     "defaultCC": 83
+    },
+    {
+     "id": "aS",
+     "label": "ADSR A: sustain",
+     "section": "a",
+     "cc": 79,
+     "nrpn": 15,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.8,
+     "defaultCC": 102
+    },
+    {
+     "id": "aR",
+     "label": "ADSR A: release",
+     "section": "a",
+     "cc": 72,
+     "nrpn": 16,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.6846,
+     "defaultCC": 87
+    },
+    {
+     "id": "on2",
+     "label": "B: on",
+     "section": "b",
+     "cc": 19,
+     "nrpn": 17,
+     "type": "list",
+     "options": [
+      "Off",
+      "On"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 1,
+     "defaultCC": 96
+    },
+    {
+     "id": "scan2",
+     "label": "B: scan",
+     "section": "b",
+     "cc": 20,
+     "nrpn": 18,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.2,
+     "defaultCC": 26
+    },
+    {
+     "id": "pit2",
+     "label": "B: pitch",
+     "section": "b",
+     "cc": 21,
+     "nrpn": 19,
+     "type": "float",
+     "min": -24,
+     "max": 24,
+     "unit": "st",
+     "curve": "lin",
+     "default": 0.75,
+     "defaultCC": 96
+    },
+    {
+     "id": "wk2",
+     "label": "B: warp kind",
+     "section": "b",
+     "cc": 22,
+     "nrpn": 20,
+     "type": "list",
+     "options": [
+      "Bend",
+      "Fold",
+      "Hard sync",
+      "Crush"
+     ],
+     "optionCC": [
+      16,
+      48,
+      80,
+      112
+     ],
+     "default": 0,
+     "defaultCC": 16
+    },
+    {
+     "id": "wa2",
+     "label": "B: warp",
+     "section": "b",
+     "cc": 23,
+     "nrpn": 21,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0,
+     "defaultCC": 0
+    },
+    {
+     "id": "vo2",
+     "label": "B: voices",
+     "section": "b",
+     "cc": 24,
+     "nrpn": 22,
+     "type": "list",
+     "options": [
+      "1",
+      "3",
+      "5",
+      "7"
+     ],
+     "optionCC": [
+      16,
+      48,
+      80,
+      112
+     ],
+     "default": 1,
+     "defaultCC": 48
+    },
+    {
+     "id": "det2",
+     "label": "B: detune",
+     "section": "b",
+     "cc": 25,
+     "nrpn": 23,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.3,
+     "defaultCC": 38
+    },
+    {
+     "id": "dr2",
+     "label": "B: drift",
+     "section": "b",
+     "cc": 26,
+     "nrpn": 24,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.35,
+     "defaultCC": 45
+    },
+    {
+     "id": "ft2",
+     "label": "B: filter kind",
+     "section": "b",
+     "cc": 27,
+     "nrpn": 25,
+     "type": "list",
+     "options": [
+      "Low-pass",
+      "Band-pass",
+      "High-pass"
+     ],
+     "optionCC": [
+      21,
+      64,
+      106
+     ],
+     "default": 0,
+     "defaultCC": 21
+    },
+    {
+     "id": "cut2",
+     "label": "B: cutoff",
+     "section": "b",
+     "cc": 28,
+     "nrpn": 26,
+     "type": "float",
+     "min": 40,
+     "max": 20000,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.75,
+     "defaultCC": 96
+    },
+    {
+     "id": "res2",
+     "label": "B: resonance",
+     "section": "b",
+     "cc": 29,
+     "nrpn": 27,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.1,
+     "defaultCC": 13
+    },
+    {
+     "id": "lev2",
+     "label": "B: level",
+     "section": "b",
+     "cc": 30,
+     "nrpn": 28,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.5,
+     "defaultCC": 64
+    },
+    {
+     "id": "pan2",
+     "label": "B: pan",
+     "section": "b",
+     "cc": 31,
+     "nrpn": 29,
+     "type": "float",
+     "min": -1,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.5,
+     "defaultCC": 64
+    },
+    {
+     "id": "bA",
+     "label": "ADSR B: attack",
+     "section": "b",
+     "cc": 33,
+     "nrpn": 30,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.6846,
+     "defaultCC": 87
+    },
+    {
+     "id": "bD",
+     "label": "ADSR B: decay",
+     "section": "b",
+     "cc": 34,
+     "nrpn": 31,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.7092,
+     "defaultCC": 90
+    },
+    {
+     "id": "bS",
+     "label": "ADSR B: sustain",
+     "section": "b",
+     "cc": 35,
+     "nrpn": 32,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.7,
+     "defaultCC": 89
+    },
+    {
+     "id": "bR",
+     "label": "ADSR B: release",
+     "section": "b",
+     "cc": 36,
+     "nrpn": 33,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.7283,
+     "defaultCC": 93
+    },
+    {
+     "id": "l1w",
+     "label": "LFO 1 shape",
+     "section": "lfo1",
+     "cc": 37,
+     "nrpn": 34,
+     "type": "list",
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "optionCC": [
+      12,
+      38,
+      64,
+      89,
+      115
+     ],
+     "default": 0,
+     "defaultCC": 12
+    },
+    {
+     "id": "l1r",
+     "label": "LFO 1 speed",
+     "section": "lfo1",
+     "cc": 39,
+     "nrpn": 35,
+     "type": "float",
+     "min": 0.005,
+     "max": 20,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.24,
+     "defaultCC": 31
+    },
+    {
+     "id": "l1m",
+     "label": "LFO 1 trigger",
+     "section": "lfo1",
+     "cc": 40,
+     "nrpn": 36,
+     "type": "list",
+     "options": [
+      "Each note",
+      "Free run"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 1,
+     "defaultCC": 96
+    },
+    {
+     "id": "l1y",
+     "label": "LFO 1 tempo",
+     "section": "lfo1",
+     "cc": 41,
+     "nrpn": 37,
+     "type": "list",
+     "options": [
+      "Hz",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "l1d",
+     "label": "LFO 1 length",
+     "section": "lfo1",
+     "cc": 42,
+     "nrpn": 38,
+     "type": "list",
+     "options": [
+      "4 bars",
+      "2 bars",
+      "1 bar",
+      "1/2",
+      "1/4",
+      "1/8",
+      "1/8 T",
+      "1/16"
+     ],
+     "optionCC": [
+      8,
+      24,
+      40,
+      56,
+      72,
+      88,
+      104,
+      120
+     ],
+     "default": 2,
+     "defaultCC": 40
+    },
+    {
+     "id": "l2w",
+     "label": "LFO 2 shape",
+     "section": "lfo2",
+     "cc": 43,
+     "nrpn": 39,
+     "type": "list",
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "optionCC": [
+      12,
+      38,
+      64,
+      89,
+      115
+     ],
+     "default": 1,
+     "defaultCC": 38
+    },
+    {
+     "id": "l2r",
+     "label": "LFO 2 speed",
+     "section": "lfo2",
+     "cc": 44,
+     "nrpn": 40,
+     "type": "float",
+     "min": 0.005,
+     "max": 20,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.17,
+     "defaultCC": 22
+    },
+    {
+     "id": "l2m",
+     "label": "LFO 2 trigger",
+     "section": "lfo2",
+     "cc": 45,
+     "nrpn": 41,
+     "type": "list",
+     "options": [
+      "Each note",
+      "Free run"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 1,
+     "defaultCC": 96
+    },
+    {
+     "id": "l2y",
+     "label": "LFO 2 tempo",
+     "section": "lfo2",
+     "cc": 46,
+     "nrpn": 42,
+     "type": "list",
+     "options": [
+      "Hz",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "l2d",
+     "label": "LFO 2 length",
+     "section": "lfo2",
+     "cc": 47,
+     "nrpn": 43,
+     "type": "list",
+     "options": [
+      "4 bars",
+      "2 bars",
+      "1 bar",
+      "1/2",
+      "1/4",
+      "1/8",
+      "1/8 T",
+      "1/16"
+     ],
+     "optionCC": [
+      8,
+      24,
+      40,
+      56,
+      72,
+      88,
+      104,
+      120
+     ],
+     "default": 2,
+     "defaultCC": 40
+    },
+    {
+     "id": "l3w",
+     "label": "LFO 3 shape",
+     "section": "lfo3",
+     "cc": 48,
+     "nrpn": 44,
+     "type": "list",
+     "options": [
+      "Sine",
+      "Triangle",
+      "Saw",
+      "Square",
+      "Random"
+     ],
+     "optionCC": [
+      12,
+      38,
+      64,
+      89,
+      115
+     ],
+     "default": 0,
+     "defaultCC": 12
+    },
+    {
+     "id": "l3r",
+     "label": "LFO 3 speed",
+     "section": "lfo3",
+     "cc": 49,
+     "nrpn": 45,
+     "type": "float",
+     "min": 0.005,
+     "max": 20,
+     "unit": "Hz",
+     "curve": "exp",
+     "default": 0.3,
+     "defaultCC": 38
+    },
+    {
+     "id": "l3m",
+     "label": "LFO 3 trigger",
+     "section": "lfo3",
+     "cc": 50,
+     "nrpn": 46,
+     "type": "list",
+     "options": [
+      "Each note",
+      "Free run"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 1,
+     "defaultCC": 96
+    },
+    {
+     "id": "l3y",
+     "label": "LFO 3 tempo",
+     "section": "lfo3",
+     "cc": 51,
+     "nrpn": 47,
+     "type": "list",
+     "options": [
+      "Hz",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "l3d",
+     "label": "LFO 3 length",
+     "section": "lfo3",
+     "cc": 52,
+     "nrpn": 48,
+     "type": "list",
+     "options": [
+      "4 bars",
+      "2 bars",
+      "1 bar",
+      "1/2",
+      "1/4",
+      "1/8",
+      "1/8 T",
+      "1/16"
+     ],
+     "optionCC": [
+      8,
+      24,
+      40,
+      56,
+      72,
+      88,
+      104,
+      120
+     ],
+     "default": 2,
+     "defaultCC": 40
+    },
+    {
+     "id": "mA",
+     "label": "MOD ENV: attack",
+     "section": "modenv",
+     "cc": 53,
+     "nrpn": 49,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.5314,
+     "defaultCC": 68
+    },
+    {
+     "id": "mD",
+     "label": "MOD ENV: decay",
+     "section": "modenv",
+     "cc": 54,
+     "nrpn": 50,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.6499,
+     "defaultCC": 83
+    },
+    {
+     "id": "mS",
+     "label": "MOD ENV: sustain",
+     "section": "modenv",
+     "cc": 55,
+     "nrpn": 51,
+     "type": "float",
+     "min": 0,
+     "max": 1,
+     "unit": "%",
+     "curve": "lin",
+     "default": 0.4,
+     "defaultCC": 51
+    },
+    {
+     "id": "mR",
+     "label": "MOD ENV: release",
+     "section": "modenv",
+     "cc": 56,
+     "nrpn": 52,
+     "type": "float",
+     "min": 0.001,
+     "max": 120,
+     "unit": "s",
+     "curve": "exp",
+     "default": 0.5906,
+     "defaultCC": 75
+    },
+    {
+     "id": "mm",
+     "label": "MOD ENV trigger",
+     "section": "modenv",
+     "cc": 57,
+     "nrpn": 53,
+     "type": "list",
+     "options": [
+      "Each note",
+      "Free run"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    },
+    {
+     "id": "my",
+     "label": "MOD ENV tempo",
+     "section": "modenv",
+     "cc": 58,
+     "nrpn": 54,
+     "type": "list",
+     "options": [
+      "Seconds",
+      "Sync"
+     ],
+     "optionCC": [
+      32,
+      96
+     ],
+     "default": 0,
+     "defaultCC": 32
+    }
+   ]
   }
  ]
 }

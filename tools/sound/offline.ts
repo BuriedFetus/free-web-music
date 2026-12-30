@@ -1,6 +1,7 @@
 // The engine offline: the same wasm the studio's AudioWorklet runs, driven the same way (events to the sample
 // inside 128-frame blocks, fwm_tempo every block), but as fast as the computer can go and with nothing lost.
 import { readFileSync } from 'node:fs';
+import { decodeWave, type Waves } from '../../packages/studio/src/model/waves';
 import { FX_PARAMS, KINDS, MIX } from '../../packages/engine/web/engine.js';
 
 export const BLOCK = 128;
@@ -53,6 +54,16 @@ export class Offline {
     // two 32-bit words, one byte per effect (255 = none), as the worklet's packed()
     const v = new DataView(Uint8Array.from({ length: 8 }, (_, i) => ids[i] ?? 255).buffer);
     this.x.fwm_fx_chain(v.getUint32(0, true), v.getUint32(4, true));
+  }
+  /** Agate: its drawn waves, as the worklet's `wave` and `layers` do it. */
+  waves(slot: number, w?: Waves) {
+    Object.values(w ?? {}).forEach((layers, table) => {
+      layers.forEach((text, i) => {
+        new Float32Array(this.x.memory.buffer, this.x.fwm_wave_ptr(), this.x.fwm_wave_len()).set(decodeWave(text));
+        this.x.fwm_wave_set(slot, table, i);
+      });
+      this.x.fwm_wave_layers(slot, table, layers.length);
+    });
   }
   /** Geode: a tape, as the worklet's `sample` does it. */
   sample(slot: number, l: Float32Array, r?: Float32Array) {

@@ -238,6 +238,10 @@ function StudioInner({ doc, awareness = null, channel = null, songs = null, user
   useEffect(() => {
     live?.setMaster({ level: project.masterLevel });
   }, [live, project.masterLevel]);
+  const end = project.masterEnd;
+  useEffect(() => {
+    live?.setMaster({ clip: end.clip, drive: end.drive, limit: end.limit, ceiling: end.ceiling });
+  }, [live, end.clip, end.drive, end.limit, end.ceiling]);
   const cueRow = useCallback(
     (row: string) => {
       if (playing && rowsRef.current.some((r) => r.id === row)) sync.cue(row, wsRef.current.cueWait);

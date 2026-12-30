@@ -20,6 +20,7 @@ pub mod master;
 pub mod mixer;
 
 use device::{Device, ModSource, RouteError};
+use devices::agate::Agate;
 use devices::basalt::Basalt;
 use devices::flint::Flint;
 use devices::garnet::Garnet;
@@ -60,6 +61,7 @@ pub enum DeviceKind {
     VaBeer = 7,
     Snap = 8,
     Vitriol = 9,
+    Agate = 10,
 }
 
 impl DeviceKind {
@@ -74,6 +76,7 @@ impl DeviceKind {
             7 => Some(DeviceKind::VaBeer),
             8 => Some(DeviceKind::Snap),
             9 => Some(DeviceKind::Vitriol),
+            10 => Some(DeviceKind::Agate),
             _ => None,
         }
     }
@@ -90,6 +93,7 @@ pub enum Slot {
     VaBeer(VaBeer),
     Snap(Snap),
     Vitriol(Vitriol),
+    Agate(Agate),
 }
 
 impl Slot {
@@ -105,6 +109,7 @@ impl Slot {
             Slot::VaBeer(d) => Some(d),
             Slot::Snap(d) => Some(d),
             Slot::Vitriol(d) => Some(d),
+            Slot::Agate(d) => Some(d),
         }
     }
 
@@ -120,6 +125,7 @@ impl Slot {
             Slot::VaBeer(d) => Some(d),
             Slot::Snap(d) => Some(d),
             Slot::Vitriol(d) => Some(d),
+            Slot::Agate(d) => Some(d),
         }
     }
 }
@@ -151,7 +157,7 @@ pub struct Rack {
     pub probe_pos: usize,
     pub probe_src: i32,
     /// Meter snapshot for the host (see `Mixer::take_meters`).
-    pub meters: [f32; (MAX_SLOTS + 1) * 2],
+    pub meters: [f32; (MAX_SLOTS + 1) * 2 + 2],
     /// One chain's live numbers for the host (see `Chain::take_seen`).
     pub seen: [f32; fx::insert::CELLS * 2],
     /// Each slot's Garnet string memory, taken from the pool the first time and reused after.
@@ -165,6 +171,10 @@ pub struct Rack {
     snap_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
     /// Each slot's Vitriol memory (echo, reverb).
     vitriol_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
+    /// Each slot's Agate memory (its wavetables, one copy per octave).
+    agate_mem: [Option<(*mut f32, usize)>; MAX_SLOTS],
+    /// Where the host writes a drawn wave before `wave_set`.
+    pub wave_in: [f32; dsp::wavetable::N],
     /// Recording tap: which slot (after its fader) is copied into `cap_l` / `cap_r` each block (-1 = none).
     pub cap_src: i32,
     pub cap_l: [f32; BLOCK],
@@ -197,7 +207,7 @@ impl Rack {
             probe: [0.0; PROBE_LEN],
             probe_pos: 0,
             probe_src: PROBE_OFF,
-            meters: [0.0; (MAX_SLOTS + 1) * 2],
+            meters: [0.0; (MAX_SLOTS + 1) * 2 + 2],
             seen: [0.0; fx::insert::CELLS * 2],
             garnet_mem: [None; MAX_SLOTS],
             geode_mem: [None; MAX_SLOTS],
@@ -205,6 +215,8 @@ impl Rack {
             vabeer_mem: [None; MAX_SLOTS],
             snap_mem: [None; MAX_SLOTS],
             vitriol_mem: [None; MAX_SLOTS],
+            agate_mem: [None; MAX_SLOTS],
+            wave_in: [0.0; dsp::wavetable::N],
             cap_src: -1,
             cap_l: [0.0; BLOCK],
             cap_r: [0.0; BLOCK],
@@ -272,6 +284,18 @@ impl Rack {
                 });
                 // Safety: as for Geode, the block is this slot's alone.
                 Slot::Vitriol(Vitriol::with_memory(unsafe { core::slice::from_raw_parts_mut(ptr, len) }, fs))
+            }
+            DeviceKind::Agate => {
+                self.slots[slot] = Slot::Empty;
+                let (ptr, len) = *self.agate_mem[slot].get_or_insert_with(|| {
+                    let m = fx::line::take_big(devices::agate::mem_size());
+                    (m.as_mut_ptr(), m.len())
+                });
+                if len < devices::agate::mem_size() {
+                    return false; // no memory left
+                }
+                // Safety: as for Geode, the block is this slot's alone.
+                Slot::Agate(Agate::with_memory(unsafe { core::slice::from_raw_parts_mut(ptr, len) }, self.sample_rate))
             }
         };
         if let Some(d) = s.device() {
@@ -625,11 +649,19 @@ pub extern "C" fn fwm_mix(slot: u32, param: u32, value: f32) {
 
 /// A master setting: param 0 level (0..1, 0.8 = 0 dB), 1 the clipper and limiter, 2 the band's low end
 /// (kick ducking, one bass owning the lows, mono under 120 Hz); both 1 on (the default), 0 off.
+/// 3 the clipper on/off, 4 dB into it (0..12), 5 the limiter on/off, 6 its ceiling in dBTP (-24..-1).
 #[no_mangle]
 pub extern "C" fn fwm_master(param: u32, value: f32) {
     if let Some(r) = rack() {
         if param == mixer::MASTER_GLUE {
             r.glue.on = value >= 0.5;
+        }
+        match param {
+            3 => r.glue.clip = value >= 0.5,
+            4 => r.glue.set_drive(value),
+            5 => r.glue.limit = value >= 0.5,
+            6 => r.glue.set_ceiling(value),
+            _ => {}
         }
         if param == mixer::MASTER_LOWEND {
             r.lowend.on = value >= 0.5;
@@ -639,12 +671,16 @@ pub extern "C" fn fwm_master(param: u32, value: f32) {
     }
 }
 
-/// Peak levels since the last call, `(MAX_SLOTS + 1) * 2` floats: [slot0 L, slot0 R, …, master L, master R].
+/// Peak levels since the last call, `(MAX_SLOTS + 1) * 2` floats: [slot0 L, slot0 R, …, master L, master R],
+/// then what the clipper and the limiter left of the loudest peak since then (1 = they did nothing).
 #[no_mangle]
 pub extern "C" fn fwm_meters() -> *const f32 {
     match rack() {
         Some(r) => {
             r.mixer.take_meters(&mut r.meters);
+            let n = (MAX_SLOTS + 1) * 2;
+            r.meters[n] = core::mem::replace(&mut r.glue.min_clip, 1.0);
+            r.meters[n + 1] = core::mem::replace(&mut r.glue.min_gain, 1.0);
             r.meters.as_ptr()
         }
         None => core::ptr::null(),
@@ -653,7 +689,7 @@ pub extern "C" fn fwm_meters() -> *const f32 {
 
 #[no_mangle]
 pub extern "C" fn fwm_meters_len() -> u32 {
-    ((MAX_SLOTS + 1) * 2) as u32
+    ((MAX_SLOTS + 1) * 2 + 2) as u32
 }
 
 // ---- master effects ----
@@ -782,6 +818,38 @@ pub extern "C" fn fwm_viz_len(slot: u32) -> u32 {
 pub extern "C" fn fwm_command(slot: u32, cmd: u32, value: f32) {
     if let Some(d) = rack().and_then(|r| r.device(slot as usize)) {
         d.command(cmd, value);
+    }
+}
+
+// ---- drawn waves (Agate) ----
+
+/// Where to write one cycle (`fwm_wave_len` points) before `fwm_wave_set`.
+#[no_mangle]
+pub extern "C" fn fwm_wave_ptr() -> *mut f32 {
+    rack().map_or(core::ptr::null_mut(), |r| r.wave_in.as_mut_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn fwm_wave_len() -> u32 {
+    dsp::wavetable::N as u32
+}
+
+/// The cycle at `fwm_wave_ptr` is layer `layer` of a device's wavetable `table`.
+#[no_mangle]
+pub extern "C" fn fwm_wave_set(slot: u32, table: u32, layer: u32) {
+    if let Some(r) = rack() {
+        let w = r.wave_in;
+        if let Some(d) = r.device(slot as usize) {
+            d.set_wave(table as usize, layer as usize, &w);
+        }
+    }
+}
+
+/// How many layers a wavetable has.
+#[no_mangle]
+pub extern "C" fn fwm_wave_layers(slot: u32, table: u32, n: u32) {
+    if let Some(d) = rack().and_then(|r| r.device(slot as usize)) {
+        d.set_layers(table as usize, n as usize);
     }
 }
 

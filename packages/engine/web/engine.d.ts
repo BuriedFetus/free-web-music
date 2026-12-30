@@ -1,4 +1,4 @@
-export type DeviceId = 'basalt' | 'flint' | 'garnet' | 'opal' | 'quartz' | 'geode' | 'vabeer' | 'snap' | 'vitriol';
+export type DeviceId = 'basalt' | 'flint' | 'garnet' | 'opal' | 'quartz' | 'geode' | 'vabeer' | 'snap' | 'vitriol' | 'agate';
 /** lfo / amp / filt: the classic three; e1–e3 / l1–l3: VA_BEER's boxes (three envelopes, three LFOs). */
 export type ModSourceId = 'lfo' | 'amp' | 'filt' | 'e1' | 'e2' | 'e3' | 'l1' | 'l2' | 'l3';
 
@@ -32,6 +32,8 @@ export interface DeviceManifest {
   description: string;
   params: ParamSpec[];
   modSources: ModSourceSpec[];
+  /** Instruments with drawn waves (Agate): each wavetable's layers, as @fwm/studio's model/waves.ts writes them. */
+  waves?: Record<string, string[]>;
 }
 
 export interface EngineTick {
@@ -42,7 +44,7 @@ export interface EngineTick {
   /** viz: a device's numbers for its panel's pictures (Geode: see devices/geode.json notes.viz). */
   devices: Record<number, { eff: Float32Array; mods: [number, number, number]; step: number; viz?: Float32Array }>;
   /** row: id of the song row playing (song mode), rowPos: steps since that row started. */
-  /** Peak |sample| since the last tick: [slot0 L, slot0 R, slot1 L, …, master L (index 32), master R]. */
+  /** Peak |sample| since the last tick: [slot0 L, slot0 R, slot1 L, …, master L (index 32), master R, clipper, limiter (MASTER_REDUCTION)]. */
   meters: Float32Array;
   /** Per step of a slot's chain since the last tick: [the level its sidechain or compressor heard, its lowest gain]; only while watched (watchFx). */
   fx?: { slot: number; seen: Float32Array };
@@ -97,7 +99,7 @@ export interface Engine {
   allOff(slot: number): void;
   /** Mixer strip: level 0..1 (0.8 = 0 dB), pan -1..1, mute, sendA / sendB 0..1. Gains glide. */
   setMix(slot: number, settings: Partial<{ level: number; pan: number; mute: boolean | number; sendA: number; sendB: number }>): void;
-  setMaster(settings: { level?: number; glue?: boolean; lowend?: boolean }): void;
+  setMaster(settings: { level?: number; glue?: boolean; lowend?: boolean; clip?: boolean; drive?: number; limit?: boolean; ceiling?: number }): void;
   /** Master effects settings ('reverb.size', 'delay.time' in seconds, 'lofi.on'…, see FX_PARAMS). */
   setFx(settings: Partial<Record<FxParam, number | boolean>>): void;
   /** Chain order; effects left out are not in the chain. */
@@ -133,6 +135,9 @@ export interface Engine {
   position(): number | null;
   /** Geode: load a tape (at this context's sample rate; `r` optional). Resolves false if it did not fit. */
   setSample(slot: number, l: Float32Array, r?: Float32Array | null): Promise<boolean>;
+  /** Agate: one cycle (1024 points, -1..1) for a layer of wavetable `table` (0 A, 1 B); it fades in. And how many layers there are. */
+  setWave(slot: number, table: number, layer: number, wave: Float32Array): void;
+  setLayers(slot: number, table: number, n: number): void;
   /** A device action that is not a param (Geode: 1 play the tape (value 1) / stop, 2 seek, 3 clear the tape). */
   command(slot: number, cmd: number, value?: number): void;
   /** Recording tap: a slot's sound after its fader, in pieces; returns stop() (the last piece has end = true). */
@@ -157,6 +162,8 @@ export const FX_IDS: Record<FxId, number>;
 export const FX_PARAMS: Record<FxParam, number>;
 export const MIX: Record<'level' | 'pan' | 'mute' | 'sendA' | 'sendB', number>;
 export const MASTER_METER: number;
+/** `tick.meters`: what the clipper left of the loudest peak (1 = nothing done); the limiter's is the next one. */
+export const MASTER_REDUCTION: number;
 export const MASTER_SLOT: number;
 
 export function createEngine(options?: {

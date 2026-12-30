@@ -134,4 +134,19 @@
   --dev-vitriol-panel: rgba(7,4,10,.92);/* the dock and the small settings */
   --dev-vitriol-edge: #33234a;    /* their edges */
   --dev-vitriol-hi: #20152e;      /* a switch that is on */
+  --dev-agate-case: #161a18;      /* Agate: between the screens */
+  --dev-agate-bg: #060a08;        /* the screens */
+  --dev-agate-edge: #38403c;      /* their edges */
+  --dev-agate-ink: #b9d8c6;       /* grid, icons */
+  --dev-agate-a: #5df0a8;         /* wavetable A, its first layer … */
+  --dev-agate-a2: #d6f06a;        /* … its last */
+  --dev-agate-b: #ffb84a;         /* wavetable B, its first layer … */
+  --dev-agate-b2: #ff7d6b;        /* … its last */
+  --dev-agate-live: #fffbe8;      /* the wave you hear, what is being moved */
+  --dev-agate-lfo1: #6ecbff;      /* LFO 1 */
+  --dev-agate-lfo2: #c9a6ff;      /* LFO 2 */
+  --dev-agate-lfo3: #ff9ad0;      /* LFO 3 */
+  --dev-agate-env3: #f4f1c4;      /* the MOD ENV */
+  --dev-agate-btn: #2b322f;       /* small buttons */
+  --dev-agate-btnink: #d8e4dc;    /* what is on them */
 }

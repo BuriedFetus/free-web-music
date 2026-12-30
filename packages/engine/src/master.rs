@@ -9,6 +9,10 @@
 //!    held at its minimum over the look-ahead window, a release glide, then a moving average as long as
 //!    the window (Giannoulis, Massberg & Reiss's smooth branching-free design; FabFilter Pro-L style).
 //!
+//! The Mixer's Master strip sets both: how hard the mix is pushed into the clipper (`drive`), and how loud the
+//! limiter lets it get (`ceiling`, never above −1 dBTP); each can be switched off. The time through the stage
+//! stays the same either way, so switching never clicks or shifts the song.
+//!
 //! 0. (with the low-end switch) Mono under 120 Hz: the side signal goes through a 2-pole high-pass.
 //!
 //! Latency: 31.5 + 31.5 samples (clipper's filters) + the look-ahead. Everything is fixed-size: no allocation.
@@ -29,7 +33,11 @@ const HOLD: usize = LA + TP_TAPS;
 const DELAY: usize = HOLD - 1;
 /// Ceiling: −1 dBTP, aimed a little lower (−1.3 dB) for the small overshoot of a moving gain.
 pub const CEILING_DB: f32 = -1.0;
-const AIM: f32 = 0.8610; // 10^(−1.3 / 20)
+const UNDER_DB: f32 = 0.3;
+/// The lowest ceiling the limiter can be set to.
+pub const CEILING_MIN_DB: f32 = -24.0;
+/// The most the clipper can be pushed.
+pub const DRIVE_MAX_DB: f32 = 12.0;
 /// The clipper's knee: linear below, tanh-rounded above, never past 1.
 const KNEE: f32 = 0.7079; // −3 dBFS
 
@@ -74,6 +82,22 @@ pub struct Glue {
     rel: f32,
     /// Lowest gain since the meters were last read (1 = no limiting).
     pub min_gain: f32,
+    /// The same for the clipper: what is left of the peak it rounded the most.
+    pub min_clip: f32,
+    /// The clipper and the limiter, each on or off (`on` switches the whole stage).
+    pub clip: bool,
+    pub limit: bool,
+    /// Gain into the clipper, and the limiter's aim (linear): where they go, and where they are now.
+    drive: (f32, f32),
+    aim: (f32, f32),
+    /// How much of the clipper is in (0..1, glides).
+    clip_in: f32,
+    glide: f32,
+}
+
+#[inline]
+fn lin(db: f32) -> f32 {
+    libm::powf(10.0, db / 20.0)
 }
 
 impl Glue {
@@ -111,7 +135,22 @@ impl Glue {
             held: 1.0,
             rel: one_pole_coef(0.12, sample_rate),
             min_gain: 1.0,
+            min_clip: 1.0,
+            clip: true,
+            limit: true,
+            drive: (1.0, 1.0),
+            aim: (lin(CEILING_DB - UNDER_DB), lin(CEILING_DB - UNDER_DB)),
+            clip_in: 1.0,
+            glide: one_pole_coef(0.01, sample_rate),
         }
+    }
+    /// How hard the mix goes into the clipper, dB (0 = as it is).
+    pub fn set_drive(&mut self, db: f32) {
+        self.drive.0 = lin(if db.is_finite() { db.clamp(0.0, DRIVE_MAX_DB) } else { 0.0 });
+    }
+    /// The loudest true peak the limiter lets out, dB.
+    pub fn set_ceiling(&mut self, db: f32) {
+        self.aim.0 = lin(if db.is_finite() { db.clamp(CEILING_MIN_DB, CEILING_DB) } else { CEILING_DB } - UNDER_DB);
     }
 
     #[inline(always)]
@@ -149,15 +188,27 @@ impl Glue {
         if !self.on {
             return;
         }
-        let mut lo = self.min_gain;
+        let (mut lo, mut lo_clip) = (self.min_gain, self.min_clip);
+        let clip_to = self.clip as u8 as f32;
         for (l, r) in left.iter_mut().zip(right.iter_mut()) {
             // 1. the clipper at 2×
-            let mut x = [*l, *r];
+            self.drive.1 += (if self.clip { self.drive.0 } else { 1.0 } - self.drive.1) * self.glide;
+            self.aim.1 += (self.aim.0 - self.aim.1) * self.glide;
+            self.clip_in += (clip_to - self.clip_in) * self.glide;
+            let (dr, ci, aim) = (self.drive.1, self.clip_in, self.aim.1);
+            let mut round = |v: f32| {
+                let y = soft_clip(v);
+                if v.abs() > KNEE && ci > 0.5 {
+                    lo_clip = lo_clip.min(y / v);
+                }
+                v + (y - v) * ci
+            };
+            let mut x = [*l * dr, *r * dr];
             for s in 0..2 {
                 // the decimator takes the last odd sample with this even one: a whole-sample delay (63), not 62.5
                 let (a, b) = self.up[s].process(x[s]);
-                x[s] = self.down[s].process(self.odd[s], soft_clip(a));
-                self.odd[s] = soft_clip(b);
+                x[s] = self.down[s].process(self.odd[s], round(a));
+                self.odd[s] = round(b);
             }
             // 2. the detector: newest sample at the end of the history
             let mut pk = 0.0f32;
@@ -166,7 +217,7 @@ impl Glue {
                 self.hist[s][TP_TAPS - 1] = x[s];
                 pk = pk.max(self.true_peak(s)).max(x[s].abs());
             }
-            let need = if pk > AIM { AIM / pk } else { 1.0 };
+            let need = if self.limit && pk > aim { aim / pk } else { 1.0 };
             // hold the minimum over the window, glide back up slowly, average over the look-ahead
             let i = self.pos;
             self.req[i % HOLD] = need;
@@ -194,5 +245,6 @@ impl Glue {
             }
         }
         self.min_gain = lo;
+        self.min_clip = lo_clip;
     }
 }

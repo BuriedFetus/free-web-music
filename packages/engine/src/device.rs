@@ -69,6 +69,10 @@ pub trait Device {
     fn viz_len(&self) -> usize {
         0
     }
+    /// A drawn wave: one cycle (`dsp::wavetable::N` points) for a layer of one of its wavetables (Agate: 0 A, 1 B).
+    fn set_wave(&mut self, _table: usize, _layer: usize, _wave: &[f32]) {}
+    /// How many layers a wavetable has.
+    fn set_layers(&mut self, _table: usize, _n: usize) {}
     /// A device-specific action that is not a param (Geode: play the tape, seek, clear).
     fn command(&mut self, _cmd: u32, _value: f32) {}
 }

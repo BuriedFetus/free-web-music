@@ -675,3 +675,66 @@ Presets (Program Change): 0 Toad juice · 1 Midnight squelch · 2 Rubber belly �
 | 31 | 27 | `l2y` | LFO 2 tempo | lfo2 | 32 = Hz, 96 = Sync | 32 |
 | 33 | 28 | `l2d` | LFO 2 length | lfo2 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 72 |
 | 34 | 29 | `l2m` | LFO 2 trigger | lfo2 | 32 = Free run, 96 = Each note | 32 |
+
+### 9. Agate (`agate`)
+
+55 parameters. 
+Presets (Program Change): 0 Dusk · 1 Choir · 2 Terminal · 3 Glass bells · 4 Growl · 5 Glacier · 6 Worn tape keys · 7 Sync lead · 8 Rust bass · 9 Radio dust · 10 Half-speed strings · 11 Pebble pluck · 12 Slow gate · 13 Blank page
+
+| CC | NRPN | id | Name | Section | Values | Default CC |
+|---|---|---|---|---|---|---|
+| 2 | 0 | `on1` | A: on | a | 32 = Off, 96 = On | 96 |
+| 4 | 1 | `scan1` | A: scan | a | 0 to 1 % | 58 |
+| 8 | 2 | `pit1` | A: pitch | a | -24 to 24 st | 64 |
+| 9 | 3 | `wk1` | A: warp kind | a | 16 = Bend, 48 = Fold, 80 = Hard sync, 112 = Crush | 16 |
+| 12 | 4 | `wa1` | A: warp | a | 0 to 1 % | 0 |
+| 13 | 5 | `vo1` | A: voices | a | 16 = 1, 48 = 3, 80 = 5, 112 = 7 | 48 |
+| 14 | 6 | `det1` | A: detune | a | 0 to 1 % | 38 |
+| 15 | 7 | `dr1` | A: drift | a | 0 to 1 % | 45 |
+| 16 | 8 | `ft1` | A: filter kind | a | 21 = Low-pass, 64 = Band-pass, 106 = High-pass | 21 |
+| 74 | 9 | `cut1` | A: cutoff | a | 40 to 20000 Hz (exp) | 77 |
+| 71 | 10 | `res1` | A: resonance | a | 0 to 1 % | 13 |
+| 17 | 11 | `lev1` | A: level | a | 0 to 1 % | 96 |
+| 18 | 12 | `pan1` | A: pan | a | -1 to 1 % | 64 |
+| 73 | 13 | `aA` | ADSR A: attack | a | 0.001 to 120 s (exp) | 77 |
+| 75 | 14 | `aD` | ADSR A: decay | a | 0.001 to 120 s (exp) | 83 |
+| 79 | 15 | `aS` | ADSR A: sustain | a | 0 to 1 % | 102 |
+| 72 | 16 | `aR` | ADSR A: release | a | 0.001 to 120 s (exp) | 87 |
+| 19 | 17 | `on2` | B: on | b | 32 = Off, 96 = On | 96 |
+| 20 | 18 | `scan2` | B: scan | b | 0 to 1 % | 26 |
+| 21 | 19 | `pit2` | B: pitch | b | -24 to 24 st | 96 |
+| 22 | 20 | `wk2` | B: warp kind | b | 16 = Bend, 48 = Fold, 80 = Hard sync, 112 = Crush | 16 |
+| 23 | 21 | `wa2` | B: warp | b | 0 to 1 % | 0 |
+| 24 | 22 | `vo2` | B: voices | b | 16 = 1, 48 = 3, 80 = 5, 112 = 7 | 48 |
+| 25 | 23 | `det2` | B: detune | b | 0 to 1 % | 38 |
+| 26 | 24 | `dr2` | B: drift | b | 0 to 1 % | 45 |
+| 27 | 25 | `ft2` | B: filter kind | b | 21 = Low-pass, 64 = Band-pass, 106 = High-pass | 21 |
+| 28 | 26 | `cut2` | B: cutoff | b | 40 to 20000 Hz (exp) | 96 |
+| 29 | 27 | `res2` | B: resonance | b | 0 to 1 % | 13 |
+| 30 | 28 | `lev2` | B: level | b | 0 to 1 % | 64 |
+| 31 | 29 | `pan2` | B: pan | b | -1 to 1 % | 64 |
+| 33 | 30 | `bA` | ADSR B: attack | b | 0.001 to 120 s (exp) | 87 |
+| 34 | 31 | `bD` | ADSR B: decay | b | 0.001 to 120 s (exp) | 90 |
+| 35 | 32 | `bS` | ADSR B: sustain | b | 0 to 1 % | 89 |
+| 36 | 33 | `bR` | ADSR B: release | b | 0.001 to 120 s (exp) | 93 |
+| 37 | 34 | `l1w` | LFO 1 shape | lfo1 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
+| 39 | 35 | `l1r` | LFO 1 speed | lfo1 | 0.005 to 20 Hz (exp) | 31 |
+| 40 | 36 | `l1m` | LFO 1 trigger | lfo1 | 32 = Each note, 96 = Free run | 96 |
+| 41 | 37 | `l1y` | LFO 1 tempo | lfo1 | 32 = Hz, 96 = Sync | 32 |
+| 42 | 38 | `l1d` | LFO 1 length | lfo1 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 40 |
+| 43 | 39 | `l2w` | LFO 2 shape | lfo2 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 38 |
+| 44 | 40 | `l2r` | LFO 2 speed | lfo2 | 0.005 to 20 Hz (exp) | 22 |
+| 45 | 41 | `l2m` | LFO 2 trigger | lfo2 | 32 = Each note, 96 = Free run | 96 |
+| 46 | 42 | `l2y` | LFO 2 tempo | lfo2 | 32 = Hz, 96 = Sync | 32 |
+| 47 | 43 | `l2d` | LFO 2 length | lfo2 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 40 |
+| 48 | 44 | `l3w` | LFO 3 shape | lfo3 | 12 = Sine, 38 = Triangle, 64 = Saw, 89 = Square, 115 = Random | 12 |
+| 49 | 45 | `l3r` | LFO 3 speed | lfo3 | 0.005 to 20 Hz (exp) | 38 |
+| 50 | 46 | `l3m` | LFO 3 trigger | lfo3 | 32 = Each note, 96 = Free run | 96 |
+| 51 | 47 | `l3y` | LFO 3 tempo | lfo3 | 32 = Hz, 96 = Sync | 32 |
+| 52 | 48 | `l3d` | LFO 3 length | lfo3 | 8 = 4 bars, 24 = 2 bars, 40 = 1 bar, 56 = 1/2, 72 = 1/4, 88 = 1/8, 104 = 1/8 T, 120 = 1/16 | 40 |
+| 53 | 49 | `mA` | MOD ENV: attack | modenv | 0.001 to 120 s (exp) | 68 |
+| 54 | 50 | `mD` | MOD ENV: decay | modenv | 0.001 to 120 s (exp) | 83 |
+| 55 | 51 | `mS` | MOD ENV: sustain | modenv | 0 to 1 % | 51 |
+| 56 | 52 | `mR` | MOD ENV: release | modenv | 0.001 to 120 s (exp) | 75 |
+| 57 | 53 | `mm` | MOD ENV trigger | modenv | 32 = Each note, 96 = Free run | 32 |
+| 58 | 54 | `my` | MOD ENV tempo | modenv | 32 = Seconds, 96 = Sync | 32 |
