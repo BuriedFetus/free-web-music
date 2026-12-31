@@ -24,12 +24,16 @@ under way. `main` has everything up to PR #50, and no pull request is open:
   `docs/VITRIOL.md`. SNAP and Vitriol share pens (`primitives/pens.ts`), pop-up place (`useBeside.ts`) and LFO (`dsp/song_lfo.rs`).
 - **Trigger and Tempo** (#50): every envelope and LFO asks the same two questions in the same words (UI rule 10).
 
-**In progress: effects** (branch `effects`): every instrument has its own chain, and Sidechain is an effect (`PLAN.md` → Effects &
-routing, `FEATURES.md`). Built: chains, Sidechain (from one drum pad too, with a live picture), Filter with high-pass, Lo-fi, the new Effects panel; old Duck
-songs convert. On the Raspberry Pi an effect costs 0.05 % (Sidechain) to 0.8 % (Lo-fi) of the time budget (native; the browser is about twice that). Not judged by ear yet.
+**In progress: effects** (`PLAN.md` → Effects & routing, `FEATURES.md`). Neither is judged by ear yet.
+- #51 (draft, branch `effects`): a chain on every instrument, Sidechain as an effect with a live picture, Filter with high-pass, the new
+  Effects panel; old Duck songs convert.
+- Branch `compressor`, on top of it: the Compressor. Volume match: within 3 dB of the plain sound on seven instruments, with each
+  character's starting settings.
+- Cost on the Raspberry Pi, of the time budget (native; the browser is about twice that): Sidechain 0.05 %, Filter 0.4 %, Compressor 0.6 %,
+  Lo-fi 0.8 %.
 
 ## Next
-1. Effects: sound research, then Compressor, EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
+1. Effects: sound research, then EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
 2. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
 3. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
 

@@ -4,11 +4,12 @@
 // Whose effects: the selected instrument's, or Master's (its strip in the Mixer, or the instrument icon in the panel's corner).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { MASTER_SLOT } from '@fwm/engine';
 import type { Peer } from '../../collab/presence';
 import { deviceEntry } from '../../devices/registry';
 import { DRUM_TYPES } from '../../devices/flint/kits';
 import {
-  DELAY_DIVS, delayToneHz, fmtHz, fmtTime, FX_FOR_MASTER, FX_FOR_TRACK, FX_NAMES, fxDefault, fxKind, LOFI_KEYS, lofiAgeHz, lowpassHz, lowpassQ, MASTER, parseFrom,
+  COMP_CHARACTERS, compCharacter, CP_KNEE, cpAttackS, cpGainDb, cpRatio, DELAY_DIVS, delayToneHz, fmtHz, fmtTime, FX_FOR_MASTER, FX_FOR_TRACK, FX_NAMES, fxDefault, fxKind, LOFI_KEYS, lofiAgeHz, lowpassHz, lowpassQ, MASTER, parseFrom,
   RELEASE_LENGTHS, reverbSeconds, reverbToneHz, scAmountDb, scAttackS, scReleaseS, scThresholdDb, type FxId, type FxKind, type LofiKey,
 } from '../../model/fx';
 import { BAR, PAD_NOTE, PADS, type Project } from '../../model/project';
@@ -16,7 +17,7 @@ import { usePrimitives } from '../../theme/Theme';
 import { useStudio, type Workspace } from '../context';
 import { Icon, type IconId } from '../icons';
 import { toPresence } from './common';
-import { dipText, gainY, levelY as y, PIC_H as H, PIC_W as W, SidechainLive } from './SidechainLive';
+import { dipText, gainY, levelY as y, PIC_H as H, PIC_W as W, LivePic } from './LivePic';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const LOFI_LABELS: Record<LofiKey, string> = { wow: 'Wow', flutter: 'Flutter', saturation: 'Saturation', age: 'Age', noise: 'Noise', crackle: 'Crackle', mix: 'Mix' };
@@ -26,8 +27,9 @@ const SUB: Record<FxKind, string> = {
   lofi: 'Tape and vinyl',
   lowpass: 'Cuts the highs or the lows',
   sidechain: 'Dips each time another sound plays: the pump',
+  compressor: 'Turns the loud parts down, so the sound sits closer together',
 };
-export const FX_ICON: Record<FxKind, IconId> = { reverb: 'fxReverb', delay: 'fxDelay', lofi: 'fxLofi', lowpass: 'fxFilter', sidechain: 'fxSidechain' };
+export const FX_ICON: Record<FxKind, IconId> = { reverb: 'fxReverb', delay: 'fxDelay', lofi: 'fxLofi', lowpass: 'fxFilter', sidechain: 'fxSidechain', compressor: 'fxCompressor' };
 /** Whose effects are shown: the selected instrument's; Master's once its strip was picked, until another instrument is. */
 export const fxOwner = (ws: Workspace) => (!ws.track || ws.fxMaster === ws.track ? MASTER : ws.track);
 export const ownerName = (project: Project, owner: string) => (owner === MASTER ? 'Master' : project.track(owner)?.name ?? '');
@@ -180,7 +182,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
               onClick={(e) => setMenu({ at: e.currentTarget, what: 'to', id })}>{ownerName(project, owner)} ▾</button>
           </div>
           <Pic kind={kind} get={(s) => num(id + s.slice(kind.length))} hits={hitsOf(project, String(get(id + '.from')), ws.row)} bpm={project.bpm} sync={sync}
-            live={<SidechainLive slot={slotOf(owner) ?? undefined} step={chain.indexOf(id)} threshold={scThresholdDb(num(id + '.threshold'))} />} />
+            live={<LivePic slot={slotOf(owner) ?? undefined} step={chain.indexOf(id)} threshold={scThresholdDb(num(id + '.threshold'))} />} />
           {seg('Tempo', [['Seconds', !sync, () => set(id + '.sync', false)], ['Sync', sync, () => set(id + '.sync', true)]], true)}
           <div className="fwm-fxu__knobs">
             {knob(id + '.threshold', 'Threshold', (v) => `${Math.round(scThresholdDb(v))} dB`)}
@@ -190,6 +192,26 @@ export function FxRack({ peers }: { peers: Peer[] }) {
               <P.Knob key={k} label="Release" value={len / last} defaultValue={Number(fxDefault(k)) / last} format={(v) => RELEASE_LENGTHS[Math.round(v * last)][0]}
                 onChange={(v) => set(k, Math.round(v * last))} presence={who(k)} onGestureStart={() => touch(k)} onGestureEnd={() => touch(null)} />
             ) : knob(id + '.release', 'Release', (v) => fmtTime(scReleaseS(v)))}
+          </div>
+        </>
+      );
+    }
+    if (kind === 'compressor') {
+      const c = compCharacter(get(id + '.character'));
+      const k = (s: string) => `${id}.${c}.${s}`;
+      const tips = { punch: 'Fast and firm, with some grit: drums, acid', smooth: 'Gentle, and slow to let go of long notes: bass, pads', glue: 'Clean, minds the deep lows less: drum kits, the whole mix' };
+      return (
+        <>
+          <Pic kind="compressor" get={(s) => num(k(s.slice(kind.length + 1)))} knee={CP_KNEE[c]}
+            live={<LivePic own slot={owner === MASTER ? MASTER_SLOT : slotOf(owner) ?? undefined} step={chain.indexOf(id)} threshold={scThresholdDb(num(k('threshold')))} />} />
+          {seg('Character', COMP_CHARACTERS.map((x): [string, boolean, () => void, string] => [x[0].toUpperCase() + x.slice(1), x === c, () => set(id + '.character', x), `${tips[x]} (keeps its own settings)`]))}
+          <div className="fwm-fxu__knobs">
+            {knob(k('threshold'), 'Threshold', (v) => `${Math.round(scThresholdDb(v))} dB`)}
+            {knob(k('ratio'), 'Ratio', (v) => `${cpRatio(v).toFixed(cpRatio(v) < 9.95 ? 1 : 0)}:1`)}
+            {knob(k('attack'), 'Attack', (v) => fmtTime(cpAttackS(v)))}
+            {knob(k('release'), 'Release', (v) => fmtTime(scReleaseS(v)))}
+            {knob(k('mix'), 'Mix', pct)}
+            {knob(k('gain'), 'Gain', (v) => `${cpGainDb(v) > 0.05 ? '+' : ''}${cpGainDb(v).toFixed(1)} dB`)}
           </div>
         </>
       );
@@ -290,7 +312,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     if (menu.what === 'add')
       return kinds.map((k) => (
         <button key={k} type="button" aria-label={`Add ${FX_NAMES[k]}`} data-tip={FX_NAMES[k]} data-tip-more={SUB[k]}
-          onClick={pick(() => project.addFx(owner, k, k === 'sidechain' ? { from: kick() } : {}))}><Icon id={FX_ICON[k]} /><span>{FX_NAMES[k]}</span></button>
+          onClick={pick(() => project.addFx(owner, k, k === 'sidechain' ? { from: kick() } : k === 'compressor' && owner === MASTER ? { character: 'glue' } : {}))}><Icon id={FX_ICON[k]} /><span>{FX_NAMES[k]}</span></button>
       ));
     const tracks = project.tracks();
     if (menu.what === 'to')
@@ -344,7 +366,7 @@ export function FxIcons({ project, owner }: { project: Project; owner: string })
 export const fxNames = (project: Project, owner: string) => project.chain(owner).filter((id) => project.fxGet(owner, id + '.on')).map((id) => FX_NAMES[fxKind(id)]).join(' ➜ ') || 'No effects';
 
 /** A small drawing of what each effect does, from its settings. */
-function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync, live }: { kind: FxKind; get: (k: string) => number; pingpong?: boolean; high?: boolean; hits?: [number, number][]; bpm?: number; sync?: boolean; live?: ReactNode }) { // the box gets W : H below (aspect-ratio), so the drawing is never stretched
+function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync, knee = 6, live }: { kind: FxKind; get: (k: string) => number; pingpong?: boolean; high?: boolean; hits?: [number, number][]; bpm?: number; sync?: boolean; knee?: number; live?: ReactNode }) { // the box gets W : H below (aspect-ratio), so the drawing is never stretched
   let inner = null;
   if (kind === 'sidechain') {
     // one bar: the hits it hears (bars), the threshold (dashes) and how loud the instrument stays (the line)
@@ -372,6 +394,23 @@ function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync, live }: { 
         <path className="fwm-fxpic__dash" d={`M0 ${y(thr)}H${W}`} />
         <path className="fwm-fxpic__line" d={d} />
         <text className="fwm-fxpic__db" x={W - 7} y={H - 8}>{dipText(least)}</text>
+      </>
+    );
+  } else if (kind === 'compressor') {
+    // sound in (across) and out (up), -60 … 0 dB: the dashes are "untouched", the line bends away from them over Threshold
+    const thr = scThresholdDb(get('compressor.threshold')), slope = 1 - 1 / cpRatio(get('compressor.ratio'));
+    const px = (db: number) => ((db + 60) / 60) * W;
+    let d = '';
+    for (let i = -60; i <= 0; i++) {
+      const over = i - thr;
+      const dip = 2 * over <= -knee ? 0 : 2 * over < knee ? (slope * (over + knee / 2) ** 2) / (2 * knee) : slope * over;
+      d += `${d ? 'L' : 'M'}${px(i).toFixed(1)} ${y(i - dip).toFixed(1)}`;
+    }
+    inner = (
+      <>
+        <rect className="fwm-fxpic__fill" x={px(thr)} y={0} width={W - px(thr)} height={H} />
+        <path className="fwm-fxpic__dash" d={`M0 ${y(-60)}L${W} ${y(0)}`} />
+        <path className="fwm-fxpic__line" d={d} />
       </>
     );
   } else if (kind === 'reverb') {

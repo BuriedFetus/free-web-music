@@ -23,7 +23,7 @@
 //   {t:'fx', p, v}                                 master effects setting (numbers: see FX_PARAMS in engine.js)
 //   {t:'chain', ids}                               master chain order (16 + n: added effect in cell n)
 //   {t:'ins', slot, cell, kind} {t:'insp', slot, cell, p, v} {t:'insorder', slot, ids}   added effects (slot 16: Master)
-//   {t:'watchfx', slot}                            an instrument whose sidechains are on screen, -1 none (tick then carries `fx`)
+//   {t:'watchfx', slot}                            whose chain is on screen (16 Master), -1 none (tick then carries `fx`)
 //   {t:'probe', src}                               Scope panel source: -2 off, -1 master, 0.. a slot (tick then carries `probe`)
 //   {t:'chain', ids:[…]}                           effects chain order (0 reverb, 1 delay, 2 lo-fi, 3 low-pass)
 //   {t:'at', at, m}                                 do `m` ('on' | 'off' | 'param') at audio time `at`, to the sample

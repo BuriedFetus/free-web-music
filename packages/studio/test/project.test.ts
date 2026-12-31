@@ -615,4 +615,23 @@ describe('effects on an instrument', () => {
     expect(engineAdded('sidechain', get, 120, () => -1).release).toBeCloseTo(0.5, 6);
     expect(engineAdded('sidechain', get, 60, () => -1).release).toBeCloseTo(1, 6);
   });
+  it('a Compressor goes on instruments and Master, and each character keeps its settings', () => {
+    const { you, mira, bass } = song();
+    const c = you.addFx(bass, 'compressor')!;
+    const real = () => engineAdded('compressor', (k) => mira.fxGet(bass, `${c}.${k}`), 120, () => -1);
+    expect(real()).toMatchObject({ on: 1, character: 0, mix: 1, gain: 0 });
+    expect(real().threshold).toBeCloseTo(-18, 5);
+    expect(real().ratio).toBeCloseTo(4, 5);
+    expect(real().attack).toBeCloseTo(0.005, 6);
+    you.fxSet(bass, c + '.punch.ratio', 1);
+    you.fxSet(bass, c + '.character', 'glue');
+    expect(real().character).toBe(2);
+    expect(real().ratio).toBeCloseTo(2, 5);
+    you.fxSet(bass, c + '.character', 'punch');
+    expect(real().ratio).toBeCloseTo(20, 5);
+    you.fxSet(bass, c + '.character', 'nonsense');
+    expect(mira.fxGet(bass, c + '.character')).toBe('punch');
+    expect(you.moveFx(bass, c, 0, 'master')).toBe(true);
+    expect(mira.fxGet('master', mira.chain('master')[0] + '.punch.ratio')).toBe(1);
+  });
 });

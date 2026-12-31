@@ -1,6 +1,6 @@
 // Effects added to an instrument: the Sidechain (from an instrument or one drum pad), order changes, silence.
 use fwm_engine::events::{Event, Kind};
-use fwm_engine::fx::insert::{param::*, Unit, FILTER, LOFI, SIDECHAIN};
+use fwm_engine::fx::insert::{param::*, Unit, COMPRESSOR, FILTER, LOFI, SIDECHAIN};
 use fwm_engine::mixer::*;
 use fwm_engine::*;
 
@@ -274,4 +274,126 @@ fn its_live_numbers_are_what_it_heard_and_did() {
     go(&mut r, 1500);
     let s = go(&mut r, 5);
     assert!(s[0] < 1e-3 && s[1] > 0.999, "then nothing: {s:?}");
+}
+
+// ---- Compressor ----
+use fwm_engine::fx::comp::{Comp, GLUE, PUNCH, SMOOTH};
+
+/// character, threshold, ratio, attack, release
+fn comp(ch: u8, t: f32, ratio: f32, a: f32, rel: f32) -> Comp {
+    let mut c = Comp::new(FS);
+    for (p, v) in [(CP_CHARACTER, ch as f32), (CP_THRESHOLD, t), (CP_RATIO, ratio), (CP_ATTACK, a), (CP_RELEASE, rel), (CP_MIX, 1.0)] {
+        c.set(p, v);
+    }
+    c
+}
+/// A tone of `level` dBFS for `s` seconds; the dip after each millisecond.
+fn tone(c: &mut Comp, hz: f32, level: f32, s: f32) -> Vec<f32> {
+    let amp = 10f32.powf(level / 20.0);
+    let mut out = vec![];
+    for ms in 0..(s * 1000.0) as usize {
+        let mut l: Vec<f32> = (0..48).map(|i| amp * (std::f32::consts::TAU * hz * (ms * 48 + i) as f32 / FS).sin()).collect();
+        let mut r = l.clone();
+        c.process(&mut l, &mut r);
+        assert!(l.iter().all(|x| x.is_finite() && x.abs() < 8.0));
+        out.push(c.dip);
+    }
+    out
+}
+
+#[test]
+fn compressor_threshold_and_ratio_do_what_they_say() {
+    for ch in [PUNCH, SMOOTH, GLUE] {
+        for (level, ratio, want) in [(-8.0, 4.0, 12.0), (-8.0, 2.0, 8.0), (-40.0, 4.0, 0.0)] {
+            let d = *tone(&mut comp(ch, -24.0, ratio, 0.001, 0.5), 1000.0, level, 2.0).last().unwrap();
+            assert!((d - want).abs() < 0.8, "character {ch}, {level} dB in, {ratio}:1: {d:.1} dB, wanted {want}");
+        }
+    }
+}
+
+#[test]
+fn compressor_attack_and_release_take_their_time() {
+    let mut c = comp(PUNCH, -30.0, 4.0, 0.030, 0.200);
+    let d = tone(&mut c, 2000.0, -6.0, 0.6);
+    let full = d[599];
+    let t = d.iter().position(|x| *x > 0.9 * full).unwrap();
+    assert!((22..=42).contains(&t), "attack 30 ms: {t} ms");
+    let u = tone(&mut c, 2000.0, -90.0, 1.0).iter().position(|x| *x < 0.1 * full).unwrap();
+    assert!((160..=270).contains(&u), "release 200 ms: {u} ms");
+    // Smooth: slower to let go after a long hold than after a short hit
+    let back = |held: f32| {
+        let mut c = comp(SMOOTH, -30.0, 4.0, 0.005, 0.200);
+        let d = *tone(&mut c, 2000.0, -6.0, held).last().unwrap();
+        tone(&mut c, 2000.0, -90.0, 3.0).iter().position(|x| *x < 0.1 * d).unwrap()
+    };
+    let (short, long) = (back(0.05), back(2.0));
+    assert!(long > short * 2, "two speeds: {short} ms after a hit, {long} ms after a hold");
+}
+
+#[test]
+fn compressor_mix_down_is_untouched_and_glue_minds_the_lows_less() {
+    let mut c = comp(PUNCH, -40.0, 8.0, 0.001, 0.1);
+    c.set(CP_MIX, 0.0);
+    tone(&mut c, 500.0, -6.0, 0.2);
+    let x: Vec<f32> = (0..480).map(|i| 0.5 * (i as f32 * 0.07).sin()).collect();
+    let (mut l, mut r) = (x.clone(), x.clone());
+    c.process(&mut l, &mut r);
+    assert!(l.iter().zip(&x).all(|(a, b)| (a - b).abs() < 1e-4));
+    let dip = |ch, hz| *tone(&mut comp(ch, -24.0, 2.0, 0.005, 0.3), hz, -8.0, 1.0).last().unwrap();
+    assert!(dip(GLUE, 45.0) < dip(GLUE, 1000.0) - 2.0, "{:.1} / {:.1}", dip(GLUE, 45.0), dip(GLUE, 1000.0));
+    assert!((dip(PUNCH, 45.0) - dip(PUNCH, 1000.0)).abs() < 1.0);
+}
+
+/// The studio's starting settings (model/fx.ts) on a held chord, on the instrument and on Master: about as loud as
+/// without it, no jump when it is turned on or its character changes, live numbers, silent in silence.
+#[test]
+fn compressor_works_on_instruments_and_master() {
+    for master in [false, true] {
+        let mut out = [0f32; 2];
+        for (k, on) in [false, true].into_iter().enumerate() {
+            let mut r = rack();
+            let set = |r: &mut Rack, p: u32, v: f32| if master { r.fx.added.set(5, p, v) } else { r.inserts[0].cells.set(5, p, v) };
+            if master {
+                r.fx.added.make(5, COMPRESSOR);
+                r.fx.set_chain(&[0, 1, fx::ADDED + 5]);
+            } else {
+                r.inserts[0].cells.make(5, COMPRESSOR);
+                r.inserts[0].order.set(&[5]);
+            }
+            for _ in 0..50 {
+                r.render(128);
+                assert!(r.out_l.iter().all(|x| x.abs() < 1e-5), "no note, no sound");
+            }
+            for n in [48, 55, 60, 64] {
+                r.push(note(0, n, 0.8));
+            }
+            let mut seen = [0f32; 16];
+            let (mut last, mut jump, mut usual) = (0f32, 0f32, 0f32);
+            for b in 0..900 {
+                if b == 300 && on {
+                    set(&mut r, ON, 1.0);
+                }
+                if b == 500 && on {
+                    set(&mut r, CP_CHARACTER, 1.0);
+                }
+                r.render(128);
+                for x in &r.out_l[..128] {
+                    let d = (x - last).abs();
+                    if (300..302).contains(&b) || (500..502).contains(&b) { jump = jump.max(d) } else if b > 100 { usual = usual.max(d) }
+                    last = *x;
+                }
+                if b >= 700 {
+                    out[k] += r.out_l[..128].iter().map(|x| x * x).sum::<f32>();
+                }
+            }
+            assert!(jump < usual * 1.6, "no click: {jump:.4} / {usual:.4}");
+            if master { r.fx.take_seen(&mut seen) } else { r.inserts[0].take_seen(&mut seen) }
+            let s = &seen[if master { 4 } else { 0 }..];
+            if on {
+                assert!(s[0] > 0.1 && s[1] < 0.9, "live numbers (master {master}): {:?}", &s[..2]);
+            }
+        }
+        let d = 0.5 * db(out[1] / out[0]);
+        assert!(d.abs() < 3.0, "about as loud (master {master}): {d:.1} dB");
+    }
 }

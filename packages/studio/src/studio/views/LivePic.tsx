@@ -1,6 +1,6 @@
-// The Sidechain's picture while it works: one bar, drawn as it is played. The sound it listens to (filled, from the engine:
-// its real level), the Threshold (dashes), how loud the instrument stays (the line) and the deepest dip in dB.
-// Nothing playing: nothing here, and the forecast from the pattern under it shows (FxRack's Pic).
+// The Sidechain's and the Compressor's picture while they work: one bar, drawn as it is played. The sound they listen to
+// (filled, from the engine: its real level; a Compressor hears its own instrument, or the mix), the Threshold (dashes), how loud the instrument stays (the line) and the deepest dip in dB.
+// Nothing playing: nothing here, and the still picture under it shows (FxRack's Pic).
 import { useEffect, useRef, useState } from 'react';
 import { useEngine } from '../../engine/EngineProvider';
 import { BAR } from '../../model/project';
@@ -15,8 +15,8 @@ export const dipText = (g: number) => (g > 0.99 ? '0 dB' : `−${Math.round(-20 
 const N = 120; // columns in a bar: about one per tick at 120 BPM
 const toDb = (x: number) => 20 * Math.log10(x + 1e-9);
 
-/** `step`: which effect of the chain it is. `threshold` in dB. */
-export function SidechainLive({ slot, step, threshold }: { slot: number | undefined; step: number; threshold: number }) {
+/** `slot`: whose chain (MASTER_SLOT: Master's). `step`: which effect of it. `threshold` in dB. `own`: it hears the sound it is on. */
+export function LivePic({ slot, step, threshold, own }: { slot: number | undefined; step: number; threshold: number; own?: boolean }) {
   const { engine, status } = useEngine();
   const [live, setLive] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -35,7 +35,7 @@ export function SidechainLive({ slot, step, threshold }: { slot: number | undefi
       const { playing, pos, bpm, time } = m.transport;
       // stopped, but someone plays the drums by hand (a new hit, not the last one fading): the same bar, on its own clock
       if (playing) heard = -Infinity;
-      else if (level > 1e-3 && level > before * 1.2) heard = time;
+      else if (own ? level > 1e-2 : level > 1e-3 && level > before * 1.2) heard = time;
       before = level;
       const show = playing || time - heard < 240 / bpm;
       if (show !== on) {
@@ -59,7 +59,7 @@ export function SidechainLive({ slot, step, threshold }: { slot: number | undefi
       b.at = was = at;
     });
     return () => { stop(); unwatch(); setLive(false); };
-  }, [engine, status, slot]);
+  }, [engine, status, slot, own]);
 
   useEffect(() => {
     const cv = canvas.current;

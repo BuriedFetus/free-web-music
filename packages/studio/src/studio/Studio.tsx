@@ -15,7 +15,7 @@ import { deviceEntry } from '../devices/registry';
 import { EngineProvider, useEngine } from '../engine/EngineProvider';
 import { HeldParams, useDeviceSync } from '../engine/useDeviceSync';
 import { useComputerKeys } from '../hooks/useComputerKeys';
-import { engineAdded, engineFx, fxKind, MASTER, MAX_FX, parseFrom, type FxId } from '../model/fx';
+import { FX_ALL, engineAdded, engineFx, fxKind, MASTER, MAX_FX, parseFrom, type FxId } from '../model/fx';
 import { BAR, MAX_LEN, Project, type TrackInfo } from '../model/project';
 import { ThemeRoot, type StudioTheme } from '../theme/Theme';
 import { browserTapeStorage, fromPcm, resample, type TapeStorage } from '../model/sampleStore';
@@ -747,7 +747,7 @@ class ChainSync {
   /** Returns the order it sent for Master's chain (names and cells); an instrument's is sent here. */
   sync(engine: Engine, project: Project, owner: string, slot: number | 'master', source: (from: string) => number): (string | number)[] {
     const ids = project.chain(owner);
-    const added = ids.filter((id) => slot !== 'master' || id.includes('~'));
+    const added = ids.filter((id) => slot !== 'master' || !(FX_ALL as string[]).includes(id)); // Master's own four are built into the engine
     for (const [id, cell] of [...this.cells]) {
       if (added.includes(id)) continue;
       this.cells.delete(id);

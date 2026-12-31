@@ -23,14 +23,17 @@ export const FX_PARAMS = {
   'lowpass.on': 30, 'lowpass.cutoff': 31, 'lowpass.resonance': 32, 'lowpass.high': 33,
 };
 /** Effects added to an instrument's chain or to Master (fx/insert.rs): kinds, and each kind's settings. A chain has 8 cells. */
-export const ADDED_KINDS = { sidechain: 1, lowpass: 2, lofi: 3 };
+export const ADDED_KINDS = { sidechain: 1, lowpass: 2, lofi: 3, compressor: 4 };
 export const ADDED_PARAMS = {
   // src: a slot, or slot + 16 × (pad + 1) for one drum pad, -1 none; threshold, amount in dB; attack, release in seconds
   sidechain: { on: 0, src: 1, threshold: 2, amount: 3, attack: 4, release: 5 },
   lowpass: { on: 0, cutoff: 1, resonance: 2, high: 3 },
   lofi: { on: 0, wow: 1, flutter: 2, saturation: 3, age: 4, noise: 5, crackle: 6, mix: 7, vinyl: 8 },
+  // character: 0 Punch, 1 Smooth, 2 Glue; threshold, gain in dB; ratio 4 = 4:1; attack, release in seconds
+  compressor: { on: 0, character: 1, threshold: 2, ratio: 3, attack: 4, release: 5, mix: 6, gain: 7 },
 };
-const MASTER_SLOT = 16;
+/** Master's number where a slot is asked for (watchFx, tick.fx). */
+export const MASTER_SLOT = 16;
 /** Peak meter index of the master in `tick.meters` (L; R is the next one). */
 export const MASTER_METER = 32;
 

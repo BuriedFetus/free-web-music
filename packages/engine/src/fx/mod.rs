@@ -7,6 +7,7 @@
 //! in place. An effect not in the chain is skipped.
 
 pub mod delay;
+pub mod comp;
 pub mod insert;
 pub mod line;
 pub mod lofi;
@@ -142,6 +143,13 @@ impl Fx {
             1 => self.delay.update(),
             2 => self.lofi.update(),
             _ => self.lowpass.update(),
+        }
+    }
+
+    /// For the live pictures: `Cells::take_seen` of each step of the chain.
+    pub fn take_seen(&mut self, out: &mut [f32; CELLS * 2]) {
+        for (k, id) in self.order.now().into_iter().enumerate() {
+            (out[k * 2], out[k * 2 + 1]) = self.added.take_seen(id.wrapping_sub(ADDED) as usize);
         }
     }
 

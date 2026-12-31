@@ -714,13 +714,15 @@ pub extern "C" fn fwm_ins_order(slot: u32, a: u32, b: u32) {
     }
 }
 
-/// What the sidechains of an instrument's chain heard and did since the last call: 16 floats, [level, lowest gain] per
-/// step of the chain.
+/// What the sidechains and compressors of a chain (a slot, 16 = Master) heard and did since the last
+/// call: 16 floats, [level, lowest gain] per step of the chain.
 #[no_mangle]
 pub extern "C" fn fwm_ins_seen(slot: u32) -> *const f32 {
     let Some(r) = rack() else { return core::ptr::null() };
-    let Some(c) = r.inserts.get_mut(slot as usize) else { return core::ptr::null() };
-    c.take_seen(&mut r.seen);
+    match r.inserts.get_mut(slot as usize) {
+        Some(c) => c.take_seen(&mut r.seen),
+        None => r.fx.take_seen(&mut r.seen), // 16: Master
+    }
     r.seen.as_ptr()
 }
 
