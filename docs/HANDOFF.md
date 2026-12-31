@@ -35,6 +35,7 @@ under way. `main` has everything up to PR #50, and no pull request is open:
 **Agate** (branch `wavetable`, on top of `compressor`; not pushed): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
 waves are a new shared part of the core (`model/waves.ts`). Same branch: the **clipper and limiter** on the Mixer's Master strip,
 and Agate's face on a CRT (`primitives/tube.ts`; full size draws 30 pictures a second on the Raspberry Pi, 57 without the tube).
+The Mixer shows no effects any more (no icons on the strips, no chain under it at full size): they live in the Effects panel only.
 
 ## Next
 1. Effects: sound research, then EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.

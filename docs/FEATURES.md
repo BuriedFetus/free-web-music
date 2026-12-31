@@ -146,7 +146,7 @@ than one place (see [Duplicates](#duplicates)).
 | Effects: a chain on every instrument and on Master (up to 8) | Effects panel: **+** = add (a menu of tiles), drag a card by its title (or arrow keys on it) = move, onto a strip in the Mixer = give it to that instrument, ⏻ = on / off, × (or Delete) = remove. Whose chain: the selected instrument's, or Master's (its strip, or the instrument icon in the panel's corner) | FxRack.tsx (`fxOwner`) → `project.chain / addFx / moveFx / removeFx / fxSet`; values in `model/fx.ts`; Studio.tsx `ChainSync` → `engine.addFx / setAdded / setInserts` |
 | Compressor: Punch / Smooth / Glue, each with its own Threshold, Ratio, Attack, Release, Mix, Gain | Effects panel → + → **Compressor** (instruments and Master). The volume is matched by itself; Gain is on top of that. Its picture: live while something plays (as Sidechain's), else the curve of sound in against sound out. New: nothing did this | FxRack.tsx → `project.fxSet`; `model/fx.ts` `COMP_*`, `engineAdded` → engine `fx/comp.rs`; `LivePic.tsx` |
 | Reverb, Delay (Master only, fed by the sends), Lo-fi (tape / vinyl), Filter (low-pass / high-pass) | Effects panel | FxRack.tsx → `project.fxSet` |
-| Open an instrument's or Master's effects from the Mixer | The small effect icons on each strip, beside Pan: shows that chain in the Effects panel if one is open, else under the full-size Mixer | MixerView `fxButton`, `onExpand` |
+| Choose whose effects show, from the Mixer | Click a strip's name (or MASTER) with the Effects panel open beside it. The Mixer itself shows no effects (removed 2026-12-30: icons on the strips, the chain under the full-size Mixer) | MixerView `select` |
 | Scope: wave / spectrum, time, hold | Scope bar beside the badge: source, wave / spectrum icons, ❄ Freeze, ⚙ = time across the screen | ScopeView.tsx |
 
 ## Panels (private layout)
@@ -154,7 +154,7 @@ than one place (see [Duplicates](#duplicates)).
 | Action | Where on screen | Code |
 |---|---|---|
 | Choose what a panel shows | Panel header 👁 → tiles with icons, like the ☰ menu (Effects brings the Mixer beside it) | Workspace.tsx `ViewPicker` |
-| Full size / back | **Tab** over the panels, or **double-click the panel's 👁** (every view, no keyboard needed; 2026-11-29); the Mixer's master chain button | Workspace.tsx `max`, `ViewPicker` `onFull` |
+| Full size / back | **Tab** over the panels, or **double-click the panel's 👁** (every view, no keyboard needed; 2026-11-29) | Workspace.tsx `max`, `ViewPicker` `onFull` |
 | Back after a double-click | ← icon in the full-size panel's badge (tooltip "Back to …"), or **Esc** | Workspace.tsx `trail` / `goBack` |
 | Reset the panels | ☰ menu | event `fwm:reset-layout` → Workspace.tsx |
 | The host's own items (harness: who you are, join address, example skins) | ☰ menu → **Session ›** sub-menu (the host names it) | `hostMenu` prop on `<Studio>` → TopBar.tsx |

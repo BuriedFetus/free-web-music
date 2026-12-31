@@ -438,7 +438,7 @@
 /* mixer: a desk of strips; meters are two bars fed by --lvl / --hold (set from the engine, no re-render) */
 .fwm-mixer { height: 100%; overflow: auto; }
 .fwm-mixer__desk { display: flex; gap: 8px; padding: 10px; align-items: stretch; }
-.fwm-mixer:not(.is-expanded) .fwm-mixer__desk { min-height: 100%; }
+.fwm-mixer__desk { min-height: 100%; }
 .fwm-mixer__empty { color: var(--fwm-roll-ink); opacity: .75; margin: auto; font-size: 14px; }
 .fwm-strip { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 6px; border-radius: calc(10px * var(--fwm-round)); background: linear-gradient(160deg, var(--dev-case), var(--dev-case2)); color: var(--dev-silk); }
 .fwm-strip.is-sel { box-shadow: inset 0 0 0 2px var(--fwm-roll-ink); }
@@ -448,19 +448,11 @@
 .fwm-app .fwm-strip__plate--master { background: var(--fwm-roll-ink); color: var(--fwm-roll-deep); box-shadow: none; letter-spacing: .08em; }
 .fwm-strip__fader { display: flex; align-items: flex-start; gap: 4px; }
 /* compact knobs on strips; the master keeps the same row free so all faders line up */
-.fwm-strip__knobs { height: 82px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; align-content: start; row-gap: 2px; width: 100%; }
-.fwm-strip--master .fwm-strip__knobs { display: block; }
-/* Pan, and beside it the strip's effects as small icons */
+.fwm-strip__knobs { height: 82px; display: grid; justify-items: center; align-content: start; width: 100%; }
 .fwm-strip .fwm-strip__knobs .fwm-knob { width: 46px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob svg { width: 34px; height: 34px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob__val { font-size: 13px; height: 12px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob .fwm-silk { font-size: 10px; }
-/* its effects: up to 8 icons; the whole block is the button */
-.fwm-app .fwm-strip__fx { width: 46px; min-height: 60px; padding: 2px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px; border: 0; border-radius: calc(6px * var(--fwm-round)); background: var(--fwm-roll-deep); color: var(--fwm-note); cursor: pointer; }
-.fwm-strip__fx .fwm-i { width: 19px; height: 19px; display: block; }
-.fwm-strip__fx i:nth-child(n + 5) .fwm-i, .fwm-strip__fx:has(i:nth-child(5)) .fwm-i { width: 13px; height: 13px; }
-.fwm-strip__fx i.is-off { opacity: .4; }
-.fwm-strip--master .fwm-strip__fx { width: 80px; margin: 0 auto; }
 .fwm-strip.is-over { box-shadow: inset 0 0 0 3px var(--fwm-ok); }
 .fwm-strip .fwm-knob { width: 90px; }
 .fwm-strip .fwm-knob svg { width: 44px; height: 44px; }
@@ -506,7 +498,6 @@
 .fwm-fxu__on .fwm-i { width: 16px; height: 16px; }
 .fwm-fxview .fwm-fxrack { padding-top: 10px; }
 .fwm-fxflow { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 10px; padding: 2px 2px 10px; }
-.fwm-mixer.is-expanded .fwm-fxflow { max-width: 1160px; }
 .fwm-fxstep { display: flex; align-items: stretch; flex: none; }
 .fwm-arrow { flex: none; display: grid; place-items: center; width: 34px; font-size: 28px; line-height: 1; color: var(--fwm-note); text-shadow: 0 0 calc(8px * var(--fwm-glow)) var(--fwm-note); }
 /* + : add an effect */

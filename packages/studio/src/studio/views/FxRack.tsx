@@ -1,5 +1,5 @@
-// The effects of one instrument, or of Master: its own panel (Effects in the panel menu), and below the Mixer when that is
-// maximised. Drawn the way the sound flows: effect ➜ effect ➜ … then a + to add one. Drag a card by its title to move it
+// The effects of one instrument, or of Master: its own panel (Effects in the panel menu).
+// Drawn the way the sound flows: effect ➜ effect ➜ … then a + to add one. Drag a card by its title to move it
 // (or arrow keys on the title), or onto an instrument in the Mixer to give it to that one. × takes it out. Shared like the rest.
 // Whose effects: the selected instrument's, or Master's (its strip in the Mixer, or the instrument icon in the panel's corner).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
@@ -356,14 +356,6 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     </div>
   );
 }
-
-/** An owner's effects as small icons, on its strip in the Mixer. */
-export function FxIcons({ project, owner }: { project: Project; owner: string }) {
-  const c = project.chain(owner);
-  if (!c.length) return <Icon id="vFx" />;
-  return <>{c.map((id) => <i key={id} className={project.fxGet(owner, id + '.on') ? '' : 'is-off'}><Icon id={FX_ICON[fxKind(id)]} /></i>)}</>;
-}
-export const fxNames = (project: Project, owner: string) => project.chain(owner).filter((id) => project.fxGet(owner, id + '.on')).map((id) => FX_NAMES[fxKind(id)]).join(' ➜ ') || 'No effects';
 
 /** A small drawing of what each effect does, from its settings. */
 function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync, knee = 6, live }: { kind: FxKind; get: (k: string) => number; pingpong?: boolean; high?: boolean; hits?: [number, number][]; bpm?: number; sync?: boolean; knee?: number; live?: ReactNode }) { // the box gets W : H below (aspect-ratio), so the drawing is never stretched

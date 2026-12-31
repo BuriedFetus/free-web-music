@@ -209,7 +209,7 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
             {v === 'seq' && <SeqView peers={peers} />}
             {v === 'roll' && <RollView peers={peers} />}
             {v === 'device' && <DeviceView peers={peers} full={L.max === i} />}
-            {v === 'mixer' && <MixerView peers={peers} expanded={L.max === i} fxOpen={L.max < 0 && L.views.some((x, k) => x === 'fx' && !L.wide?.includes(k ^ 1))} onExpand={() => save({ ...L, max: i })} />}
+            {v === 'mixer' && <MixerView peers={peers} expanded={L.max === i} fxOpen={L.max < 0 && L.views.some((x, k) => x === 'fx' && !L.wide?.includes(k ^ 1))} />}
             {v === 'fx' && <FxView peers={peers} />}
             {v === 'scope' && <ScopeView />}
             {v === 'library' && <LibraryView />}

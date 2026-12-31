@@ -1021,28 +1021,28 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     // C5: well above the low-pass when it is closed (a bass note's sub oscillator would sit right on it)
     for (const st of [0, 4, 8, 12]) p.addNote(id, p.patternList(id)[0].id, { s: st, l: 1, m: 72, v: 0.9 });
     // Effects in the panel menu brings the Mixer beside it
-    const was1 = viewOf(1);
     await setView(1, 'fx');
     await sleep(150);
     ok(viewOf(2) === 'mixer' && !!$('.fwm-fxview .fwm-fxadd') && !$('.fwm-fxview .fwm-fxu'),
       'choosing Effects in a panel shows the selected instrument\'s chain (empty: just the +), with the Mixer beside it');
-    ($('.fwm-strip--master .fwm-strip__fx') as HTMLButtonElement).click();
+    ($('.fwm-strip--master .fwm-strip__plate') as HTMLButtonElement).click();
     await sleep(150);
-    ok(!!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]') && viewOf(2) === 'mixer', "Master's icons in the Mixer show Master's chain beside it");
+    ok(!!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]') && viewOf(2) === 'mixer', "clicking MASTER in the Mixer shows Master's chain beside it");
     // the pictures are drawn for their box, never stretched (round 8: "those are so stretched")
     const pics = [...document.querySelectorAll<SVGSVGElement>('.fwm-fxview .fwm-fxpic svg')];
     const shape = pics.map((s) => { const r = s.parentElement!.getBoundingClientRect(); const v = s.viewBox.baseVal; return r.height > 0 ? (r.width / r.height) / (v.width / v.height) : 0; });
     ok(pics.length === 4 && shape.every((x) => Math.abs(x - 1) < 0.03), `effect pictures keep their drawing's shape (${shape.map((x) => x.toFixed(2)).join(' ')})`);
-    await setView(1, was1);
-    await sleep(100);
-    if (viewOf(2) !== 'mixer') await setView(2, 'mixer');
-    await sleep(150);
-    ($('.fwm-strip--master .fwm-strip__fx') as HTMLButtonElement).click(); // no Effects panel open: the Mixer goes full size
-    await sleep(150);
-    ok(order() === 'reverb,delay,lofi,lowpass', `maximised: the chain shows Reverb ➜ Delay ➜ Lo-fi ➜ Filter (${order()})`);
+    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'mixer', full: true } }));
+    await sleep(400);
+    ok(!!$('.fwm-pane.is-maxed .fwm-strip') && !$('.fwm-pane.is-maxed .fwm-fxrack') && !$('.fwm-strip .fwm-i'), 'the Mixer only mixes: no effects on its strips, none under it at full size');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await sleep(400);
+    ok(!$('.fwm-pane.is-maxed') && order() === 'reverb,delay,lofi,lowpass', `back: the Effects panel's chain shows Reverb ➜ Delay ➜ Lo-fi ➜ Filter (${order()})`);
     ok(document.querySelectorAll('.fwm-fxflow .fwm-arrow').length === 4, 'an arrow between every two effects, and to the +');
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
+    await setView(3, 'seq'); // (the Effects panel took its place)
+    await sleep(150);
     const shapes = document.querySelectorAll('.fwm-cell .fwm-cell__pv .fwm-cell__note').length;
     ok(shapes === 4, `the arrangement cell previews the pattern: one shape per note (${shapes})`);
     btn('Play')!.click();
@@ -1121,7 +1121,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     await dragTo(head('lofi'), sx, sy);
     ok(p.chain(id).length === 1 && p.fxChain.join(',') === 'lowpass,delay,reverb' && order() === 'lofi' && p.fxGet(id, p.chain(id)[0] + '.style') === 'vinyl',
       `drag Lo-fi onto the instrument's strip gives it that effect, settings and all (${p.chain(id)} / ${order()})`);
-    ok(!!$(`.fwm-strip[data-owner="${id}"] .fwm-strip__fx i`) && !$('.fwm-fxghost'), 'its strip shows the effect as an icon');
+    ok(!$('.fwm-fxghost'), 'nothing is left hanging after the drag');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); // the studio's own undo
     await sleep(80);
     ok(p.chain(id).length === 0 && p.fxChain.includes('lofi'), 'one undo gives it back to Master');
@@ -1145,7 +1145,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     p.setSeq(flint, { mute: true });
     p.setMix(flint, { level: 0 });
     await sleep(200);
-    ($(`.fwm-strip[data-owner="${pad}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+    ($(`.fwm-strip[data-owner="${pad}"] .fwm-strip__plate`) as HTMLButtonElement).click();
     await sleep(100);
     btn('Add an effect')!.click();
     await sleep(80);
@@ -1179,7 +1179,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     // Compressor: on an instrument, then on Master, with its live picture
     const fxu = () => $('.fwm-fxu[data-fx=compressor]');
     for (const [who, strip] of [['an instrument', pad], ['Master', 'master']]) {
-      ($(`.fwm-strip[data-owner="${strip}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+      ($(`.fwm-strip[data-owner="${strip}"] .fwm-strip__plate`) as HTMLButtonElement).click();
       await sleep(120);
       btn('Add an effect')!.click();
       await sleep(80);
@@ -1201,7 +1201,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
       ok(on && heard > 0.01 && least < 0.9, `${who}: it squeezes, live (hears ${heard.toFixed(2)}, ${(-20 * Math.log10(least)).toFixed(1)} dB)`);
       p.removeFx(strip, cp);
     }
-    ($(`.fwm-strip[data-owner="${pad}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+    ($(`.fwm-strip[data-owner="${pad}"] .fwm-strip__plate`) as HTMLButtonElement).click();
     await sleep(120);
     p.fxSet(pad, sc + '.on', true);
     await sleep(80);
