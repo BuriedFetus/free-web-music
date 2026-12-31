@@ -63,7 +63,7 @@ What the user wants:
 ## Effects & routing
 - Effects (**reverb, delay**, chorus, EQ, compressor, distortion…) are devices of kind `effect`, in the same library.
 - Each track: **insert chain** (ordered effect slots) → fader/pan → **sends** to **return buses** (shared reverb/delay) → master.
-- **Effects chain per instrument** (agreed 2026-12-30, built; mock-up `design/kit/effects.html`): add, remove and reorder up to 8 effects on each instrument and on Master (`fx/insert.rs`). **Sidechain is one of them** (from an instrument or one drum pad; threshold, amount, attack, release) and replaced the Mixer strip's Duck. Reverb and Delay stay shared sends on Master. **Compressor** (built 2026-12-30, `fx/comp.rs`): three characters, Punch, Smooth and Glue, on instruments and Master. **Next:** EQ, Distortion, Chorus, Phaser, after sound research.
+- **Effects chain per instrument** (agreed 2026-12-30, built; mock-up `design/kit/effects.html`): shown in the Effects panel only, not in the Mixer (maintainer, 2026-12-30); add, remove and reorder up to 8 effects on each instrument and on Master (`fx/insert.rs`). **Sidechain is one of them** (from an instrument or one drum pad; threshold, amount, attack, release) and replaced the Mixer strip's Duck. Reverb and Delay stay shared sends on Master. **Compressor** (built 2026-12-30, `fx/comp.rs`): three characters, Punch, Smooth and Glue, on instruments and Master. **Next:** EQ, Distortion, Chorus, Phaser, after sound research.
 - **Routing graph** in the project model: any audio out → any audio in (buses, group tracks, sidechain inputs), with cycle prevention. A routing view shows and edits it.
 - Tape/recorder devices later sit anywhere in that graph (one track or master).
 
