@@ -1397,6 +1397,32 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     ok((await peak(700)) > 0.05, 'clicking a chord button strums it');
     ok(dev().querySelectorAll('.fwm-garnet__str.is-ringing').length >= 5, 'the strings it played are ringing');
 
+    // the String scope is Garnet's own sound, not the master
+    {
+      const en = engineRef.current!;
+      const mine = Number(Object.keys(en.last!.devices)[0]);
+      const listen = async (ms: number) => {
+        let own = 0, all = 0;
+        for (const t0 = performance.now(); performance.now() - t0 < ms; await sleep(30)) {
+          const l = en.last!;
+          own = Math.max(own, l.own?.slot === mine ? Math.max(...Array.from(l.own.wave).map(Math.abs)) : 9);
+          all = Math.max(all, ...Array.from(l.scope).map(Math.abs));
+        }
+        return { own, all };
+      };
+      const strummed = await listen(200);
+      ok(strummed.own > 0.01 && strummed.own < 9, `the String scope moves with a strum (${strummed.own.toFixed(3)})`);
+      en.allOff(mine);
+      await until('the strings die away', () => Math.max(...Array.from(en.last!.own?.wave ?? [9]).map(Math.abs)) < 0.002, 15000);
+      en.add(15, 'basalt');
+      en.noteOn(15, 48, 0.9);
+      await sleep(200);
+      const other = await listen(400);
+      ok(other.all > 0.05 && other.own < 0.003, `another instrument plays: the String scope stays flat (master ${other.all.toFixed(3)}, own ${other.own.toFixed(4)})`);
+      en.remove(15);
+      await sleep(200);
+    }
+
     // Rec + Play: a strum is recorded as the chord's notes, a few ms apart
     const pat = p.cell(p.rows()[0].id, id)!;
     const before = p.notes(id, pat).length;

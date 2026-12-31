@@ -189,7 +189,7 @@ export function Basalt({ store, host, slot, computerKeys = true, user = { name: 
     <Shell device="basalt" className={assign ? "is-assigning" : undefined} tokens={tokens as CSSProperties} store={store} host={host} user={user}
       plate={{ name: <>BASAL<i>T</i></>, kind: "Mono bass synth", alone: "Mono bass synthesizer" }}
       preset={{ factory: BASALT_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "preset" }}
-      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={top} />} scopeFirst sendsInFace
+      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} slot={slot} note={top} />} scopeFirst sendsInFace
       keys={
         <div className="fwm-perf">
           <div className="fwm-oct">

@@ -1,9 +1,9 @@
-// Live waveform from the engine, triggered on a rising zero crossing so it stands still.
+// Live waveform of one instrument's own sound (never the master: other instruments don't show here), triggered on a rising zero crossing so it stands still.
 import { useEffect, useRef } from 'react';
 import type { Engine } from '@fwm/engine';
 import { nextGain, peak, trigger, traceY, type TraceFit } from '../primitives/trace';
 
-export function Scope({ engine, note, label = 'Scope' }: { engine: Engine | null; note: number | null; label?: string }) {
+export function Scope({ engine, slot, note, label = 'Scope' }: { engine: Engine | null; slot: number; note: number | null; label?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const noteRef = useRef(note);
   noteRef.current = note;
@@ -12,6 +12,7 @@ export function Scope({ engine, note, label = 'Scope' }: { engine: Engine | null
     const c = canvas.current!;
     const g = c.getContext('2d');
     if (!g) return; // no canvas support (tests, very old browsers)
+    const unwatch = engine?.watchOwn(slot);
     let raf = 0;
     const draw = () => {
       const d = devicePixelRatio || 1;
@@ -32,7 +33,7 @@ export function Scope({ engine, note, label = 'Scope' }: { engine: Engine | null
       g.lineTo(w, h / 2);
       g.stroke();
       g.globalAlpha = 1;
-      const b = engine?.last?.scope;
+      const b = engine?.last?.own?.slot === slot ? engine.last.own.wave : null;
       if (b && w > 0) {
         const fs = engine!.context.sampleRate;
         const hz = 440 * Math.pow(2, ((noteRef.current ?? 36) - 69) / 12);
@@ -56,8 +57,11 @@ export function Scope({ engine, note, label = 'Scope' }: { engine: Engine | null
       raf = requestAnimationFrame(draw);
     };
     raf = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(raf);
-  }, [engine]);
+    return () => {
+      cancelAnimationFrame(raf);
+      unwatch?.();
+    };
+  }, [engine, slot]);
 
   return (
     <div className="fwm-lcd fwm-lcd--scope">

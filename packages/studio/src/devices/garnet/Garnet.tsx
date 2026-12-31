@@ -207,7 +207,7 @@ export function Garnet({ store, host, slot, user = { name: 'You', color: 'var(--
     <Shell device="garnet" className="fwm-garnet" tokens={tokens as CSSProperties} store={store} host={host} user={user}
       plate={{ name: <>GARNE<i>T</i></>, kind: "String synth", alone: "String synth · strum & pick" }}
       preset={{ factory: GARNET_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "sound" }}
-      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={null} label="String" />}
+      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} slot={slot} note={null} label="String" />}
       keys={<>
         {!host?.framed && guideOn && <GuideLegend guide={guide} songKey={key} />}
         <Neck mode={view.mode} lock={view.lock} guide={guideOn} songKey={key} chords={chords} peerNotes={peerNotes} mine={mine} roles={roles} badges={badges} strings={strings}

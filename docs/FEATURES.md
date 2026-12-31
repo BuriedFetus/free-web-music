@@ -151,6 +151,7 @@ than one place (see [Duplicates](#duplicates)).
 | EQ: three points on the curve, Low, Mid, High: drag up / down = louder / softer (±15 dB), sideways = where; double-click or Delete = 0 dB; arrow keys, Shift = finer | Effects panel → + → **EQ**. New | `views/EqPic.tsx` → `project.fxSet`; `model/fx.ts` `eqGain` → engine `fx/eq.rs` |
 | Lo-fi (tape / vinyl), Filter (low-pass / high-pass) | Effects panel | FxRack.tsx → `project.fxSet` |
 | Choose whose effects show | Click an instrument's name in the Song arrangement; Effects panel's corner: that instrument / **Master** (also places to drop a card) | `FxWhose`, `fxOwner` (FxRack.tsx) |
+| An instrument's own wave: only its sound, before its effects and fader | The little scope on Basalt, Opal, Quartz (Keys) and Garnet (String) | `devices/Scope.tsx` → `engine.watchOwn` |
 | Scope: wave / spectrum, time, hold | Scope bar beside the badge: source, wave / spectrum icons, ❄ Freeze, ⚙ = time across the screen | ScopeView.tsx |
 
 ## Panels (private layout)

@@ -144,6 +144,7 @@ export async function createEngine({ base, context, manifests } = {}) {
     };
   });
   let fxWatch = null; // who asked last (watchFx)
+  const ownWatch = []; // who is asking, the latest last (watchOwn)
   const send = (m) => node.port.postMessage(m);
   let capFn = null;
   const sampleWait = new Map();
@@ -269,6 +270,20 @@ export async function createEngine({ base, context, manifests } = {}) {
       const me = (fxWatch = {});
       send({ t: 'watchfx', slot });
       return () => { if (fxWatch === me) send({ t: 'watchfx', slot: -1 }); };
+    },
+    /** An instrument's own sound, before its effects and fader, for the scope on its panel: ticks carry `own` for this slot
+     *  until the returned function is called. The latest caller wins; when it stops, the one before it is back. */
+    watchOwn(slot) {
+      const me = { slot };
+      const tell = () => send({ t: 'own', slot: ownWatch.at(-1)?.slot ?? -1 });
+      ownWatch.push(me);
+      tell();
+      return () => {
+        const i = ownWatch.indexOf(me);
+        if (i < 0) return;
+        ownWatch.splice(i, 1);
+        tell();
+      };
     },
     /** What the Scope panel watches: 'master', a slot number (after its fader), or null (off). Ticks then carry `probe`. */
     setProbe(src) {
