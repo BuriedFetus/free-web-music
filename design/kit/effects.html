@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Effects: a chain per instrument</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=VT323&family=Big+Shoulders+Display:wght@800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="skins/app.css">
+<link rel="stylesheet" href="skins/device-base.css">
+<link rel="stylesheet" href="skins/flint.css">
+<link rel="stylesheet" href="skins/vitriol.css">
+<link rel="stylesheet" href="skins/snap.css">
+<link rel="stylesheet" href="skins/basalt.css">
+<style>
+/* Mock-up: every instrument has its own effects chain, and Master has one. Sidechain is an effect.
+   Tokens only (skins/*.css). ?selftest checks the layout, the gestures and that the sidechain really ducks. */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--fwm-bg);color:var(--fwm-ink);font:14px/1.35 var(--fwm-font-ui);display:flex;flex-direction:column;gap:8px;padding:8px;min-height:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--fwm-me);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.bar{display:flex;align-items:center;gap:8px;flex:none}
+.tb{height:40px;min-width:40px;padding:0 10px;display:grid;place-items:center;border-radius:calc(8px*var(--fwm-round));border:1px solid var(--fwm-line);background:var(--fwm-panel)}
+.tb[aria-pressed=true]{background:var(--fwm-note);color:var(--fwm-on-note);border-color:transparent}
+.tb:disabled{opacity:.35;cursor:default}
+.lcd{font:22px/40px var(--fwm-font-screen);height:40px;background:var(--fwm-roll-deep);color:var(--fwm-note);padding:0 10px;border-radius:7px}
+.grow{flex:1}
+.panel{background:var(--fwm-roll-deep);color:var(--fwm-roll-ink);border:1px solid var(--fwm-line);border-radius:calc(12px*var(--fwm-round));padding:8px}
+/* mixer */
+.desk{display:flex;gap:8px;flex:none;overflow-x:auto}
+.strip{flex:1 1 0;min-width:148px;max-width:230px;padding:6px;border-radius:9px;background:var(--fwm-roll);display:grid;grid-template-columns:1fr auto;gap:6px 8px;border:2px solid transparent}
+.strip.master{margin-left:auto;background:var(--fwm-roll2)}
+.strip.is-sel{border-color:var(--fwm-note)}
+.strip.is-over{border-color:var(--fwm-ok);background:var(--fwm-roll-btn)}
+.plate{grid-column:1/-1;height:34px;border:0;border-radius:6px;background:linear-gradient(160deg,var(--dev-case),var(--dev-case2));color:var(--dev-silk);font:900 16px/1 var(--fwm-font-display);letter-spacing:.05em;text-transform:uppercase;box-shadow:inset 0 -3px 0 var(--dev-acc)}
+.plate.m{background:var(--fwm-roll-ink);color:var(--fwm-roll-deep);box-shadow:none}
+.side{display:grid;gap:4px;align-content:space-between}
+.mini{display:flex;flex-wrap:wrap;gap:3px;align-content:start;border:0;background:none;padding:0;min-height:44px;text-align:left}
+.mini i{width:24px;height:20px;border-radius:5px;background:var(--fwm-roll-deep);color:var(--fwm-note);display:grid;place-items:center}
+.mini i.off{opacity:.4}
+.mini svg.i{width:15px;height:15px}
+.sends{display:flex;gap:6px}
+.fz{display:flex;gap:5px;height:112px}
+.meter{width:8px;border-radius:4px;background:var(--fwm-roll-deep);position:relative;overflow:hidden}
+.meter i{position:absolute;inset:auto 0 0 0;height:100%;background:linear-gradient(to top,var(--fwm-note) 75%,var(--fwm-rec));transform-origin:bottom;transform:scaleY(0)}
+.fader{writing-mode:vertical-lr;direction:rtl;width:26px;height:112px;margin:0;accent-color:var(--fwm-note);cursor:ns-resize}
+/* effects */
+.fx{flex:1;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.badge{align-self:start;display:flex;align-items:center;gap:6px;flex:none}
+.badge .plate{height:36px;padding:0 12px;min-width:110px}
+.flow{display:grid;grid-template-columns:repeat(auto-fill,minmax(222px,1fr));gap:10px 22px;align-items:stretch}
+.card{position:relative;max-width:330px;width:100%;border-radius:calc(10px*var(--fwm-round));background:linear-gradient(160deg,var(--fwm-roll2),var(--fwm-roll));padding:8px;display:flex;flex-direction:column;gap:7px;box-shadow:0 calc(4px*var(--fwm-depth)) calc(10px*var(--fwm-depth)) color-mix(in srgb,var(--fwm-bg) 50%,transparent)}
+.card:not(:first-child)::before,.add:not(:first-child)::before{content:"➜";position:absolute;left:-19px;top:50%;translate:0 -50%;font-size:17px;color:var(--fwm-note)}
+.flow>.is-first::before{display:none}
+.card.off>:not(.h){opacity:.35}
+.card.is-drag{opacity:.9;z-index:20;pointer-events:none;outline:2px solid var(--fwm-note);scale:1.02}
+.card.is-drag::before{display:none}
+.is-before::after{content:"";position:absolute;left:-13px;top:0;bottom:0;width:4px;border-radius:2px;background:var(--fwm-ok)}
+.h{display:flex;align-items:center;gap:7px;height:30px;cursor:grab;touch-action:none;user-select:none}
+.h b{font:900 18px/1 var(--fwm-font-display);letter-spacing:.05em;text-transform:uppercase;flex:1}
+.h svg.i{color:var(--fwm-note)}
+.sq{width:30px;height:30px;border:0;border-radius:6px;background:var(--fwm-roll-btn);color:var(--fwm-roll-ink);display:grid;place-items:center}
+.sq svg.i{width:16px;height:16px;color:inherit}
+.sq[aria-pressed=true]{background:var(--fwm-note);color:var(--fwm-on-note)}
+.pic{height:66px;border-radius:6px;background:var(--fwm-roll-deep);overflow:hidden;flex:1 0 66px;max-height:130px}
+.tight .pic{flex-basis:36px}
+.tight .card{gap:5px;padding:6px}
+.tight .add{min-height:46px}
+.pic svg{width:100%;height:100%;display:block}
+.ln{fill:none;stroke:var(--fwm-note);stroke-width:2;vector-effect:non-scaling-stroke}
+.fl{fill:color-mix(in srgb,var(--fwm-note) 28%,transparent)}
+.hit{fill:color-mix(in srgb,var(--fwm-roll-ink) 24%,transparent)}
+.dash{fill:none;stroke:var(--fwm-roll-ink);stroke-dasharray:4 4;opacity:.6;vector-effect:non-scaling-stroke}
+.ph{stroke:var(--fwm-rec);stroke-width:2;vector-effect:non-scaling-stroke}
+.route{display:flex;align-items:center;gap:6px}
+.pick{flex:1;height:32px;border:0;border-radius:6px;background:var(--fwm-roll-btn);color:var(--fwm-roll-ink);font-weight:700;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;align-items:center;gap:8px}
+.row>span{font-weight:600;font-size:13px}
+.seg{display:flex;gap:3px;flex:1}
+.seg button{flex:1;height:28px;padding:0 4px;border:0;border-radius:6px;background:var(--fwm-roll-btn);color:var(--fwm-roll-ink);font-weight:700;font-size:13px}
+.seg button[aria-pressed=true]{background:var(--fwm-roll-ink);color:var(--fwm-roll-deep)}
+.knobs{display:flex;flex-wrap:wrap;gap:6px 2px;margin-top:auto}
+.kn{flex:1 0 22%;min-width:max-content;max-width:33%;display:grid;justify-items:center;gap:1px;font-size:12px;line-height:1.1;text-align:center;user-select:none;margin:0 auto}
+.kn .v{font:16px/1 var(--fwm-font-screen);color:var(--fwm-note);white-space:nowrap}
+.knob{width:38px;height:38px;border-radius:50%;cursor:ns-resize;touch-action:none}
+.knob svg{width:100%;height:100%;display:block}
+.sends .knob{width:30px;height:30px}
+.sends .kn{max-width:none;font-size:11px}
+.trk,.arc{fill:none;stroke-width:4;stroke-linecap:round}
+.trk{stroke:color-mix(in srgb,var(--fwm-roll-ink) 22%,transparent)}
+.arc{stroke:var(--fwm-note)}
+.cap{fill:var(--fwm-roll-deep)}
+.tick{stroke:var(--fwm-roll-ink);stroke-width:3;stroke-linecap:round}
+.add{position:relative;max-width:330px;width:100%;min-height:120px;border:2px dashed color-mix(in srgb,var(--fwm-roll-ink) 35%,transparent);border-radius:calc(10px*var(--fwm-round));background:none;color:var(--fwm-roll-ink);display:grid;place-items:center}
+.add svg.i{width:34px;height:34px}
+.add:hover{border-color:var(--fwm-note);color:var(--fwm-note)}
+/* menus and tips */
+.pop{position:fixed;z-index:50;background:var(--fwm-panel);color:var(--fwm-ink);border:1px solid var(--fwm-line);border-radius:12px;padding:8px;display:grid;grid-template-columns:repeat(var(--cols,4),minmax(82px,1fr));gap:6px;box-shadow:0 10px 34px color-mix(in srgb,var(--fwm-bg) 80%,transparent);max-width:calc(100vw - 16px);max-height:calc(100vh - 16px);overflow:auto}
+.tile{min-height:62px;border:1px solid var(--fwm-line);border-radius:8px;background:var(--fwm-bg);display:grid;place-items:center;align-content:center;gap:5px;font-weight:600;font-size:13px;padding:4px}
+.tile.s{min-height:38px}
+.tile:hover{border-color:var(--fwm-me)}
+.tile[aria-pressed=true]{background:var(--fwm-me);color:var(--fwm-on-me)}
+.tile svg.i{width:26px;height:26px}
+.pop hr{grid-column:1/-1;width:100%;border:0;border-top:1px solid var(--fwm-line);margin:2px 0}
+.tip{position:fixed;z-index:60;pointer-events:none;background:var(--fwm-ink);color:var(--fwm-bg);border-radius:7px;padding:5px 9px;font-size:13px;max-width:250px}
+.tip b{display:block}
+#log{position:fixed;inset:auto 8px 8px auto;z-index:99;background:var(--fwm-panel);border:1px solid var(--fwm-line);padding:8px;margin:0;font-size:12px}
+</style>
+</head>
+<body>
+<div class="bar">
+  <button class="tb" id="play" aria-pressed="false" aria-label="Play" data-tip="Play"></button>
+  <span class="lcd">130 BPM</span><span class="grow"></span>
+  <button class="tb" id="undo" aria-label="Undo" data-tip="Undo"></button>
+</div>
+<section class="panel desk" id="desk" aria-label="Mixer"></section>
+<section class="panel fx" id="fx" aria-label="Effects"></section>
+<script>
+'use strict';
+const BPM = 130, S16 = 60 / BPM / 4, MAX = 8;
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lin = (a, b) => (v) => a + (b - a) * v, exp = (a, b) => (v) => a * Math.pow(b / a, v), inv = (a, b, x) => Math.log(x / a) / Math.log(b / a);
+const dB = (x) => Math.pow(10, x / 20);
+const ms = (s) => (s < 0.01 ? (s * 1000).toFixed(1) + ' ms' : s < 1 ? Math.round(s * 1000) + ' ms' : s.toFixed(1) + ' s');
+const hz = (f) => (f >= 1000 ? (f / 1000).toFixed(1) + 'k' : f < 10 ? f.toFixed(1) + 'Hz' : Math.round(f) + 'Hz');
+const pct = (v) => Math.round(v * 100) + '%', sdb = (v) => (v > 0 ? '+' : '') + v.toFixed(0) + ' dB';
+const SYNC = [['1/16', 1], ['1/8', 2], ['1/8.', 3], ['1/4', 4], ['1/4.', 6], ['1/2', 8], ['1 bar', 16]];
+const syncI = (v) => SYNC[Math.round(v * (SYNC.length - 1))];
+const I = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  play: '<path d="M7 4l13 8-13 8z"/>', stop: '<path d="M6 6h12v12H6z"/>', undo: '<path d="M9 5L4 10l5 5M4 10h10a6 6 0 010 12"/>', plus: '<path d="M12 5v14M5 12h14"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>', power: '<path d="M12 3v8M7 6a8 8 0 1010 0"/>',
+  sidechain: '<path d="M2 6h4c2 0 1 12 4 12 4 0 4-12 8-12h4"/>', comp: '<path d="M4 20L12 10l8-3M4 4v16h16"/>', eq: '<path d="M6 4v16M12 4v16M18 4v16M3 15h6M9 8h6M15 13h6"/>',
+  dist: '<path d="M2 12h3l2-7h4l2 14h4l2-7h3"/>', chorus: '<path d="M2 10c4-8 6 8 10 0s6 8 10 0M2 16c4-8 6 8 10 0s6 8 10 0"/>', phaser: '<path d="M2 7h5l2 10 2-10h3l2 10 2-10h4"/>',
+  filter: '<path d="M2 8h9c4 0 4-3 6 2l3 10"/>', lofi: '<path d="M3 6h18v12H3zM8 12h.1M16 12h.1M8 18l2-3h4l2 3"/>', reverb: '<path d="M4 20V6M8 20V9M12 20v-8M16 20v-5M20 20v-2"/>', delay: '<path d="M4 4v16M10 8v12M15 12v8M20 16v4"/>',
+};
+/* ---------- the pretend song: who plays when, and how loud (dBFS) ---------- */
+const PADS = { kick: 'Kick', snare: 'Snare', hat: 'Hat', clap: 'Clap' };
+const DRUM = { kick: [0, 4, 8, 12], snare: [12], hat: [2, 6, 10, 14, 15], clap: [4, 12] }, PADDB = { kick: -6, snare: -10, hat: -21, clap: -13 };
+const ACID = [33, 0, 33, 45, 36, 0, 33, 33, 43, 34, 0, 33, 45, 0, 34, 33];
+const INST = { drums: 'Drums', vitriol: 'Vitriol', snap: 'SNAP' }, SKIN = { drums: 'flint', vitriol: 'vitriol', snap: 'snap' };
+const hitsOf = (src) => { // [step, dBFS]
+  if (src.startsWith('drums:')) { const p = src.slice(6); return DRUM[p].map((s) => [s, PADDB[p]]); }
+  if (src === 'drums') return Object.keys(DRUM).flatMap((p) => DRUM[p].map((s) => [s, PADDB[p]]));
+  if (src === 'vitriol') return ACID.flatMap((n, s) => (n ? [[s, -14]] : []));
+  return [[0, -16], [8, -16]];
+};
+const srcName = (s) => (s.startsWith('drums:') ? PADS[s.slice(6)] : INST[s]);
+/* ---------- the effects ---------- */
+const P = (k, label, def, map, fmt) => ({ k, label, def, map, fmt });
+const relOf = (p) => (p.tempo ? syncI(p.relS)[1] * S16 : exp(0.02, 1)(p.rel));
+const rateOf = (p, r = exp(0.05, 8)) => (p.tempo ? 1 / (syncI(p.rateS)[1] * S16) : r(p.rate));
+const curve = (f, w = 240) => { let d = ''; for (let x = 0; x <= w; x += 2) d += `${x ? 'L' : 'M'}${x} ${f(x / w).toFixed(1)}`; return `<path class="ln" d="${d}"/>`; };
+const duckDepth = (p, db) => lin(0, 24)(p.amt) * clamp((db - lin(-48, 0)(p.thr)) / 18); // dB, the engine's 18 dB knee
+/** The dip over time: one step of "a hit at t with this depth" on top of whatever is still coming back. */
+const dipAt = (st, t) => (!st ? 1 : 1 - (1 - st.f) * (t < st.t + st.att ? 1 - Math.exp(-3 * Math.max(0, t - st.t) / st.att) : Math.exp(-3 * (t - st.t - st.att) / st.rel)));
+const sc = { att: exp(0.0005, 0.1) };
+const FX = {
+  sidechain: { name: 'Sidechain', tip: 'Dips each time another sound plays: the pump', inst: 1, extra: { from: 'drums:kick', tempo: 0, relS: 0.5 },
+    ps: [P('thr', 'Threshold', 18 / 48, lin(-48, 0), sdb), P('amt', 'Amount', 0.6, lin(0, 24), sdb), P('att', 'Attack', 0, sc.att, ms), P('rel', 'Release', inv(0.02, 1, 0.3), exp(0.02, 1), ms)],
+    pic: (p) => {
+      const hits = hitsOf(p.from).sort((a, b) => a[0] - b[0]), y = (db) => 6 + (-db / 48) * 56, bar = 16 * S16, att = sc.att(p.att), rel = relOf(p);
+      let s = hits.map(([st, db]) => `<path class="hit" d="M${st * 15} 66V${y(db)}h7V66z"/>`).join('') + `<path class="dash" d="M0 ${y(lin(-48, 0)(p.thr))}H240"/>`;
+      let st = null, i = 0; const ev = [-1, 0].flatMap((b) => hits.map(([h, db]) => [b * bar + h * S16, db])).sort((a, b) => a[0] - b[0]);
+      return s + curve((x) => { const t = x * bar; while (i < ev.length && ev[i][0] <= t) { const f = Math.min(dB(-duckDepth(p, ev[i][1])), dipAt(st, ev[i][0])); st = { t: ev[i][0], f, att, rel }; i++; } return 60 - dipAt(st, t) * 52; }) + '<path class="ph" d="M-5 0V66"/>';
+    },
+    node: (c, p) => { const g = c.createGain(); let st = null; return { in: g, out: g, set() {}, hit(t, db) { const f = Math.min(dB(-duckDepth(p, db)), dipAt(st, t)), att = sc.att(p.att), rel = relOf(p); if (f > 0.999) return; st = { t, f, att, rel }; g.gain.setTargetAtTime(f, t, att / 3); g.gain.setTargetAtTime(1, t + att, rel / 3); } }; } },
+  comp: { name: 'Compressor', tip: 'Evens out loud and soft', inst: 1,
+    ps: [P('thr', 'Threshold', 0.6, lin(-60, 0), sdb), P('ratio', 'Ratio', 0.45, exp(1, 20), (v) => v.toFixed(1) + ':1'), P('att', 'Attack', 0.5, exp(0.0005, 0.1), ms), P('rel', 'Release', 0.5, exp(0.02, 1), ms), P('gain', 'Make-up', 0.2, lin(0, 24), sdb)],
+    pic: (p) => { const t = lin(-60, 0)(p.thr), r = exp(1, 20)(p.ratio); return '<path class="dash" d="M0 62L240 6"/>' + curve((x) => { const i = -60 + 60 * x, o = i > t ? t + (i - t) / r : i; return 6 + (-o / 60) * 56; }); },
+    node: (c, p) => { const n = c.createDynamicsCompressor(), g = c.createGain(); n.connect(g); return { in: n, out: g, set() { const t = lin(-60, 0)(p.thr), r = exp(1, 20)(p.ratio); n.threshold.value = t; n.ratio.value = r; n.knee.value = 3; n.attack.value = exp(0.0005, 0.1)(p.att); n.release.value = exp(0.02, 1)(p.rel); g.gain.value = dB(lin(0, 24)(p.gain) + 0.6 * t * (1 - 1 / r)); } }; } },
+  eq: { name: 'EQ', tip: 'Lows, mids and highs, up or down', inst: 1,
+    ps: [P('lo', 'Low', 0.5, lin(-12, 12), sdb), P('mid', 'Mid', 0.5, lin(-12, 12), sdb), P('f', 'Mid at', 0.5, exp(200, 6000), hz), P('hi', 'High', 0.5, lin(-12, 12), sdb)],
+    pic: (p) => '<path class="dash" d="M0 34H240"/>' + curve((x) => { const f = 20 * Math.pow(1000, x), o = (a) => Math.log2(f / a), g = lin(-12, 12); return 34 - 2.2 * (g(p.lo) / (1 + Math.exp(3 * o(150))) + g(p.hi) / (1 + Math.exp(-3 * o(5000))) + g(p.mid) * Math.exp(-(o(exp(200, 6000)(p.f)) ** 2) / 1.2)); }),
+    node: (c, p) => { const [a, b, d] = ['lowshelf', 'peaking', 'highshelf'].map((t) => Object.assign(c.createBiquadFilter(), { type: t })); a.connect(b).connect(d); return { in: a, out: d, set() { const g = lin(-12, 12); a.frequency.value = 150; a.gain.value = g(p.lo); b.frequency.value = exp(200, 6000)(p.f); b.gain.value = g(p.mid); d.frequency.value = 5000; d.gain.value = g(p.hi); } }; } },
+  dist: { name: 'Distortion', tip: 'From warm to broken', inst: 1, extra: { style: 0 }, seg: ['style', '', ['Soft', 'Hard', 'Fold']],
+    ps: [P('drive', 'Drive', 0.4, lin(0, 36), sdb), P('tone', 'Tone', 0.7, exp(400, 16000), hz), P('mix', 'Mix', 1, (v) => v, pct)],
+    pic: (p) => curve((x) => 34 - 26 * shape(p)(Math.sin(x * Math.PI * 4))),
+    node: (c, p) => wet(c, p, () => { const w = c.createWaveShaper(), f = c.createBiquadFilter(), g = c.createGain(); w.oversample = '2x'; w.connect(f).connect(g); return { in: w, out: g, set() { const s = shape(p); w.curve = Float32Array.from({ length: 2049 }, (_, i) => s(i / 1024 - 1)); f.frequency.value = exp(400, 16000)(p.tone); g.gain.value = dB(-0.33 * lin(0, 36)(p.drive)); } }; }) },
+  chorus: { name: 'Chorus', tip: 'Wider and softly detuned', inst: 1, extra: { tempo: 0, rateS: 1 }, seg: ['tempo', 'Tempo', ['Hz', 'Sync']],
+    ps: [P('rate', 'Speed', 0.45, exp(0.05, 8), hz), P('depth', 'Depth', 0.5, (v) => v, pct), P('mix', 'Mix', 0.5, (v) => v, pct)],
+    pic: (p) => [0, 1, 2].map((k) => curve((x) => 34 + (k - 1) * 9 * p.mix * 1.6 + p.depth * 14 * Math.sin(x * 6.28 * (1 + rateOf(p)) + k * 2.1))).join(''),
+    node: (c, p) => wet(c, p, () => { const i = c.createGain(), m = c.createChannelMerger(2), o = c.createGain(), l = c.createOscillator(), gs = [0, 1].map((k) => { const d = c.createDelay(0.05), g = c.createGain(); d.delayTime.value = 0.014 + k * 0.006; l.connect(g).connect(d.delayTime); i.connect(d).connect(m, 0, k); return g; }); m.connect(o); l.start(); return { in: i, out: o, osc: l, set() { l.frequency.value = rateOf(p); gs.forEach((g, k) => (g.gain.value = (k ? -1 : 1) * 0.0045 * p.depth)); } }; }) },
+  phaser: { name: 'Phaser', tip: 'Moving notches: a slow swirl', inst: 1, extra: { tempo: 0, rateS: 1 }, seg: ['tempo', 'Tempo', ['Hz', 'Sync']],
+    ps: [P('rate', 'Speed', 0.35, exp(0.05, 8), hz), P('depth', 'Depth', 0.7, (v) => v, pct), P('fb', 'Feedback', 0.5, lin(0, 0.85), pct), P('mix', 'Mix', 0.5, (v) => v, pct)],
+    pic: (p) => curve((x) => 20 + [0.25, 0.5, 0.75].reduce((s, a) => s + 40 * p.mix * 2 * clamp(p.mix, 0, 0.5) * Math.exp(-(((x - a) * (26 - 14 * p.fb)) ** 2)), 0) - p.fb * 8 * Math.sin(x * 25) * p.depth),
+    node: (c, p) => wet(c, p, () => { const i = c.createGain(), fb = c.createGain(), l = c.createOscillator(), g = c.createGain(), d = c.createDelay(0.01), a = [300, 600, 1200, 2400].map((f) => { const n = c.createBiquadFilter(); n.type = 'allpass'; n.frequency.value = f; n.Q.value = 0.6; g.connect(n.detune); return n; }); a.reduce((x, y) => x.connect(y), i); a[3].connect(d).connect(fb).connect(i); l.connect(g); l.start(); return { in: i, out: a[3], osc: l, set() { l.frequency.value = rateOf(p); g.gain.value = 1800 * p.depth; fb.gain.value = lin(0, 0.85)(p.fb); } }; }) },
+  filter: { name: 'Filter', tip: 'Cuts the highs or the lows', inst: 1, extra: { hp: 0 }, seg: ['hp', '', ['Low-pass', 'High-pass']],
+    ps: [P('cut', 'Cutoff', 0.8, exp(60, 20000), hz), P('res', 'Resonance', 0.2, exp(0.5, 14), (v) => v.toFixed(1))],
+    pic: (p) => curve((x) => { const r = (20 * Math.pow(1000, x)) / exp(60, 20000)(p.cut), q = exp(0.5, 14)(p.res), m = (p.hp ? r * r : 1) / Math.sqrt((1 - r * r) ** 2 + (r / q) ** 2); return clamp(28 - 20 * Math.log10(m) * 1.1, 3, 70); }),
+    node: (c, p) => { const f = c.createBiquadFilter(); return { in: f, out: f, set() { f.type = p.hp ? 'highpass' : 'lowpass'; f.frequency.value = exp(60, 20000)(p.cut); f.Q.value = 20 * Math.log10(exp(0.5, 14)(p.res)); } }; } },
+  lofi: { name: 'Lo-fi', tip: 'Tape or vinyl', inst: 1, extra: { style: 0 }, seg: ['style', '', ['Tape', 'Vinyl']],
+    ps: [['wow', 'Wow', 0.35], ['flut', 'Flutter', 0.3], ['sat', 'Saturation', 0.5], ['age', 'Age', 0.35], ['noise', 'Noise', 0], ['crack', 'Crackle', 0], ['mix', 'Mix', 1]].map(([k, l, d]) => P(k, l, d, (v) => v, pct)),
+    pic: (p) => curve((x) => 34 - 24 * (1 - p.age * 0.3) * Math.tanh((1 + p.sat * 4) * Math.sin(x * 19 + p.wow * 2 * Math.sin(x * 6) + p.flut * 0.3 * Math.sin(x * 70)))),
+    node: (c, p) => wet(c, p, () => { const d = c.createDelay(0.05), w = c.createWaveShaper(), f = c.createBiquadFilter(), l = c.createOscillator(), g = c.createGain(); d.delayTime.value = 0.01; l.frequency.value = 0.6; l.connect(g).connect(d.delayTime); l.start(); d.connect(w).connect(f); return { in: d, out: f, osc: l, set() { g.gain.value = 0.003 * p.wow; const k = 1 + p.sat * 4; w.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh(k * (i / 512 - 1)) / Math.sqrt(k)); f.frequency.value = exp(16000, 2500)(p.age); } }; }) },
+  reverb: { name: 'Reverb', tip: "One room for everybody, fed by the strips' Reverb knobs", master: 1,
+    ps: [P('size', 'Size', 0.45, exp(0.4, 6), (v) => v.toFixed(1) + ' s'), P('pre', 'Pre-delay', 0.2, lin(0, 0.1), ms), P('tone', 'Tone', 0.6, exp(800, 14000), hz), P('ret', 'Return', 0.7, (v) => v, pct)],
+    pic: (p) => { let d = 'M0 66'; for (let x = 0; x <= 240; x += 3) { const t = x / 40 - p.pre * 0.6; d += `L${x} ${t < 0 ? 66 : 66 - 58 * Math.exp((-t * 4) / exp(0.4, 6)(p.size)) * (0.6 + 0.4 * Math.abs(Math.sin(x * 12.99)))}`; } return `<path class="fl" d="${d}L240 66z"/>`; },
+    node: (c, p) => { const i = c.createGain(), s = c.createGain(), d = c.createDelay(0.2), v = c.createConvolver(), f = c.createBiquadFilter(), g = c.createGain(); s.connect(d).connect(v).connect(f).connect(g).connect(i); let was; return { in: i, out: i, send: s, set() { const T = exp(0.4, 6)(p.size); if (was !== p.size) { was = p.size; const n = Math.round(c.sampleRate * Math.min(T, 3)), b = c.createBuffer(2, n, c.sampleRate); for (let k = 0; k < 2; k++) { const a = b.getChannelData(k); for (let j = 0; j < n; j++) a[j] = (Math.random() * 2 - 1) * Math.exp((-6.9 * j) / c.sampleRate / T); } v.buffer = b; } d.delayTime.value = p.pre * 0.1; f.frequency.value = exp(800, 14000)(p.tone); g.gain.value = p.ret; } }; } },
+  delay: { name: 'Delay', tip: "Echoes in time, fed by the strips' Delay knobs", master: 1, extra: { div: 2 }, seg: ['div', '', ['1/16', '1/8', '1/8.', '1/4']],
+    ps: [P('fb', 'Feedback', 0.45, (v) => v * 0.92, pct), P('tone', 'Tone', 0.55, exp(500, 12000), hz), P('ret', 'Return', 0.6, (v) => v, pct)],
+    pic: (p) => { let s = ''; for (let k = 0, a = 1; k < 14 && a > 0.03; k++, a *= p.fb * 0.92) s += `<rect class="fl" x="${8 + k * (p.div + 1) * 12}" y="${64 - a * 56}" width="7" height="${a * 56}"/>`; return s; },
+    node: (c, p) => { const i = c.createGain(), s = c.createGain(), d = c.createDelay(2), f = c.createBiquadFilter(), b = c.createGain(), g = c.createGain(); s.connect(d).connect(f).connect(b).connect(d); f.connect(g).connect(i); return { in: i, out: i, send: s, set() { d.delayTime.value = (p.div + 1) * S16; f.frequency.value = exp(500, 12000)(p.tone); b.gain.value = p.fb * 0.92; g.gain.value = p.ret; } }; } },
+};
+function shape(p) { const g = dB(lin(0, 36)(p.drive)); return p.style === 1 ? (x) => clamp(x * g, -1, 1) : p.style === 2 ? (x) => Math.sin(x * (1 + g / 6) * 1.57) : (x) => Math.tanh(x * g); }
+function wet(c, p, make) { const i = c.createGain(), o = c.createGain(), dry = c.createGain(), w = c.createGain(), n = make(); i.connect(dry).connect(o); i.connect(n.in); n.out.connect(w).connect(o); return { in: i, out: o, osc: n.osc, set() { n.set(); dry.gain.value = 1 - p.mix; w.gain.value = p.mix; } }; }
+/* ---------- the song's state ---------- */
+let uid = 1;
+const mk = (type, over = {}) => { const p = { ...(FX[type].extra || {}) }; for (const q of FX[type].ps) p[q.k] = q.def; return { id: uid++, type, on: true, p: Object.assign(p, over) }; };
+let S = {
+  sel: 'vitriol',
+  chains: { drums: [mk('comp'), mk('eq', { lo: 0.62 })], vitriol: [mk('dist'), mk('sidechain')], snap: [mk('chorus'), mk('sidechain', { amt: 0.9, tempo: 1, relS: 0.5 })], master: [mk('reverb'), mk('delay'), { ...mk('lofi'), on: false }, mk('filter', { cut: 1 })] },
+  mix: { drums: { level: 0.8, rev: 0.05, dly: 0 }, vitriol: { level: 0.62, rev: 0.1, dly: 0.2 }, snap: { level: 0.6, rev: 0.4, dly: 0.1 }, master: { level: 0.8 } },
+};
+const past = [];
+const act = (f) => { past.push(JSON.stringify(S)); if (past.length > 60) past.shift(); f(); draw(); sound.wire(); };
+const undo = () => { if (!past.length) return; S = JSON.parse(past.pop()); draw(); sound.wire(); };
+const find = (id) => { for (const ch in S.chains) { const i = S.chains[ch].findIndex((e) => e.id === +id); if (i >= 0) return { ch, i, e: S.chains[ch][i] }; } };
+const fits = (type, ch) => (ch === 'master' ? type !== 'sidechain' && !(FX[type].master && S.chains.master.some((e) => e.type === type)) : !FX[type].master);
+const move = (id, ch, to) => { const a = find(id); if (!a || (a.ch !== ch && (S.chains[ch].length >= MAX || !fits(a.e.type, ch)))) return false; act(() => { S.chains[a.ch].splice(a.i, 1); S.chains[ch].splice(clamp(to, 0, S.chains[ch].length), 0, a.e); if (a.e.p.from && a.e.p.from.split(':')[0] === ch) a.e.p.from = ch === 'drums' ? 'vitriol' : 'drums:kick'; S.sel = ch; }); return true; };
+/* ---------- drawing ---------- */
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const plate = (ch, attrs = '', more = '') => `<button class="plate ${ch === 'master' ? 'm' : SKIN[ch]}" ${ch === 'master' ? '' : `data-device="${SKIN[ch]}"`} ${attrs}>${INST[ch] || 'Master'}${more}</button>`;
+const arc = (v, r = 20) => { const a0 = -2.36, a1 = a0 + 4.72 * v, pt = (a) => `${(24 + r * Math.sin(a)).toFixed(1)} ${(24 - r * Math.cos(a)).toFixed(1)}`; return `M${pt(a0)}A${r} ${r} 0 ${a1 - a0 > Math.PI ? 1 : 0} 1 ${pt(a1)}`; };
+const knob = (key, label, v, txt) => `<div class="kn"><div class="knob" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="1" aria-valuenow="${v}" data-k="${key}"><svg viewBox="0 0 48 48"><path class="trk" d="${arc(1)}"/><path class="arc" d="${arc(Math.max(v, 0.001))}"/><circle class="cap" cx="24" cy="24" r="14"/><path class="tick" d="M24 13v6" transform="rotate(${-135 + 270 * v} 24 24)"/></svg></div>${txt == null ? '' : `<span class="v">${txt}</span>`}<span>${label}</span></div>`;
+const seg = (e, k, word, opts) => `<div class="row">${word ? `<span>${word}</span>` : ''}<div class="seg" role="group" aria-label="${word || 'Style'}">${opts.map((o, i) => `<button data-seg="${e.id}|${k}|${i}" aria-pressed="${+e.p[k] === i}">${o}</button>`).join('')}</div></div>`;
+const synced = (e, q) => e.p.tempo && ((q.k === 'rel' && 'relS') || (q.k === 'rate' && 'rateS'));
+const card = (e, ch) => {
+  const f = FX[e.type];
+  const ks = f.ps.map((q) => { const s = synced(e, q); return s ? knob(`${e.id}|${s}`, q.label, e.p[s], syncI(e.p[s])[0]) : knob(`${e.id}|${q.k}`, q.label, e.p[q.k], q.fmt(q.map(e.p[q.k]))); }).join('');
+  return `<div class="card${e.on ? '' : ' off'}" data-id="${e.id}" role="group" aria-label="${f.name}"><div class="h" tabindex="0" aria-label="Move ${f.name}">${I(ICON[e.type])}<b data-tip="${f.name}" data-tip-more="${f.tip}">${f.name}</b>
+  <button class="sq" data-on="${e.id}" aria-pressed="${e.on}" aria-label="${f.name} on" data-tip="${e.on ? 'On' : 'Off'}">${I(ICON.power)}</button><button class="sq" data-del="${e.id}" aria-label="Remove ${f.name}" data-tip="Remove">${I(ICON.x)}</button></div>
+  ${e.type === 'sidechain' ? `<div class="route"><button class="pick" data-from="${e.id}" data-tip="From" data-tip-more="The sound that makes it dip">${srcName(e.p.from)} ▾</button><span aria-hidden="true">➜</span><button class="pick" data-to="${e.id}" data-tip="To" data-tip-more="The instrument that dips">${INST[ch]} ▾</button></div>` : ''}
+  <div class="pic"><svg viewBox="0 0 240 66" preserveAspectRatio="none">${f.pic(e.p)}</svg></div>
+  ${f.seg ? seg(e, ...f.seg) : ''}${e.type === 'sidechain' ? seg(e, 'tempo', 'Tempo', ['Seconds', 'Sync']) : ''}<div class="knobs">${ks}</div></div>`;
+};
+function draw() {
+  $('#desk').innerHTML = [...Object.keys(INST), 'master'].map((ch) => { const m = S.mix[ch]; return `<div class="strip${ch === 'master' ? ' master' : ''}${S.sel === ch ? ' is-sel' : ''}" data-ch="${ch}">${plate(ch, `data-sel="${ch}"`)}
+    <div class="side"><button class="mini" data-sel="${ch}" aria-label="Effects of ${INST[ch] || 'Master'}" data-tip="Effects" data-tip-more="${S.chains[ch].map((e) => FX[e.type].name).join(' ➜ ') || 'None yet'}">${S.chains[ch].map((e) => `<i class="${e.on ? '' : 'off'}">${I(ICON[e.type])}</i>`).join('')}</button>
+    ${ch === 'master' ? '' : `<div class="sends">${knob(`mix|${ch}|rev`, 'Reverb', m.rev)}${knob(`mix|${ch}|dly`, 'Delay', m.dly)}</div>`}</div>
+    <div class="fz"><div class="meter"><i></i></div><input class="fader" type="range" min="0" max="1" step="0.01" value="${m.level}" data-lv="${ch}" aria-label="${INST[ch] || 'Master'} level"></div></div>`; }).join('');
+  const c = S.chains[S.sel];
+  $('#fx').innerHTML = `<div class="badge">${plate(S.sel, 'data-who aria-label="Whose effects"', ' ▾')}</div><div class="flow">${c.map((e) => card(e, S.sel)).join('')}${c.length < MAX ? `<button class="add" aria-label="Add an effect" data-tip="Add an effect">${I(ICON.plus)}</button>` : ''}</div>`;
+  $('#undo').disabled = !past.length; fit();
+}
+/** Smaller pictures when the chain is taller than its panel; no arrow at the start of a new line. */
+function fit() {
+  const f = $('#fx'), w = $('.flow'); f.classList.remove('tight'); f.classList.toggle('tight', f.scrollHeight > f.clientHeight + 1);
+  const left = w.getBoundingClientRect().left; for (const c of w.children) c.classList.toggle('is-first', c.getBoundingClientRect().left < left + 5);
+}
+addEventListener('resize', fit);
+/* ---------- menus ---------- */
+let popEl = null, popFrom = null;
+const closePop = () => { popEl?.remove(); popEl = null; popFrom = null; };
+function pop(at, cols, html, pick) {
+  const same = popFrom === at; closePop(); if (same) return;
+  popFrom = at; popEl = document.createElement('div'); popEl.className = 'pop'; popEl.style.setProperty('--cols', cols); popEl.innerHTML = html; document.body.append(popEl);
+  const a = at.getBoundingClientRect(), r = popEl.getBoundingClientRect(), inside = at.classList.contains('add');
+  popEl.style.left = clamp(inside ? a.left + a.width / 2 - r.width / 2 : a.left, 8, innerWidth - r.width - 8) + 'px';
+  popEl.style.top = clamp(inside ? a.top + a.height / 2 - r.height / 2 : a.bottom + 6, 8, innerHeight - r.height - 8) + 'px';
+  popEl.onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) { closePop(); pick(b.dataset.v); } };
+  popEl.querySelector('button')?.focus({ preventScroll: true });
+}
+const tile = (v, label, on, icon = '', tip = '') => `<button class="tile${icon ? '' : ' s'}" data-v="${v}" aria-pressed="${!!on}" ${tip ? `data-tip="${label}" data-tip-more="${tip}"` : ''}>${icon ? I(icon) : ''}${label}</button>`;
+/* ---------- hands ---------- */
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (b.id === 'play') return sound.toggle();
+  if (b.id === 'undo') return undo();
+  if (d.sel) { S.sel = d.sel; return draw(); }
+  if (d.on) return act(() => { const e = find(d.on).e; e.on = !e.on; });
+  if (d.del) return act(() => { const a = find(d.del); S.chains[a.ch].splice(a.i, 1); });
+  if (d.seg) { const [id, k, i] = d.seg.split('|'); return act(() => { find(id).e.p[k] = +i; }); }
+  if (b.classList.contains('add')) return pop(b, 4, Object.keys(FX).filter((t) => fits(t, S.sel)).map((t) => tile(t, FX[t].name, false, ICON[t], FX[t].tip)).join(''), (t) => act(() => { const e = mk(t); if (t === 'sidechain' && S.sel === 'drums') e.p.from = 'vitriol'; S.chains[S.sel].push(e); }));
+  if ('who' in d) return pop(b, 4, [...Object.keys(INST), 'master'].map((c) => tile(c, INST[c] || 'Master', c === S.sel)).join(''), (c) => { S.sel = c; draw(); });
+  if (d.from) { const { ch, e } = find(d.from); return pop(b, 4, Object.keys(INST).filter((c) => c !== ch).map((c) => tile(c, INST[c], e.p.from === c)).join('') + (ch === 'drums' ? '' : '<hr>' + Object.keys(PADS).map((p) => tile('drums:' + p, PADS[p], e.p.from === 'drums:' + p)).join('')), (v) => act(() => { find(e.id).e.p.from = v; })); }
+  if (d.to) { const { ch, e } = find(d.to); return pop(b, 3, Object.keys(INST).map((c) => tile(c, INST[c], c === ch)).join(''), (c) => c !== ch && move(e.id, c, S.chains[c].length)); }
+});
+const setK = (key, v, el) => {
+  const [a, b, c] = key.split('|'); v = clamp(v);
+  if (a === 'mix') { S.mix[b][c] = v; el.closest('.kn').outerHTML = knob(key, el.getAttribute('aria-label'), v); }
+  else { const e = find(a).e; if (b.endsWith('S')) v = Math.round(v * (SYNC.length - 1)) / (SYNC.length - 1); e.p[b] = v; const f = FX[e.type], q = f.ps.find((x) => x.k === b.replace(/S$/, '')), cd = $(`.card[data-id="${a}"]`); el.closest('.kn').outerHTML = knob(key, q.label, v, b.endsWith('S') ? syncI(v)[0] : q.fmt(q.map(v))); $('.pic svg', cd).innerHTML = f.pic(e.p); }
+  sound.set(); return $(`[data-k="${key}"]`);
+};
+const getK = (key) => { const [a, b, c] = key.split('|'); return a === 'mix' ? S.mix[b][c] : find(a).e.p[b]; };
+const remember = () => { past.push(JSON.stringify(S)); $('#undo').disabled = false; };
+let drag = null;
+document.addEventListener('pointerdown', (ev) => {
+  if (popEl && !popEl.contains(ev.target) && !popFrom.contains(ev.target)) closePop();
+  tip(null);
+  const k = ev.target.closest('.knob');
+  if (k) { ev.preventDefault(); k.focus(); remember(); drag = { k: k.dataset.k, y: ev.clientY, v: getK(k.dataset.k) }; return; }
+  const h = ev.target.closest('.h');
+  if (h && !ev.target.closest('button')) drag = { card: h.closest('.card'), x: ev.clientX, y: ev.clientY, live: false };
+});
+const dropAt = (x, y) => { const o = $$('.card').filter((c) => c !== drag.card), i = o.findIndex((c) => { const r = c.getBoundingClientRect(); return y < r.top || (y < r.bottom && x < r.left + r.width / 2); }); return { i: i < 0 ? o.length : i, el: o[i] || $('.add') }; };
+document.addEventListener('pointermove', (ev) => {
+  if (!drag) return;
+  if (drag.k) return void setK(drag.k, drag.v + (drag.y - ev.clientY) / (ev.shiftKey ? 700 : 160), $(`[data-k="${drag.k}"]`));
+  const dx = ev.clientX - drag.x, dy = ev.clientY - drag.y;
+  if (!drag.live && Math.hypot(dx, dy) < 6) return;
+  drag.live = true; drag.card.classList.add('is-drag'); drag.card.style.translate = `${dx}px ${dy}px`;
+  $$('.is-before,.is-over').forEach((c) => c.classList.remove('is-before', 'is-over'));
+  drag.strip = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.strip'); drag.to = null;
+  if (drag.strip) { if (drag.strip.dataset.ch !== S.sel && fits(find(drag.card.dataset.id).e.type, drag.strip.dataset.ch)) drag.strip.classList.add('is-over'); }
+  else { const d = dropAt(ev.clientX, ev.clientY); drag.to = d.i; d.el?.classList.add('is-before'); }
+});
+const endDrag = (ok) => { const d = drag; drag = null; if (!d?.live) return; const id = d.card.dataset.id, ch = d.strip?.dataset.ch; if (!(ok && ((ch && ch !== S.sel && move(id, ch, 99)) || (!ch && d.to != null && d.to !== find(id).i && move(id, S.sel, d.to))))) draw(); };
+document.addEventListener('pointerup', () => endDrag(true));
+document.fonts.ready.then(() => !drag && draw());
+document.addEventListener('pointercancel', () => endDrag(false));
+document.addEventListener('dblclick', (ev) => { const k = ev.target.closest('.knob')?.dataset.k; if (!k || k.startsWith('mix')) return; const [id, p] = k.split('|'), e = find(id).e; setK(k, p.endsWith('S') ? 0.5 : FX[e.type].ps.find((q) => q.k === p).def, $(`[data-k="${k}"]`)); });
+document.addEventListener('input', (ev) => { const c = ev.target.dataset.lv; if (c) { S.mix[c].level = +ev.target.value; sound.set(); } });
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') { closePop(); endDrag(false); }
+  if ((ev.ctrlKey || ev.metaKey) && ev.key === 'z') { ev.preventDefault(); undo(); }
+  if (ev.key === ' ' && !ev.target.closest('button')) { ev.preventDefault(); sound.toggle(); }
+  const k = ev.target.closest?.('.knob'), up = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1 }[ev.key];
+  if (k && up) { ev.preventDefault(); remember(); setK(k.dataset.k, getK(k.dataset.k) + up * (/S$/.test(k.dataset.k) ? 1 / (SYNC.length - 1) : 0.02), k).focus(); }
+  const h = ev.target.closest?.('.h'); if (h === ev.target && up && h) { ev.preventDefault(); const a = find(h.closest('.card').dataset.id), to = a.i + up; if (to >= 0 && to < S.chains[a.ch].length) { move(a.e.id, a.ch, to); $(`.card[data-id="${a.e.id}"] .h`).focus(); } }
+});
+const tipEl = Object.assign(document.createElement('div'), { className: 'tip', hidden: true }); document.body.append(tipEl);
+function tip(el) { tipEl.hidden = !el; if (!el) return; tipEl.innerHTML = `<b>${el.dataset.tip}</b>${el.dataset.tipMore || ''}`; const a = el.getBoundingClientRect(), r = tipEl.getBoundingClientRect(); tipEl.style.left = clamp(a.left + a.width / 2 - r.width / 2, 8, innerWidth - r.width - 8) + 'px'; tipEl.style.top = (a.bottom + r.height + 8 > innerHeight ? a.top - r.height - 6 : a.bottom + 6) + 'px'; }
+document.addEventListener('pointerover', (ev) => { if (!drag && ev.pointerType !== 'touch') tip(ev.target.closest('[data-tip]')); });
+/* ---------- rough preview sound (not the studio's engine) ---------- */
+function makeSound(c) {
+  const chs = [...Object.keys(INST), 'master'], N = {}; let fx = [];
+  for (const ch of chs) { const n = (N[ch] = { in: c.createGain(), end: c.createGain(), lv: c.createGain(), an: c.createAnalyser(), rev: c.createGain(), dly: c.createGain() }); n.an.fftSize = 512; n.end.connect(n.lv).connect(n.an); if (ch !== 'master') { n.lv.connect(N.master?.in ?? n.lv.context.destination); } }
+  for (const ch of Object.keys(INST)) { N[ch].lv.disconnect(); N[ch].lv.connect(N[ch].an); N[ch].lv.connect(N.master.in); N[ch].lv.connect(N[ch].rev); N[ch].lv.connect(N[ch].dly); }
+  const lim = c.createDynamicsCompressor(); lim.threshold.value = -3; lim.ratio.value = 20; lim.attack.value = 0.002; N.master.lv.connect(lim).connect(c.destination);
+  const noise = c.createBuffer(1, c.sampleRate, c.sampleRate); { const a = noise.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+  const set = () => { for (const x of fx) x.n.set(); for (const ch of chs) { const m = S.mix[ch]; N[ch].lv.gain.value = m.level * m.level * 1.4; N[ch].rev.gain.value = m.rev || 0; N[ch].dly.gain.value = m.dly || 0; } };
+  const wire = () => {
+    for (const x of fx) { x.n.out.disconnect(); x.n.osc?.stop(); if (x.n.send) x.n.send.disconnect(); } fx = [];
+    for (const ch of chs) { const n = N[ch]; n.in.disconnect(); n.rev.disconnect(); n.dly.disconnect(); }
+    for (const ch of [...chs].reverse()) { let at = N[ch].in; for (const e of S.chains[ch]) { if (!e.on) continue; const n = FX[e.type].node(c, e.p); fx.push({ e, ch, n }); at.connect(n.in); at = n.out; if (n.send) for (const i of Object.keys(INST)) N[i][e.type === 'reverb' ? 'rev' : 'dly'].connect(n.send); } at.connect(N[ch].end); }
+    set();
+  };
+  const env = (g, t, v, d) => { g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(0.0005, t + d); };
+  const osc = (type, f, t, d, to) => { const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.start(t); o.stop(t + d); o.connect(to); return o; };
+  const burst = (t, f, q, v, d, type = 'bandpass') => { const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = noise; b.type = type; b.frequency.value = f; b.Q.value = q; env(g, t, v, d); s.connect(b).connect(g).connect(N.drums.in); s.start(t, Math.random() * 0.5, d); };
+  const step = (s, t) => {
+    if (DRUM.kick.includes(s)) { const g = c.createGain(); env(g, t, 0.8, 0.32); g.connect(N.drums.in); osc('sine', 160, t, 0.33, g).frequency.exponentialRampToValueAtTime(46, t + 0.07); }
+    if (DRUM.hat.includes(s)) burst(t, 8000, 0.7, 0.16, 0.06, 'highpass');
+    if (DRUM.clap.includes(s)) burst(t, 1500, 1.2, 0.5, 0.16);
+    if (DRUM.snare.includes(s)) burst(t, 2400, 0.6, 0.35, 0.14);
+    const n = ACID[s]; if (n) { const f = c.createBiquadFilter(), g = c.createGain(), a = s % 5 === 3; f.type = 'lowpass'; f.Q.value = 16; f.frequency.setValueAtTime(a ? 2600 : 1300, t); f.frequency.exponentialRampToValueAtTime(220, t + 0.17); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.2, t + 0.004); g.gain.setValueAtTime(0.2, t + S16 * 0.8); g.gain.linearRampToValueAtTime(0, t + S16 * 0.98); f.connect(g).connect(N.vitriol.in); osc('sawtooth', 440 * 2 ** ((n - 69) / 12), t, S16, f); }
+    if (s % 8 === 0) for (const m of s ? [57, 60, 65, 69] : [57, 60, 64, 71]) { const f = c.createBiquadFilter(), g = c.createGain(); f.frequency.value = 1500; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.075, t + 0.03); g.gain.setValueAtTime(0.075, t + 7.6 * S16); g.gain.linearRampToValueAtTime(0, t + 8.2 * S16); f.connect(g).connect(N.snap.in); osc('sawtooth', 440 * 2 ** ((m - 69) / 12) * 1.002, t, 8.3 * S16, f); osc('triangle', 440 * 2 ** ((m - 69) / 12) * 0.997, t, 8.3 * S16, f); }
+    for (const x of fx) if (x.n.hit) for (const [h, db] of hitsOf(x.e.p.from)) if (h === s) x.n.hit(t, db);
+  };
+  return { wire, set, step, N };
+}
+const sound = (() => {
+  let c, m, on = false, next = 0, s = 0, t0 = 0, timer;
+  const tick = () => { while (next < c.currentTime + 0.12) { m.step(s, next); if (s === 0) t0 = next; next += S16; s = (s + 1) % 16; } };
+  const paint = () => {
+    if (!on) return; requestAnimationFrame(paint);
+    const buf = new Float32Array(512); for (const st of $$('.strip')) { m.N[st.dataset.ch].an.getFloatTimeDomainData(buf); let p = 0; for (const v of buf) p = Math.max(p, Math.abs(v)); $('.meter i', st).style.transform = `scaleY(${clamp(1 + (20 * Math.log10(p + 1e-5)) / 48)})`; }
+    const x = (((c.currentTime - t0) / (16 * S16) + 1) % 1) * 240; $$('.pic .ph').forEach((p) => p.setAttribute('d', `M${x} 0V66`));
+  };
+  const face = () => { const b = $('#play'); b.innerHTML = I(on ? ICON.stop : ICON.play); b.setAttribute('aria-pressed', on); b.dataset.tip = on ? 'Stop' : 'Play'; };
+  return { face, wire: () => m?.wire(), set: () => m?.set(), toggle() { on = !on; face(); if (on) { c = new AudioContext(); m = makeSound(c); m.wire(); s = 0; next = t0 = c.currentTime + 0.06; timer = setInterval(tick, 30); tick(); paint(); } else { clearInterval(timer); c.close(); m = null; $$('.meter i').forEach((i) => (i.style.transform = 'scaleY(0)')); $$('.pic .ph').forEach((p) => p.setAttribute('d', 'M-5 0V66')); } } };
+})();
+$('#undo').innerHTML = I(ICON.undo); sound.face(); draw();
+const show = new URLSearchParams(location.search).get('show'); // ?show=drums|vitriol|snap|master, &open=add|from
+if (show && S.chains[show]) { S.sel = show; draw(); }
+const open = new URLSearchParams(location.search).get('open'); if (open) document.fonts.ready.then(() => $(open === 'from' ? '[data-from]' : '.add').click());
+/* ---------- ?selftest ---------- */
+if (/[?&]selftest/.test(location.search)) (async () => {
+  const out = [], ok = (n, v, x = '') => out.push(`${v ? 'PASS' : 'FAIL'} ${n} ${x}`), ev = (t, el, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, clientX: x, clientY: y, pointerId: 1 })), mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  await document.fonts.ready; draw(); const start = JSON.stringify(S);
+  for (const ch of Object.keys(S.chains)) { S.sel = ch; draw(); const bad = $$('.card *,.strip *').filter((e) => e.clientWidth && getComputedStyle(e).display !== 'inline' && !e.closest('svg') && e.scrollWidth > e.clientWidth + 1).map((e) => e.className + ':' + e.textContent.trim().slice(0, 14)); const over = $$('.card').filter((c) => { const r = c.getBoundingClientRect(); return $$('*', c).some((e) => !e.closest('svg') && e.getBoundingClientRect().right > r.right + 1); }); ok(`${ch}: nothing cut off`, !bad.length && !over.length, bad.join(', ')); const f = $('#fx'); ok(`${ch}: fits without scrolling`, f.scrollHeight <= f.clientHeight + 1, `${f.scrollHeight}/${f.clientHeight}`); }
+  S.sel = 'vitriol'; S.chains.vitriol = ['sidechain', 'comp', 'eq', 'dist', 'chorus', 'phaser', 'filter', 'lofi'].map((t) => mk(t)); draw(); ok('a full chain: 8 cards, no more +', $$('.card').length === 8 && !$('.add')); { const f = $('#fx'); out.push(`INFO full chain height ${f.scrollHeight}/${f.clientHeight}`); } S = JSON.parse(start);
+  S.sel = 'vitriol'; draw(); const ids = () => S.chains.vitriol.map((e) => e.type).join();
+  let [x, y] = mid($$('.card .h b')[1]), a = $$('.card')[0].getBoundingClientRect(); ev('pointerdown', $$('.card .h b')[1], x, y); ev('pointermove', document, x - 20, y); ev('pointermove', document, a.left + 10, a.top + 20); ev('pointerup', document, 0, 0); ok('drag reorders', ids() === 'sidechain,dist', ids());
+  undo(); ok('undo puts it back', ids() === 'dist,sidechain', ids());
+  $('.add').click(); ok('the add menu fits', popEl && popEl.getBoundingClientRect().bottom <= innerHeight && popEl.getBoundingClientRect().right <= innerWidth); $('[data-v=phaser]').click(); ok('add', ids() === 'dist,sidechain,phaser', ids()); $$('[data-del]')[2].click(); ok('remove', ids() === 'dist,sidechain', ids());
+  $('[data-to]').click(); $('.pop [data-v=snap]').click(); ok('To moves the sidechain', S.sel === 'snap' && S.chains.snap.length === 3 && ids() === 'dist'); undo();
+  [x, y] = mid($$('.card .h b')[0]); const [sx, sy] = mid($('.strip[data-ch=drums]')); ev('pointerdown', $$('.card .h b')[0], x, y); ev('pointermove', document, sx, sy); ev('pointerup', document, sx, sy); ok('dragging onto a strip moves it there', S.chains.drums.length === 3 && S.sel === 'drums'); undo();
+  $('[data-from]') || draw(); const rms = async (from, amt) => { S = JSON.parse(start); for (const e of S.chains.snap) if (e.type === 'sidechain') Object.assign(e.p, { from, amt }); S.mix.drums.level = 0; S.mix.vitriol.level = 0; S.mix.snap.rev = S.mix.snap.dly = 0; const c = new OfflineAudioContext(2, 48000 * 2, 48000), m = makeSound(c); m.wire(); for (let i = 0; i < 16; i++) m.step(i, 0.01 + i * S16); const d = (await c.startRendering()).getChannelData(0), w = (t) => { let s = 0; const i = Math.round((0.01 + t) * 48000); for (let k = 0; k < 1500; k++) s += d[i + k] ** 2; return 10 * Math.log10(s / 1500 + 1e-12); }; return w(3.6 * S16) - w(4.1 * S16); };
+  const k = await rms('drums:kick', 0.9), z = await rms('drums:kick', 0), h = await rms('drums:hat', 0.9); ok('the kick pumps SNAP', k > 9, k.toFixed(1) + ' dB'); ok('amount 0 does nothing', Math.abs(z) < 4, z.toFixed(1) + ' dB'); ok('from the hat, no dip on the kick', h < k - 6, h.toFixed(1) + ' dB');
+  const all = JSON.parse(start); for (const t of Object.keys(FX)) { S = JSON.parse(start); const ch = FX[t].master ? 'master' : 'snap'; S.chains[ch] = [mk(t)]; const c = new OfflineAudioContext(2, 24000, 48000), m = makeSound(c); m.wire(); for (let i = 0; i < 4; i++) m.step(i, i * S16); const d = (await c.startRendering()).getChannelData(0); let p = 0, nan = false; for (const v of d) { p = Math.max(p, Math.abs(v)); nan ||= v !== v; } ok(`${FX[t].name} sounds`, p > 0.05 && p < 1.5 && !nan, 'peak ' + p.toFixed(2)); }
+  S = all; past.length = 0; draw(); document.body.append(Object.assign(document.createElement('pre'), { id: 'log', textContent: out.join('\n') })); document.title = out.some((l) => l.startsWith('FAIL')) ? 'FAIL' : 'PASS'; fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+})();
+</script>
+</body>
+</html>

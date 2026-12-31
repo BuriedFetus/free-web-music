@@ -1,4 +1,5 @@
-//! The master effects chain: Reverb, Delay, Lo-fi and Low-pass, in an order the user chooses.
+//! The master effects chain: Reverb, Delay, Lo-fi and Filter (`LOWPASS`), and effects added to it (`insert.rs`), in an
+//! order the user chooses. Instruments have their own chains: `insert::Chain`.
 //!
 //! Every effect is a stage the mix passes through, in chain order. Reverb and Delay are fed by the
 //! instruments' send knobs (post-fader), and their stage adds their return to the mix at that point:
@@ -6,6 +7,7 @@
 //! in place. An effect not in the chain is skipped.
 
 pub mod delay;
+pub mod insert;
 pub mod line;
 pub mod lofi;
 pub mod lowpass;
@@ -13,6 +15,7 @@ pub mod reverb;
 
 use crate::BLOCK;
 use delay::Delay;
+use insert::{Cells, Order, CELLS, END};
 use lofi::Lofi;
 use lowpass::Lowpass;
 use reverb::Reverb;
@@ -22,7 +25,9 @@ pub const REVERB: u8 = 0;
 pub const DELAY: u8 = 1;
 pub const LOFI: u8 = 2;
 pub const LOWPASS: u8 = 3;
-pub const NONE: u8 = 255;
+/// An added effect in the master chain: ADDED + its cell.
+pub const ADDED: u8 = 16;
+pub const NONE: u8 = END;
 
 /// Parameter numbers for `fwm_fx` (values are 0..1 unless noted).
 pub mod param {
@@ -49,6 +54,7 @@ pub mod param {
     pub const LP_ON: u32 = 30;
     pub const LP_CUTOFF: u32 = 31;
     pub const LP_RESONANCE: u32 = 32;
+    pub const LP_HIGH: u32 = 33;
 }
 
 pub struct Fx {
@@ -56,7 +62,10 @@ pub struct Fx {
     pub delay: Delay,
     pub lofi: Lofi,
     pub lowpass: Lowpass,
-    chain: [u8; 4],
+    /// Effects added to the master chain.
+    pub added: Cells,
+    order: Order,
+    coef: f32,
     /// Send buses, filled by the strips each block: [A left, A right, B left, B right].
     pub sends: [[f32; BLOCK]; 4],
     /// Samples since Reverb / Delay last got input or made sound: past `SLEEP`, they are skipped.
@@ -75,7 +84,9 @@ impl Fx {
             delay: Delay::new(fs),
             lofi: Lofi::new(fs),
             lowpass: Lowpass::new(fs),
-            chain: [REVERB, DELAY, LOFI, LOWPASS],
+            added: Cells::new(fs),
+            order: Order::new(fs, &[REVERB, DELAY, LOFI, LOWPASS]),
+            coef: crate::dsp::one_pole_coef(0.006, fs),
             sends: [[0.0; BLOCK]; 4],
             quiet: [0; 2],
             fs,
@@ -84,18 +95,15 @@ impl Fx {
 
     /// The order of the chain (unknown ids and repeats are dropped; missing = not in the chain).
     pub fn set_chain(&mut self, ids: &[u8]) {
-        let mut c = [NONE; 4];
-        let mut n = 0;
-        for &id in ids {
-            if id <= LOWPASS && !c[..n].contains(&id) && n < 4 {
-                c[n] = id;
-                n += 1;
-            }
+        let mut c = [NONE; CELLS];
+        let known = ids.iter().copied().filter(|&id| id <= LOWPASS || (ADDED..ADDED + CELLS as u8).contains(&id));
+        for (o, id) in c.iter_mut().zip(known) {
+            *o = id;
         }
-        self.chain = c;
+        self.order.set(&c);
     }
-    pub fn chain(&self) -> [u8; 4] {
-        self.chain
+    pub fn chain(&self) -> [u8; CELLS] {
+        self.order.wanted()
     }
 
     pub fn set(&mut self, p: u32, v: f32) {
@@ -126,6 +134,7 @@ impl Fx {
             LP_ON => self.lowpass.on = on,
             LP_CUTOFF => self.lowpass.cutoff = v,
             LP_RESONANCE => self.lowpass.resonance = v,
+            LP_HIGH => self.lowpass.high = on,
             _ => return,
         }
         match p / 10 {
@@ -139,7 +148,7 @@ impl Fx {
     /// Run the chain over the mix (l, r), first `n` samples. Clears the send buses afterwards.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], n: usize) {
         let sleep = (SLEEP_S * self.fs) as usize;
-        for id in self.chain {
+        for id in self.order.now() {
             match id {
                 REVERB | DELAY => {
                     let k = id as usize; // 0 reverb, 1 delay
@@ -165,9 +174,14 @@ impl Fx {
                 }
                 LOFI => self.lofi.process(&mut l[..n], &mut r[..n]),
                 LOWPASS => self.lowpass.process(&mut l[..n], &mut r[..n]),
-                _ => {}
+                _ => {
+                    if let Some(Some(c)) = self.added.cells.get_mut(id.wrapping_sub(ADDED) as usize) {
+                        c.process(&mut l[..n], &mut r[..n], false, self.coef, &|_| None);
+                    }
+                }
             }
         }
+        self.order.finish(&mut l[..n], &mut r[..n]);
         for s in self.sends.iter_mut() {
             s[..n].fill(0.0);
         }

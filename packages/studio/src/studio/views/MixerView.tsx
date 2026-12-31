@@ -1,23 +1,21 @@
 // Mixer: one strip per instrument (in the Song arrangement's order) and the master.
-// Strip: nameplate (click = select the instrument), Mute and Solo, Reverb and Delay sends, Pan and Duck
-// (sidechain: the instrument it dips under, how deep), level
-// fader with a live meter. Maximised (Tab, or the master's chain button), the effects chain shows under the strips.
+// Strip: nameplate (click = select the instrument), Mute and Solo, Reverb and Delay sends, Pan, its effects (small icons:
+// click = show them), level fader with a live meter. Maximised (Tab, or the effects icons), the selected strip's effects show
+// under the strips; an effect dragged from there onto another strip moves to it.
 // Mute is the instrument's one Mute (the same as in the Song arrangement). Everything is in the shared
 // song, so others see the faders move and a ring on the control someone is touching.
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { MASTER_METER } from '@fwm/engine';
 import type { Peer } from '../../collab/presence';
 import { useEngine } from '../../engine/EngineProvider';
-import { FX_NAMES } from '../../model/fx';
+import { MASTER } from '../../model/fx';
 import { DEFAULT_MIX, faderDb, type TrackInfo } from '../../model/project';
 import { useDeviceTokens, usePrimitives } from '../../theme/Theme';
 import { useStudio } from '../context';
 import { Fit } from '../Fit';
-import { Icon } from '../icons';
 import { toPresence } from './common';
-import { FxRack } from './FxRack';
+import { FxIcons, fxNames, fxOwner, FxRack } from './FxRack';
 
-const MASTER = 'master'; // presence "track" for the master strip
 const fmtDb = (v: number) => {
   const db = faderDb(v);
   return db === -Infinity ? '−∞ dB' : `${db > 0 ? '+' : ''}${db.toFixed(1)} dB`;
@@ -65,7 +63,8 @@ function Meter({ index, label }: { index: number; label: string }) {
   );
 }
 
-export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]; expanded?: boolean; onExpand?(): void }) {
+/** `fxOpen`: an Effects panel is on screen beside it (then the icons only choose whose effects it shows). */
+export function MixerView({ peers, expanded = false, fxOpen = false, onExpand }: { peers: Peer[]; expanded?: boolean; fxOpen?: boolean; onExpand?(): void }) {
   const { project, ws, setWs, presence, slotOf } = useStudio();
   const P = usePrimitives();
   const tokens = useDeviceTokens('mixer');
@@ -74,15 +73,21 @@ export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]
   const who = (track: string, control: string) => peers.filter((p) => p.touch?.track === track && p.touch.control === control).map(toPresence);
   const touch = (track: string, control: string | null) => presence.set({ touch: control ? { track, control } : null });
 
+  const shown = expanded || fxOpen ? fxOwner(ws) : ws.track;
+  const select = (owner: string) => setWs(owner === MASTER ? { fxMaster: ws.track } : { track: owner, fxMaster: null });
+  const fxButton = (owner: string, name: string) => (
+    <button type="button" className="fwm-strip__fx" aria-label={`Effects of ${name}`} data-tip={fxNames(project, owner)} data-tip-more="Click: show its effects"
+      onClick={() => { select(owner); if (!expanded && !fxOpen) onExpand?.(); }}><FxIcons project={project} owner={owner} /></button>
+  );
+
   const strip = (t: TrackInfo) => {
     const mix = project.mix(t.id);
     const slot = slotOf(t.id);
     const silent = t.seq.mute || (anySolo && !mix.solo);
-    const duckOn = !!mix.duck && mix.duck !== t.id && tracks.some((o) => o.id === mix.duck);
     return (
-      <div key={t.id} className={'fwm-strip' + (ws.track === t.id ? ' is-sel' : '') + (silent ? ' is-silent' : '')} role="group" aria-label={`${t.name} channel`}>
-        <button type="button" className="fwm-strip__plate" data-device={t.device} onClick={() => setWs({ track: t.id })}
-          title={`${t.name}: select this instrument`} aria-pressed={ws.track === t.id}>
+      <div key={t.id} data-owner={t.id} className={'fwm-strip' + (shown === t.id ? ' is-sel' : '') + (silent ? ' is-silent' : '')} role="group" aria-label={`${t.name} channel`}>
+        <button type="button" className="fwm-strip__plate" data-device={t.device} onClick={() => select(t.id)}
+          title={`${t.name}: select this instrument`} aria-pressed={shown === t.id}>
           {t.name}
         </button>
         <span className="fwm-strip__ms">
@@ -103,18 +108,7 @@ export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]
           <P.Knob label="Pan" value={(mix.pan + 1) / 2} defaultValue={0.5} format={fmtPan}
             onChange={(v) => project.setMix(t.id, { pan: Math.round((v * 2 - 1) * 100) / 100 })}
             presence={who(t.id, 'mix.pan')} onGestureStart={() => touch(t.id, 'mix.pan')} onGestureEnd={() => touch(t.id, null)} />
-          {/* sidechain: dips each time the chosen instrument plays (engine: duck.rs) */}
-          <span className={'fwm-duck' + (duckOn ? '' : ' is-off')}>
-            <P.Knob label="Duck" value={mix.duckAmt} defaultValue={DEFAULT_MIX.duckAmt} format={(v) => `${Math.round(v * 24)} dB`}
-              onChange={(v) => project.setMix(t.id, { duckAmt: v })}
-              presence={who(t.id, 'mix.duckAmt')} onGestureStart={() => touch(t.id, 'mix.duckAmt')} onGestureEnd={() => touch(t.id, null)} />
-          </span>
-          <select className="fwm-duck__src" value={duckOn ? mix.duck : ''} aria-label={`${t.name}: duck under`}
-              data-tip="Duck under" data-tip-more="Dips each time this instrument plays (sidechain)"
-              onChange={(e) => { project.setMix(t.id, { duck: e.target.value }); e.target.blur(); }}>
-              <option value="">—</option>
-              {tracks.filter((o) => o.id !== t.id).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          {fxButton(t.id, t.name)}
         </div>
         <div className="fwm-strip__fader">
           {slot != null && <Meter index={slot * 2} label={t.name} />}
@@ -132,15 +126,11 @@ export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]
     <div className={'fwm-mixer mixer' + (expanded ? ' is-expanded' : '')} data-device="mixer" style={tokens as CSSProperties}>
       <div className="fwm-mixer__desk">
         {tracks.length ? tracks.map(strip) : <p className="fwm-mixer__empty">Bring an instrument in from the Library: it gets a strip here.</p>}
-        <div className="fwm-strip fwm-strip--master" role="group" aria-label="Master">
-          <div className="fwm-strip__plate fwm-strip__plate--master">MASTER</div>
+        <div data-owner={MASTER} className={'fwm-strip fwm-strip--master' + (shown === MASTER ? ' is-sel' : '')} role="group" aria-label="Master">
+          <button type="button" className="fwm-strip__plate fwm-strip__plate--master" aria-pressed={shown === MASTER} title="Master: show the effects of the whole mix" onClick={() => select(MASTER)}>MASTER</button>
           <span className="fwm-strip__ms" aria-hidden="true" />
-          <div className="fwm-strip__sends">
-          <button type="button" className="fwm-ib fwm-strip__chain" onClick={onExpand} disabled={expanded} aria-label="Effects"
-            data-tip={project.fxChain.filter((id) => project.fx(id + '.on')).map((id) => FX_NAMES[id]).join(' ➜ ') || 'No effects'}
-            data-tip-more={expanded ? 'The effects chain is below' : 'Show the effects (full size)'}><Icon id="vFx" /></button>
-          </div>
-          <div className="fwm-strip__knobs" aria-hidden="true" />
+          <div className="fwm-strip__sends" />
+          <div className="fwm-strip__knobs">{fxButton(MASTER, 'Master')}</div>
           <div className="fwm-strip__fader">
             <Meter index={MASTER_METER} label="Master" />
             <P.Fader label="Master" size="lg" value={project.masterLevel} defaultValue={DEFAULT_MIX.level} format={fmtDb}
@@ -156,14 +146,13 @@ export function MixerView({ peers, expanded = false, onExpand }: { peers: Peer[]
   );
 }
 
-/** The effects chain on its own, as a panel (the same rack the full-size Mixer shows). Fitted like an instrument
- *  (Fit): one row in the sound's order, scaled to the panel, never wrapped; the cards take the panel's height and
- *  their pictures grow into it. The left column keeps the badge's corner free. */
+/** The effects on their own, as a panel (the same rack the full-size Mixer shows). Fitted (Fit): the scale that shows the
+ *  whole chain biggest, on one line or more. The left column keeps the badge's corner free. */
 export function FxView({ peers }: { peers: Peer[] }) {
   const tokens = useDeviceTokens('mixer');
   return (
     <div className="fwm-badgecol fwm-mixer mixer fwm-fxview" data-device="mixer" style={tokens as CSSProperties}>
-      <Fit width={1120}>
+      <Fit width={620} max={1.6}>
         <FxRack peers={peers} />
       </Fit>
     </div>

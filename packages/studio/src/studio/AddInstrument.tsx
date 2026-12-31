@@ -60,8 +60,8 @@ export function askAddInstrument(row: string | null) {
 type Mode = 'song' | 'add' | 'swap';
 
 /** The instrument icon in a panel header and its pop-up. `takesAsk`: this one answers the arrangement's
- *  "+ Add instrument" (only the Device panel's, so the list opens once). */
-export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: boolean }) {
+ *  "+ Add instrument" (only the Device panel's, so the list opens once). `master`: Master can be chosen too (Effects). */
+export function InstPicker({ peers, takesAsk, master }: { peers: Peer[]; takesAsk?: boolean; master?: boolean }) {
   const st = useStudio();
   const { project, ws, setWs } = st;
   const pop = usePop();
@@ -92,6 +92,7 @@ export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: bool
 
   const tracks = project.tracks();
   const cur = ws.track ? project.track(ws.track) : null;
+  const onMaster = !!master && (!ws.track || ws.fxMaster === ws.track);
   const toggle = () => {
     setMode(tracks.length ? 'song' : 'add');
     pop.setOpen(!pop.open);
@@ -115,12 +116,12 @@ export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: bool
   return (
     <div className="fwm-pop fwm-instpick" ref={pop.box} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
       <button type="button" className="fwm-instbtn" aria-haspopup="dialog" aria-expanded={pop.open}
-        aria-label={cur ? `Instrument: ${cur.name}` : 'Instruments'} data-tip={cur ? cur.name : 'Instruments'}
+        aria-label={onMaster ? 'Master' : cur ? `Instrument: ${cur.name}` : 'Instruments'} data-tip={onMaster ? 'Master' : cur ? cur.name : 'Instruments'}
         data-tip-more="Click: the song's instruments, and + to add one" onClick={toggle}>
-        {cur ? <i className="fwm-thumb fwm-thumb--icon" data-device={cur.device} aria-hidden="true">{cur.name}</i> : <Icon id="plus" />}
+        {onMaster ? <i className="fwm-thumb fwm-thumb--icon fwm-thumb--master" aria-hidden="true">Master</i> : cur ? <i className="fwm-thumb fwm-thumb--icon" data-device={cur.device} aria-hidden="true">{cur.name}</i> : <Icon id="plus" />}
       </button>
       {/* who is on this instrument: you, then the others (they used to sit inside the instrument) */}
-      {cur && [{ id: 'me', name: st.user.name, color: st.user.color }, ...peers.filter((p) => p.track === cur.id).map((p) => ({ id: String(p.clientId), name: p.user.name, color: p.user.color }))].map((f) => (
+      {cur && !onMaster && [{ id: 'me', name: st.user.name, color: st.user.color }, ...peers.filter((p) => p.track === cur.id).map((p) => ({ id: String(p.clientId), name: p.user.name, color: p.user.color }))].map((f) => (
         <span key={f.id} className="fwm-av" style={{ background: f.color }} title={f.name}>{f.name[0]}</span>
       ))}
       {pop.open && (
@@ -138,9 +139,9 @@ export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: bool
                     </span>
                   </div>
                 ) : (
-                  <button key={t.id} type="button" aria-pressed={t.id === ws.track} aria-label={`Show ${t.name}`}
+                  <button key={t.id} type="button" aria-pressed={t.id === ws.track && !onMaster} aria-label={`Show ${t.name}`}
                     data-tip={t.name} data-tip-more="Click: show it · right-click: remove it" data-tip-key="Del"
-                    onClick={() => { setWs({ track: t.id }); pop.setOpen(false); }}
+                    onClick={() => { setWs({ track: t.id, fxMaster: null }); pop.setOpen(false); }}
                     onContextMenu={(e) => { e.preventDefault(); setConfirm(t.id); }}
                     onKeyDown={(e) => (e.key === 'Delete' || e.key === 'Backspace') && (e.preventDefault(), setConfirm(t.id))}>
                     <i className="fwm-thumb fwm-insts__sq" data-device={t.device} aria-hidden="true">{t.name}</i>
@@ -149,6 +150,12 @@ export function InstPicker({ peers, takesAsk }: { peers: Peer[]; takesAsk?: bool
                     ))}
                   </button>
                 ),
+              )}
+              {master && (
+                <button type="button" aria-pressed={onMaster} aria-label="Show Master" data-tip="Master" data-tip-more="The effects of the whole mix"
+                  onClick={() => { setWs({ fxMaster: ws.track }); pop.setOpen(false); }}>
+                  <i className="fwm-thumb fwm-insts__sq fwm-thumb--master" aria-hidden="true">Master</i>
+                </button>
               )}
               <button type="button" className="fwm-addinst" aria-label="+ Add instrument" data-tip="Add an instrument" onClick={() => setMode('add')}>
                 <Icon id="plus" />

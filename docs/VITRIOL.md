@@ -1,11 +1,11 @@
 # Vitriol: acid lines from a night laboratory
 
 A one-voice acid bassline synth, in the neon-line look of VA_BEER and SNAP. The *sound* follows the classic acid boxes; the
-name (the old word for sulphuric acid, and a family of minerals), the art and the layout are ours. Branch `vitriol`.
+name (the old word for sulphuric acid, and a family of minerals), the art and the layout are ours.
 Code: `packages/engine/src/devices/vitriol.rs`, `dsp/diode.rs`, `packages/studio/src/devices/vitriol/`.
 
 ## Where it stands (2026-12-29)
-Built in one go and measured. **Not judged by ear yet.**
+Built in one go, measured, merged (PR #50). First listen: the sound is approved as it is.
 
 | Object | Drag | Click |
 |---|---|---|
@@ -49,7 +49,6 @@ on the Raspberry Pi with everything on. The face: 60 pictures a second small, 30
 - Not confirmed by a source: the slide time (about 60 ms is often quoted) and the amp's fade. Ours are knobs; judge by ear.
 
 ## Left
-- A listen: the squelch, the accents, the twelve sounds.
 - A slide between two notes of the *same* pitch is cut when the Piano roll tidies overlaps; the tubes can write it again.
 
 [cm]: https://www.patreon.com/posts/patch-ideas-i-tb-41917616

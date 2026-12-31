@@ -445,19 +445,23 @@
 .fwm-strip.is-silent .fwm-strip__fader, .fwm-strip.is-silent .fwm-knob { opacity: .45; }
 .fwm-strip--master { width: 118px; margin-left: auto; background: var(--fwm-roll2); }
 .fwm-app .fwm-strip__plate { width: 100%; height: 40px; border: 0; border-radius: calc(7px * var(--fwm-round)); cursor: pointer; display: grid; place-items: center; padding: 0 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: var(--dev-texture), linear-gradient(160deg, var(--dev-case), var(--dev-case2)); background-size: 5px 5px, auto; color: var(--dev-silk); font: 900 15px/1 var(--fwm-font-display); letter-spacing: .05em; text-transform: uppercase; box-shadow: inset 0 -4px 0 var(--dev-acc); }
-.fwm-app .fwm-strip__plate--master { cursor: default; background: var(--fwm-roll-ink); color: var(--fwm-roll-deep); box-shadow: none; letter-spacing: .08em; }
+.fwm-app .fwm-strip__plate--master { background: var(--fwm-roll-ink); color: var(--fwm-roll-deep); box-shadow: none; letter-spacing: .08em; }
 .fwm-strip__fader { display: flex; align-items: flex-start; gap: 4px; }
 /* compact knobs on strips; the master keeps the same row free so all faders line up */
 .fwm-strip__knobs { height: 82px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; align-content: start; row-gap: 2px; width: 100%; }
 .fwm-strip--master .fwm-strip__knobs { display: block; }
-/* Pan and Duck side by side, the size of the sends; the Duck's source picker under both, the strip's width */
+/* Pan, and beside it the strip's effects as small icons */
 .fwm-strip .fwm-strip__knobs .fwm-knob { width: 46px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob svg { width: 34px; height: 34px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob__val { font-size: 13px; height: 12px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob .fwm-silk { font-size: 10px; }
-.fwm-duck { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.fwm-duck.is-off .fwm-knob { opacity: .45; }
-.fwm-app .fwm-duck__src { grid-column: 1 / -1; width: 100%; height: 20px; font-size: 11px; padding: 0 2px; border-radius: calc(5px * var(--fwm-round)); border: 1px solid color-mix(in srgb, var(--fwm-roll-ink) 35%, transparent); background: var(--fwm-roll-btn); color: var(--fwm-roll-ink); cursor: pointer; }
+/* its effects: up to 8 icons; the whole block is the button */
+.fwm-app .fwm-strip__fx { width: 46px; min-height: 60px; padding: 2px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px; border: 0; border-radius: calc(6px * var(--fwm-round)); background: var(--fwm-roll-deep); color: var(--fwm-note); cursor: pointer; }
+.fwm-strip__fx .fwm-i { width: 19px; height: 19px; display: block; }
+.fwm-strip__fx i:nth-child(n + 5) .fwm-i, .fwm-strip__fx:has(i:nth-child(5)) .fwm-i { width: 13px; height: 13px; }
+.fwm-strip__fx i.is-off { opacity: .4; }
+.fwm-strip--master .fwm-strip__fx { width: 80px; margin: 0 auto; }
+.fwm-strip.is-over { box-shadow: inset 0 0 0 3px var(--fwm-ok); }
 .fwm-strip .fwm-knob { width: 90px; }
 .fwm-strip .fwm-knob svg { width: 44px; height: 44px; }
 .fwm-strip .fwm-knob__val { font-size: 15px; height: 14px; }
@@ -480,13 +484,10 @@
 .fwm-strip__sends .fwm-knob svg { width: 34px; height: 34px; }
 .fwm-strip__sends .fwm-knob__val { font-size: 13px; height: 12px; }
 .fwm-strip__sends .fwm-knob .fwm-silk { font-size: 10px; }
-.fwm-app .fwm-strip__chain { align-self: center; }
-.fwm-app .fwm-strip__chain:disabled { opacity: .5; cursor: default; }
 
 /* effects chain: the sound flows left to right, arrows between the steps */
 .fwm-fxrack { padding: 0 10px 12px; }
-/* Effects: one row in the sound's order, scaled (Fit), never wrapped; in the Effects view the cards take the height
-   and their pictures grow into it */
+/* Effects: in the sound's order, on as many lines as show it biggest (Fit) */
 .fwm-fxview { overflow: hidden; }
 /* the chain sits in the middle of the view, its cards as tall as the tallest; nothing inside a card stretches */
 .fwm-fit--fill .fwm-fxrack { height: 100%; display: flex; flex-direction: column; justify-content: center; box-sizing: border-box; }
@@ -496,43 +497,55 @@
 .fwm-fxu__on[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-roll-deep); }
 .fwm-fxu__on .fwm-i { width: 16px; height: 16px; }
 .fwm-fxview .fwm-fxrack { padding-top: 10px; }
-.fwm-fxflow { display: flex; flex-wrap: nowrap; align-items: stretch; row-gap: 10px; padding: 2px 2px 10px; }
+.fwm-fxflow { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 10px; padding: 2px 2px 10px; }
+.fwm-mixer.is-expanded .fwm-fxflow { max-width: 1160px; }
 .fwm-fxstep { display: flex; align-items: stretch; flex: none; }
 .fwm-arrow { flex: none; display: grid; place-items: center; width: 34px; font-size: 28px; line-height: 1; color: var(--fwm-note); text-shadow: 0 0 calc(8px * var(--fwm-glow)) var(--fwm-note); }
-.fwm-endcap { flex: none; width: 240px; min-height: 120px; display: grid; place-content: center; gap: 4px; text-align: center; padding: 8px; border-radius: calc(10px * var(--fwm-round)); border: 2px dashed color-mix(in srgb, var(--fwm-roll-ink) 35%, transparent); background: var(--fwm-roll-deep); color: var(--fwm-roll-ink); }
-.fwm-endcap b { font: 900 14px/1 var(--fwm-font-display); letter-spacing: .04em; }
-.fwm-endcap small { font-size: 11px; opacity: .75; }
-.fwm-endcap.is-drop { border-color: var(--fwm-note); }
+/* + : add an effect */
+.fwm-app .fwm-fxadd { flex: none; width: 110px; min-height: 120px; display: grid; place-items: center; border: 2px dashed color-mix(in srgb, var(--fwm-roll-ink) 35%, transparent); border-radius: calc(10px * var(--fwm-round)); background: none; color: var(--fwm-roll-ink); cursor: pointer; }
+.fwm-fxadd .fwm-i { width: 34px; height: 34px; }
+.fwm-app .fwm-fxadd:hover { border-color: var(--fwm-note); color: var(--fwm-note); }
+.fwm-fxmenu { width: max-content; min-width: 0; max-width: min(400px, 92vw); max-height: calc(100vh - 16px); overflow: auto; padding: 8px; }
+.fwm-fxmenu .fwm-menu__tiles { grid-template-columns: repeat(var(--n, 4), 84px); gap: 6px; }
+.fwm-fxmenu .fwm-menu__tiles button { padding: 10px 4px; gap: 5px; font-size: 13px; }
+.fwm-fxmenu .fwm-i { width: 28px; height: 28px; }
+.fwm-fxmenu .is-names button { min-height: 40px; align-content: center; }
+.fwm-fxmenu .is-names button.is-wide { grid-column: 1 / -1; }
+.fwm-fxmenu .fwm-menu__tiles button:disabled { opacity: .4; cursor: default; }
+.fwm-fxghost { position: fixed; z-index: 60; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 9px; background: var(--fwm-note); color: var(--fwm-on-note); font: 900 17px/1 var(--fwm-font-display); letter-spacing: .05em; text-transform: uppercase; }
+.fwm-thumb--master { background: var(--fwm-roll-ink) !important; color: var(--fwm-roll-deep) !important; }
 .fwm-fxu { flex: none; width: 250px; display: grid; align-content: start; gap: 8px; padding: 10px; border-radius: calc(10px * var(--fwm-round)); background: linear-gradient(160deg, var(--fwm-roll2), var(--fwm-roll)); color: var(--fwm-roll-ink); box-shadow: inset 0 1px 0 color-mix(in srgb, var(--fwm-roll-ink) 25%, transparent), 0 calc(4px * var(--fwm-depth)) calc(10px * var(--fwm-depth)) color-mix(in srgb, var(--fwm-bg) 60%, transparent); }
 .fwm-fxu.is-off { opacity: .62; }
 .fwm-fxu.is-dragging { opacity: .35; }
 .fwm-fxu.is-drop-before { box-shadow: -5px 0 0 var(--fwm-note); }
 .fwm-fxu.is-drop-after { box-shadow: 5px 0 0 var(--fwm-note); }
-.fwm-fxu__h { display: flex; align-items: center; gap: 6px; min-height: 30px; cursor: grab; }
-.fwm-fxu__h b { font: 900 18px/1 var(--fwm-font-display); letter-spacing: .06em; text-transform: uppercase; }
-.fwm-fxu__grip { opacity: .6; font-size: 16px; letter-spacing: -2px; }
-.fwm-fxu__mv { display: flex; gap: 3px; margin-left: auto; }
-.fwm-fxu__mv button { width: 28px; height: 28px; border-radius: 6px; border: 0; background: var(--fwm-roll-btn); color: var(--fwm-roll-ink); cursor: pointer; font-size: 12px; font-weight: 800; }
-.fwm-fxu__mv button:disabled { opacity: .35; cursor: default; }
-.fwm-fxu__s { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
-.fwm-fxu__s small { opacity: .75; font-size: 12px; }
+.fwm-fxu__h { display: flex; align-items: center; gap: 6px; min-height: 30px; cursor: grab; touch-action: none; user-select: none; }
+.fwm-fxu__h > .fwm-i { flex: none; width: 20px; height: 20px; color: var(--fwm-note); }
+.fwm-fxu__h b { font: 900 18px/1 var(--fwm-font-display); letter-spacing: .06em; text-transform: uppercase; flex: 1; }
+.fwm-fxu__x { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--fwm-roll-btn); color: var(--fwm-roll-ink); cursor: pointer; }
+.fwm-fxu__x .fwm-i { width: 14px; height: 14px; }
+.fwm-fxu__row { display: flex; align-items: center; gap: 8px; }
+.fwm-fxu__row > span { font: 600 13px var(--fwm-font-ui); }
+.fwm-fxu__route { display: flex; align-items: center; gap: 6px; }
+.fwm-app .fwm-fxu__route .fwm-tb { flex: 1 1 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fwm-fxu__on[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-on-note); }
-.fwm-fxu__seg { display: flex; flex-wrap: wrap; gap: 4px; }
-.fwm-fxu__knobs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 0; }
+.fwm-fxu__seg { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+.fwm-app .fwm-fxu__seg .fwm-tb { flex: 1 0 auto; }
+.fwm-fxu__knobs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 0; margin-top: auto; }
 .fwm-fxu__knobs--lp { justify-content: space-around; align-items: center; }
-.fwm-fxu .fwm-knob { width: 58px; }
+.fwm-fxu .fwm-knob { width: 57px; }
 .fwm-fxu .fwm-knob svg { width: 44px; height: 44px; }
 .fwm-fxu .fwm-knob--lg { width: 110px; }
 .fwm-fxu .fwm-knob--lg svg { width: 84px; height: 84px; }
 .fwm-fxu .fwm-knob__val { font-size: 14px; height: 13px; }
-.fwm-fxu .fwm-knob .fwm-silk { font-size: 11px; }
-.fwm-fxpic { border-radius: calc(7px * var(--fwm-round)); background: var(--fwm-roll-deep); overflow: hidden; }
+.fwm-fxu .fwm-knob .fwm-silk { font: 500 12px/1.1 var(--fwm-font-ui); letter-spacing: 0; white-space: nowrap; } /* four in a row, "Threshold" and all */
+.fwm-fxpic { position: relative; border-radius: calc(7px * var(--fwm-round)); background: var(--fwm-roll-deep); overflow: hidden; }
 .fwm-fxpic svg { width: 100%; height: 100%; display: block; }
 .fwm-fxpic__line { fill: none; stroke: var(--fwm-note); stroke-width: 2; filter: drop-shadow(0 0 calc(4px * var(--fwm-glow)) var(--fwm-note)); }
+.fwm-fxpic__live { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fwm-fxpic__db { fill: var(--fwm-roll-ink); font: 700 13px var(--fwm-font-ui); text-anchor: end; }
+.fwm-fxpic__dash { fill: none; stroke: var(--fwm-roll-ink); stroke-dasharray: 4 4; opacity: .6; }
 .fwm-fxpic__fill { fill: color-mix(in srgb, var(--fwm-note) 25%, transparent); }
-.fwm-shelf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; min-height: 52px; border: 2px dashed color-mix(in srgb, var(--fwm-roll-ink) 35%, transparent); border-radius: calc(10px * var(--fwm-round)); color: var(--fwm-roll-ink); opacity: .9; font-size: 13px; }
-.fwm-shelf.is-over { border-color: var(--fwm-note); opacity: 1; }
-.fwm-app .fwm-fxchip { min-height: 36px; padding: 0 14px; border-radius: 99px; border: 0; background: var(--fwm-roll2); color: var(--fwm-roll-ink); font: 900 15px/1 var(--fwm-font-display); letter-spacing: .05em; text-transform: uppercase; cursor: grab; }
 
 /* scope panel */
 .fwm-scopev { height: 100%; display: flex; flex-direction: column; }

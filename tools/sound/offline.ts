@@ -50,8 +50,9 @@ export class Offline {
     for (const [k, v] of Object.entries(settings)) if (k in FX_PARAMS) this.x.fwm_fx(FX_PARAMS[k as keyof typeof FX_PARAMS], v);
   }
   chain(ids: number[]) {
-    const c = [...ids, 255, 255, 255, 255].slice(0, 4);
-    this.x.fwm_fx_chain(c[0], c[1], c[2], c[3]);
+    // two 32-bit words, one byte per effect (255 = none), as the worklet's packed()
+    const v = new DataView(Uint8Array.from({ length: 8 }, (_, i) => ids[i] ?? 255).buffer);
+    this.x.fwm_fx_chain(v.getUint32(0, true), v.getUint32(4, true));
   }
   /** Geode: a tape, as the worklet's `sample` does it. */
   sample(slot: number, l: Float32Array, r?: Float32Array) {

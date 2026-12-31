@@ -1,10 +1,23 @@
-// The master effects, as stored in the shared song (top-level Y.Map `fwm.fx`, flat keys).
-// The chain lists the effects the mix goes through, in order; the others sit on the shelf.
+// Effects, as stored in the shared song. Every instrument has a chain (in its track's map, keys 'fx.…') and so has
+// Master (top-level Y.Map `fwm.fx`). Both use the same flat keys: 'chain' lists the effects the sound goes through, in
+// order, and '<effect>.<setting>' holds a setting. An effect in a chain is its kind, or its kind and a few letters
+// ('lofi~k3x9') so the same kind can be there twice; Master's first four are plain ('reverb', 'delay', 'lofi', 'lowpass').
+// Reverb and Delay are Master's only: one room for everybody, fed by the strips' sends. Sidechain is an instrument's.
 // Lo-fi keeps separate settings per style (Tape, Vinyl), so switching style never loses a tweak.
 
-export type FxId = 'reverb' | 'delay' | 'lofi' | 'lowpass';
-export const FX_ALL: FxId[] = ['reverb', 'delay', 'lofi', 'lowpass'];
-export const FX_NAMES: Record<FxId, string> = { reverb: 'Reverb', delay: 'Delay', lofi: 'Lo-fi', lowpass: 'Low-pass' };
+export type FxKind = 'reverb' | 'delay' | 'lofi' | 'lowpass' | 'sidechain';
+/** An effect in a chain: its kind, or `kind~letters`. */
+export type FxId = string;
+/** Whose chain: an instrument (its track id) or Master. */
+export const MASTER = 'master';
+/** Longest chain (the engine's cells, fx/insert.rs). */
+export const MAX_FX = 8;
+export const FX_ALL: FxKind[] = ['reverb', 'delay', 'lofi', 'lowpass'];
+/** What can be added to an instrument, and to Master. */
+export const FX_FOR_TRACK: FxKind[] = ['sidechain', 'lowpass', 'lofi'];
+export const FX_FOR_MASTER: FxKind[] = ['reverb', 'delay', 'lowpass', 'lofi'];
+export const FX_NAMES: Record<FxKind, string> = { reverb: 'Reverb', delay: 'Delay', lofi: 'Lo-fi', lowpass: 'Filter', sidechain: 'Sidechain' };
+export const fxKind = (id: FxId) => id.split('~')[0] as FxKind;
 export type LofiStyle = 'tape' | 'vinyl';
 export const LOFI_KEYS = ['wow', 'flutter', 'saturation', 'age', 'noise', 'crackle', 'mix'] as const;
 export type LofiKey = (typeof LOFI_KEYS)[number];
@@ -15,6 +28,21 @@ const LOFI_STYLES: Record<LofiStyle, Record<LofiKey, number>> = {
   tape: { wow: 0.35, flutter: 0.3, saturation: 0.5, age: 0.35, noise: 0, crackle: 0, mix: 1 },
   vinyl: { wow: 0.15, flutter: 0.05, saturation: 0.2, age: 0.55, noise: 0, crackle: 0, mix: 1 },
 };
+
+/** A synced Sidechain release: note lengths, in beats. */
+export const RELEASE_LENGTHS: [string, number][] = [['1/16', 0.25], ['1/8', 0.5], ['1/8.', 0.75], ['1/4', 1], ['1/4.', 1.5], ['1/2', 2], ['1 bar', 4]];
+// Sidechain settings as real values (the engine takes these).
+export const scThresholdDb = (v: number) => -60 + 60 * v;
+export const scAmountDb = (v: number) => 24 * v;
+export const scAttackS = (v: number) => 0.0005 * Math.pow(200, v); // 0.5 … 100 ms
+export const scReleaseS = (v: number) => 0.03 * Math.pow(50, v); // 30 ms … 1.5 s
+export const fmtTime = (s: number) => (s < 0.01 ? `${(s * 1000).toFixed(1)} ms` : s < 1 ? `${Math.round(s * 1000)} ms` : `${s.toFixed(2)} s`);
+/** What a Sidechain listens to: an instrument, or one pad of a drum machine (`track/pad`, pad 0-7). */
+export function parseFrom(from: unknown): { track: string; pad: number | null } {
+  const [track, pad] = String(from ?? '').split('/');
+  const n = Number(pad);
+  return { track, pad: pad !== undefined && Number.isInteger(n) && n >= 0 && n < 8 ? n : null };
+}
 
 /** Every key with its default. Numbers are 0..1 unless noted. */
 export const FX_DEFAULTS = {
@@ -36,22 +64,57 @@ export const FX_DEFAULTS = {
   'lowpass.on': true,
   'lowpass.cutoff': 1, // 60 Hz … 20 kHz; fully open = untouched
   'lowpass.resonance': 0.2,
+  'lowpass.high': false, // high-pass instead of low-pass
+  // Sidechain: its defaults are the Mixer's old Duck knob, so songs that used it sound the same
+  'sidechain.on': true,
+  'sidechain.from': '', // see parseFrom
+  'sidechain.threshold': 0.5, // -60 … 0 dB
+  'sidechain.amount': 0.5, // 0 … 24 dB
+  'sidechain.attack': 0,
+  'sidechain.release': Math.log(0.373 / 0.03) / Math.log(50),
+  'sidechain.sync': false, // Release in seconds, or as a note length
+  'sidechain.length': 3, // index in RELEASE_LENGTHS
 } as Record<string, number | boolean | string>;
 
+const VALID_ID = /^(reverb|delay|lofi|lowpass|sidechain)(~[a-z0-9]+)?$/;
+/** The setting a key is about, whichever effect it belongs to: 'lofi~k3x9.age' → 'lofi.age'. */
+const baseKey = (key: string) => key.replace(/~[a-z0-9]+/, '');
+export const fxDefault = (key: string) => FX_DEFAULTS[baseKey(key)];
 /** A stored value, made safe (type, range); unknown keys give undefined. */
 export function clampFx(key: string, v: unknown): number | boolean | string | undefined {
-  const d = FX_DEFAULTS[key];
+  const base = baseKey(key);
+  const d = FX_DEFAULTS[base];
   if (d === undefined) return undefined;
   if (typeof d === 'boolean') return !!v;
-  if (key === 'chain') {
-    const ids = String(v ?? '').split(',').filter((x, i, a) => (FX_ALL as string[]).includes(x) && a.indexOf(x) === i);
-    return ids.join(',');
-  }
-  if (key === 'lofi.style') return v === 'vinyl' ? 'vinyl' : 'tape';
+  if (key === 'chain') return String(v ?? '').split(',').filter((x, i, a) => VALID_ID.test(x) && a.indexOf(x) === i).slice(0, MAX_FX).join(',');
+  if (base === 'lofi.style') return v === 'vinyl' ? 'vinyl' : 'tape';
+  if (base === 'sidechain.from') return typeof v === 'string' ? v : '';
   const n = Number(v);
   if (!Number.isFinite(n)) return d;
-  if (key === 'delay.div') return Math.max(0, Math.min(DELAY_DIVS.length - 1, Math.round(n)));
+  const list = base === 'delay.div' ? DELAY_DIVS : base === 'sidechain.length' ? RELEASE_LENGTHS : null;
+  if (list) return Math.max(0, Math.min(list.length - 1, Math.round(n)));
   return Math.max(0, Math.min(1, n));
+}
+/** A list to choose from, not a knob: each choice is its own undo step. */
+export const isFxChoice = (key: string) => key === 'chain' || /\.(div|from|style)$/.test(key) || typeof fxDefault(key) === 'boolean';
+
+/** An added effect as the engine takes it (fx/insert.rs): `get` reads its settings ('age', 'on'…).
+ *  `source`: the engine's number for what a Sidechain listens to (-1 none). */
+export function engineAdded(kind: FxKind, get: (setting: string) => unknown, bpm: number, source: (from: string) => number): Record<string, number> {
+  const n = (k: string) => Number(get(k));
+  const on = get('on') ? 1 : 0;
+  if (kind === 'sidechain') {
+    const beats = RELEASE_LENGTHS[n('length')]?.[1] ?? 1;
+    return {
+      on, src: source(String(get('from'))), threshold: scThresholdDb(n('threshold')), amount: scAmountDb(n('amount')), attack: scAttackS(n('attack')),
+      release: get('sync') ? beats * (60 / Math.max(40, bpm)) : scReleaseS(n('release')),
+    };
+  }
+  if (kind === 'lofi') {
+    const style = get('style') === 'vinyl' ? 'vinyl' : 'tape';
+    return { on, vinyl: style === 'vinyl' ? 1 : 0, ...Object.fromEntries(LOFI_KEYS.map((k) => [k, n(`${style}.${k}`)])) };
+  }
+  return { on, cutoff: n('cutoff'), resonance: n('resonance'), high: get('high') ? 1 : 0 };
 }
 
 /** Everything the engine needs, from the stored values and the tempo. */
@@ -76,6 +139,7 @@ export function engineFx(get: (key: string) => unknown, bpm: number): Record<str
     'lowpass.on': b('lowpass.on'),
     'lowpass.cutoff': n('lowpass.cutoff'),
     'lowpass.resonance': n('lowpass.resonance'),
+    'lowpass.high': b('lowpass.high'),
   };
   for (const k of LOFI_KEYS) out['lofi.' + k] = n(`lofi.${style}.${k}`);
   return out;

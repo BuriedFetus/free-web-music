@@ -42,6 +42,11 @@ const PATHS = {
   spectrum: <path d="M4 20V13M8 20V8M12 20V11M16 20V5M20 20v-9" />,
   freeze: <><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9" /><path d="M9.5 4.5L12 7l2.5-2.5M9.5 19.5L12 17l2.5 2.5" /></>,
   gear: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" /></>,
+  fxSidechain: <path d="M2 6h4c2 0 1 12 4 12 4 0 4-12 8-12h4" />,
+  fxFilter: <path d="M2 8h9c4 0 4-3 6 2l3 10" />,
+  fxLofi: <><rect x="3" y="6" width="18" height="12" rx="1.5" /><circle cx="8.5" cy="11.5" r="1.8" /><circle cx="15.5" cy="11.5" r="1.8" /><path d="M8 18l1.5-2.5h5L16 18" /></>,
+  fxReverb: <path d="M4 20V5M8 20V8M12 20v-9M16 20v-6M20 20v-3" />,
+  fxDelay: <path d="M4 4v16M10 8v12M15 12v8M20 16v4" />,
   power: <><path d="M12 3v8" /><path d="M6.3 6.8a8 8 0 1 0 11.4 0" /></>,
   alone: <><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></>,
 } as const;

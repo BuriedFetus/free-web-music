@@ -182,7 +182,7 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
     <div ref={grid} className={'fwm-ws' + (L.max >= 0 ? ' is-max' : '') + (L.wide?.some((k) => k < 2) ? ' is-wide-top' : '') + (L.wide?.some((k) => k >= 2) ? ' is-wide-bot' : '') + (zoom ? ' is-zoom-' + zoom : '')} onAnimationEnd={() => setZoom(null)}
       onPointerLeave={() => (over.current = -1)} style={{ '--c1': L.c1 + '%', '--r1': L.r1 + '%' } as CSSProperties}>
       {L.views.map((v, i) => (
-        <section key={i} className={'fwm-pane' + (v === 'roll' || v === 'device' ? ' has-inst' : '') + (L.max === i ? ' is-maxed' : '') + (L.wide?.includes(i) ? ' is-wide' : '') + (L.wide?.includes(i ^ 1) ? ' is-hid' : '')} data-i={i} aria-label={VIEWS[v]}
+        <section key={i} className={'fwm-pane' + (v === 'roll' || v === 'device' || v === 'fx' ? ' has-inst' : '') + (L.max === i ? ' is-maxed' : '') + (L.wide?.includes(i) ? ' is-wide' : '') + (L.wide?.includes(i ^ 1) ? ' is-hid' : '')} data-i={i} aria-label={VIEWS[v]}
           onPointerMove={() => (over.current = i)} onPointerEnter={() => (over.current = i)}>
           <header className="fwm-ph">
             {backTo && L.max === i && (
@@ -203,13 +203,13 @@ export function WorkspaceGrid({ userId, peers }: { userId: string; peers: Peer[]
               if (bring) views[i ^ 1] = 'mixer';
               save({ ...L, views, max: bring ? -1 : L.max }); // un-maximise so both show
             }} />
-            {v === 'roll' || v === 'device' ? <InstPicker peers={peers} takesAsk={v === 'device'} /> : null}
+            {v === 'roll' || v === 'device' || v === 'fx' ? <InstPicker peers={peers} takesAsk={v === 'device'} master={v === 'fx'} /> : null}
           </header>
           <div className={'fwm-pb' + (v === 'seq' || v === 'roll' || v === 'mixer' || v === 'fx' || v === 'scope' ? ' is-blue' : '')}>
             {v === 'seq' && <SeqView peers={peers} />}
             {v === 'roll' && <RollView peers={peers} />}
             {v === 'device' && <DeviceView peers={peers} full={L.max === i} />}
-            {v === 'mixer' && <MixerView peers={peers} expanded={L.max === i} onExpand={() => save({ ...L, max: i })} />}
+            {v === 'mixer' && <MixerView peers={peers} expanded={L.max === i} fxOpen={L.max < 0 && L.views.some((x, k) => x === 'fx' && !L.wide?.includes(k ^ 1))} onExpand={() => save({ ...L, max: i })} />}
             {v === 'fx' && <FxView peers={peers} />}
             {v === 'scope' && <ScopeView />}
             {v === 'library' && <LibraryView />}
