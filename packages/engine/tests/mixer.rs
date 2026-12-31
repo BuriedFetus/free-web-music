@@ -122,3 +122,18 @@ fn the_scope_probe_follows_one_slot_or_the_master() {
     peaks(&mut r, 60);
     assert!(r.probe.iter().all(|x| x.abs() < 1e-4), "master probe is after the master fader");
 }
+
+#[test]
+fn an_instruments_own_scope_never_shows_the_others() {
+    let loud = |r: &Rack| r.own.iter().fold(0f32, |m, x| m.max(x.abs()));
+    let mut r = rack_with_note(); // slot 0 plays
+    assert!(r.add_device(1, DeviceKind::Garnet)); // slot 1 silent
+    r.own_src = 1;
+    peaks(&mut r, 40);
+    assert!(r.scope.iter().any(|x| x.abs() > 0.01), "the master sounds");
+    assert!(loud(&r) < 1e-4, "but not in the silent Garnet's scope: {}", loud(&r));
+    r.own_src = 0;
+    r.mixer.set(0, MIX_LEVEL, 0.0);
+    peaks(&mut r, 60);
+    assert!(loud(&r) > 0.05, "its own sound, whatever its fader says: {}", loud(&r));
+}

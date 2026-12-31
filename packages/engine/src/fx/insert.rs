@@ -13,9 +13,11 @@
 //! Reverb and Delay (`verb.rs`, `delay.rs`): at most one of each in a chain (they share the chain's memory for it). Mix is
 //! their dry/wet: up to the middle the reverb comes up under the untouched sound, past it the dry sound goes away.
 //! Turned off, they take no new sound but ring out; they and what follows them stay awake until the tail is gone.
+//!
+//! EQ, Distortion, Chorus and Phaser: `eq.rs`, `dist.rs`, `chorus.rs`, `phaser.rs`.
 
 use super::line::{take_big, with_arena};
-use super::{comp::Comp, delay::Delay, lofi::Lofi, lowpass::Lowpass, verb::Verb};
+use super::{chorus::Chorus, comp::Comp, delay::Delay, dist::Dist, eq::Eq, lofi::Lofi, lowpass::Lowpass, phaser::Phaser, verb::Verb};
 use crate::dsp::{one_pole_coef, smooth::Smoother};
 use crate::BLOCK;
 
@@ -31,6 +33,10 @@ pub const LOFI: u32 = 3;
 pub const COMPRESSOR: u32 = 4;
 pub const REVERB: u32 = 5;
 pub const DELAY: u32 = 6;
+pub const EQ: u32 = 7;
+pub const DISTORTION: u32 = 8;
+pub const CHORUS: u32 = 9;
+pub const PHASER: u32 = 10;
 
 /// Parameter numbers for `fwm_ins_param`. 0 is On for every kind.
 pub mod param {
@@ -71,6 +77,27 @@ pub mod param {
     pub const DL_MIX: u32 = 5;
     pub const DL_STYLE: u32 = 6;
     pub const DL_WOBBLE: u32 = 7;
+    /// EQ: Low, Mid, High: Hz, then dB.
+    pub const EQ_HZ: u32 = 1;
+    pub const EQ_HZ_LAST: u32 = 3;
+    pub const EQ_DB: u32 = 4;
+    pub const EQ_DB_LAST: u32 = 6;
+    /// Distortion: `dist::WARM`…, then 0..1.
+    pub const DS_STYLE: u32 = 1;
+    pub const DS_DRIVE: u32 = 2;
+    pub const DS_TONE: u32 = 3;
+    pub const DS_MIX: u32 = 4;
+    /// Chorus: `chorus::VINTAGE`…, Hz, 0..1, 0..1 (dry/wet).
+    pub const CH_STYLE: u32 = 1;
+    pub const CH_RATE: u32 = 2;
+    pub const CH_DEPTH: u32 = 3;
+    pub const CH_MIX: u32 = 4;
+    /// Phaser: `phaser::SOFT`…, Hz, 0..1, 0..1 (dry/wet), 0..1.
+    pub const PH_STYLE: u32 = 1;
+    pub const PH_RATE: u32 = 2;
+    pub const PH_DEPTH: u32 = 3;
+    pub const PH_MIX: u32 = 4;
+    pub const PH_FEEDBACK: u32 = 5;
 }
 
 /// From the threshold to the full dip.
@@ -139,6 +166,11 @@ pub enum Unit {
     Filter(Lowpass),
     Lofi(Lofi),
     Compressor(Comp),
+    Eq(Eq),
+    /// In its cell's piece of the chain's memory, as Reverb: its filters are big.
+    Distortion(&'static mut Dist),
+    Chorus(Chorus),
+    Phaser(Phaser),
     /// It lives in the chain's reverb memory, so that every cell stays small (a rack has 136, built on the stack).
     Reverb(&'static mut Verb),
     Delay(Delay),
@@ -201,6 +233,10 @@ impl Cell {
             }
             Unit::Sidechain(s) => s.set(p, v),
             Unit::Compressor(x) => x.set(p, v),
+            Unit::Eq(x) => x.set(p, v),
+            Unit::Distortion(x) => x.set(p, v),
+            Unit::Chorus(x) => x.set(p, v),
+            Unit::Phaser(x) => x.set(p, v),
             Unit::Filter(f) => {
                 match p {
                     param::FL_CUTOFF => f.cutoff = v,
@@ -277,6 +313,14 @@ impl Cell {
             return false;
         }
         if asleep {
+            // what changed in the silence is there from the first note
+            match &mut self.unit {
+                Unit::Eq(x) => x.settle(),
+                Unit::Distortion(x) => x.settle(),
+                Unit::Chorus(x) => x.settle(),
+                Unit::Phaser(x) => x.settle(),
+                _ => {}
+            }
             return false;
         }
         let n = l.len().min(BLOCK);
@@ -290,6 +334,10 @@ impl Cell {
             Unit::Filter(f) => f.process(l, r),
             Unit::Lofi(x) => x.process(l, r),
             Unit::Compressor(x) => x.process(l, r),
+            Unit::Eq(x) => x.process(l, r),
+            Unit::Distortion(x) => x.process(l, r),
+            Unit::Chorus(x) => x.process(l, r),
+            Unit::Phaser(x) => x.process(l, r),
             _ => {}
         }
         if fading {
@@ -300,6 +348,21 @@ impl Cell {
             }
         }
         false
+    }
+}
+
+/// Puts `x` in `mem`, which nothing else uses from then on. `None` when it does not fit.
+fn place<T>(mem: &'static mut [f32], x: T) -> Option<&'static mut T> {
+    let at = mem.as_mut_ptr().cast::<u8>();
+    let skip = at.align_offset(core::mem::align_of::<T>());
+    if skip + core::mem::size_of::<T>() > mem.len() * 4 {
+        return None;
+    }
+    // Safety: aligned, inside `mem`, and `mem` was given away to it.
+    unsafe {
+        let at = at.add(skip).cast::<T>();
+        at.write(x);
+        Some(&mut *at)
     }
 }
 
@@ -338,7 +401,9 @@ impl Cells {
             SIDECHAIN => Unit::Sidechain(Sidechain::new(fs)),
             FILTER => Unit::Filter(Lowpass::new(fs)),
             COMPRESSOR => Unit::Compressor(Comp::new(fs)),
-            LOFI => {
+            EQ => Unit::Eq(Eq::new(fs)),
+            PHASER => Unit::Phaser(Phaser::new(fs)),
+            LOFI | CHORUS | DISTORTION => {
                 let each = (CELL_SECONDS * fs) as usize;
                 let (ptr, len) = *self.mem.get_or_insert_with(|| {
                     let m = take_big(each * CELLS);
@@ -349,11 +414,20 @@ impl Cells {
                 }
                 // Safety: each cell has its own piece, and the effect that used it was just dropped.
                 let piece = unsafe { core::slice::from_raw_parts_mut(ptr.add(cell * each), each) };
-                let mut x = with_arena(piece, || Lofi::new(fs)).0;
-                x.on = true;
-                x.follow = true; // hiss and crackle ride the instrument: silence stays silent
-                x.update();
-                Unit::Lofi(x)
+                match kind {
+                    CHORUS => Unit::Chorus(with_arena(piece, || Chorus::new(fs)).0),
+                    DISTORTION => match place(piece, Dist::new(fs)) {
+                        Some(x) => Unit::Distortion(x),
+                        None => return,
+                    },
+                    _ => {
+                        let mut x = with_arena(piece, || Lofi::new(fs)).0;
+                        x.on = true;
+                        x.follow = true; // hiss and crackle ride the instrument: silence stays silent
+                        x.update();
+                        Unit::Lofi(x)
+                    }
+                }
             }
             REVERB | DELAY => {
                 // the Reverb itself, at the front
@@ -374,13 +448,10 @@ impl Cells {
                     let mut x = with_arena(lines, || Verb::new(fs)).0;
                     (x.on, x.ret) = (false, 1.0);
                     x.update();
-                    let at = front.as_mut_ptr().cast::<u8>();
-                    let at = unsafe { at.add(at.align_offset(core::mem::align_of::<Verb>())) }.cast::<Verb>();
-                    // Safety: aligned, inside `front` (which has 8 bytes to spare), and nothing else points there.
-                    Unit::Reverb(unsafe {
-                        at.write(x);
-                        &mut *at
-                    })
+                    match place(front, x) {
+                        Some(x) => Unit::Reverb(x),
+                        None => return,
+                    }
                 } else {
                     let mut x = with_arena(mem, || Delay::new(fs)).0;
                     (x.on, x.ret) = (false, 1.0);

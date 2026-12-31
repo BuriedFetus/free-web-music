@@ -40,7 +40,7 @@ export function Quartz({ store, host, slot, user = { name: 'You', color: 'var(--
     <Shell device="quartz" className="fwm-opal fwm-quartz" tokens={tokens as CSSProperties} store={store} host={host} user={user} sendsInFace
       plate={{ name: <>QUART<i>Z</i></>, kind: "FM keys", alone: "FM keys · 8 voices" }}
       preset={{ factory: QUARTZ_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "sound" }}
-      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={null} label="Keys" />}
+      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} slot={slot} note={null} label="Keys" />}
       keys={<PanelKeys host={host} slot={slot} />}>
 
       <div className="fwm-garnet__face fwm-opal__face">

@@ -44,7 +44,7 @@ export function Opal({ store, host, slot, user = { name: 'You', color: 'var(--fw
     <Shell device="opal" className="fwm-opal" tokens={tokens as CSSProperties} store={store} host={host} user={user} sendsInFace
       plate={{ name: <>OPA<i>L</i></>, kind: "Pad synth", alone: "Pad synth · 8 voices" }}
       preset={{ factory: OPAL_PRESETS, ix: presetIx, edited, load: loadPreset, noun: "sound" }}
-      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} note={null} label="Pad" />}
+      scope={<Scope engine={status === "on" && !host?.preview ? engine : null} slot={slot} note={null} label="Pad" />}
       keys={<PanelKeys host={host} slot={slot} />}>
 
       <div className="fwm-garnet__face fwm-opal__face">

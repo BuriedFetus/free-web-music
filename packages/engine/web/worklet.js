@@ -26,6 +26,7 @@
 //   {t:'watchfx', slot}                            whose chain is on screen (16 Master), -1 none (tick then carries `fx`)
 //   {t:'probe', src}                               Scope panel source: -2 off, -1 master, 0.. a slot (tick then carries `probe`)
 //   {t:'chain', ids:[…]}                           effects chain order (0 reverb, 1 delay, 2 lo-fi, 3 low-pass)
+//   {t:'own', slot}                                whose own sound its panel's scope shows, -1 none (tick then carries `own`)
 //   {t:'wave', slot, table, layer, w}  {t:'layers', slot, table, n}    Agate: a drawn cycle, how many layers
 //   {t:'at', at, m}                                 do `m` ('on' | 'off' | 'param') at audio time `at`, to the sample
 //                                                  (other people's live keys and knob turns, played evenly)
@@ -399,6 +400,7 @@ export class FwmEngine extends Processor {
       case 'master': x.fwm_master(m.p, m.v); break;
       case 'fx': x.fwm_fx(m.p, m.v); break;
       case 'watchfx': this.fxSlot = m.slot; break;
+      case 'own': x.fwm_own(m.slot); this.ownSlot = m.slot; break;
       case 'probe': x.fwm_probe(m.src); this.probeOn = m.src > -2; break;
       case 'chain': { const [a, b] = packed(m.ids); x.fwm_fx_chain(a, b); break; }
       case 'ins': x.fwm_ins(m.slot, m.cell, m.kind); break;
@@ -541,6 +543,15 @@ export class FwmEngine extends Processor {
     if (this.fxSlot >= 0) {
       out.fx = { slot: this.fxSlot, seen: this.view(x.fwm_ins_seen(this.fxSlot), 16).slice() };
       transfer.push(out.fx.seen.buffer);
+    }
+    if (this.ownSlot >= 0) {
+      const r = this.view(x.fwm_own_ptr(), len);
+      const p = x.fwm_own_pos();
+      const wave = new Float32Array(len); // oldest → newest
+      wave.set(r.subarray(p), 0);
+      wave.set(r.subarray(0, p), len - p);
+      out.own = { slot: this.ownSlot, wave };
+      transfer.push(wave.buffer);
     }
     if (this.probeOn) {
       const n = x.fwm_probe_len();

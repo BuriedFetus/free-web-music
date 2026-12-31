@@ -156,6 +156,10 @@ pub struct Rack {
     pub probe: [f32; PROBE_LEN],
     pub probe_pos: usize,
     pub probe_src: i32,
+    /// One instrument's own sound for the little scope on its panel: before the low end, its effects and its fader.
+    pub own: [f32; SCOPE_LEN],
+    pub own_pos: usize,
+    pub own_src: i32,
     /// Meter snapshot for the host (see `Mixer::take_meters`).
     pub meters: [f32; (MAX_SLOTS + 1) * 2 + 2],
     /// One chain's live numbers for the host (see `Chain::take_seen`).
@@ -207,6 +211,9 @@ impl Rack {
             probe: [0.0; PROBE_LEN],
             probe_pos: 0,
             probe_src: PROBE_OFF,
+            own: [0.0; SCOPE_LEN],
+            own_pos: 0,
+            own_src: -1,
             meters: [0.0; (MAX_SLOTS + 1) * 2 + 2],
             seen: [0.0; fx::insert::CELLS * 2],
             garnet_mem: [None; MAX_SLOTS],
@@ -393,6 +400,12 @@ impl Rack {
                 let (l, r) = (&mut self.tmp_l[from..to], &mut self.tmp_r[from..to]);
                 let Some(d) = self.slots[i].device() else { continue };
                 d.render(l, r);
+                if self.own_src == i as i32 {
+                    for (a, b) in l.iter().zip(r.iter()) {
+                        self.own[self.own_pos] = 0.5 * (a + b);
+                        self.own_pos = (self.own_pos + 1) % SCOPE_LEN;
+                    }
+                }
                 // the band's low end follows what you hear: a muted kick or bass shapes nothing
                 let heard = self.mixer.gain(i);
                 if drum {
@@ -788,6 +801,28 @@ pub extern "C" fn fwm_probe_pos() -> u32 {
 #[no_mangle]
 pub extern "C" fn fwm_probe_len() -> u32 {
     PROBE_LEN as u32
+}
+
+/// Whose own sound the little scope on an instrument's panel shows: a slot, or -1 for none.
+#[no_mangle]
+pub extern "C" fn fwm_own(slot: i32) {
+    if let Some(r) = rack() {
+        if r.own_src != slot {
+            r.own.fill(0.0);
+        }
+        r.own_src = slot;
+    }
+}
+
+/// `fwm_scope_len` samples, a ring written at `fwm_own_pos`.
+#[no_mangle]
+pub extern "C" fn fwm_own_ptr() -> *const f32 {
+    rack().map_or(core::ptr::null(), |r| r.own.as_ptr())
+}
+
+#[no_mangle]
+pub extern "C" fn fwm_own_pos() -> u32 {
+    rack().map_or(0, |r| r.own_pos as u32)
 }
 
 // ---- tempo, device pictures and commands ----

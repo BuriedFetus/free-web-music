@@ -6,13 +6,18 @@
 //! so Reverb before Lo-fi gets worn tails, after it stays clean. Lo-fi and Low-pass process the mix
 //! in place. An effect not in the chain is skipped.
 
-pub mod delay;
+pub mod chorus;
 pub mod comp;
+pub mod delay;
+pub mod dist;
+pub mod eq;
 pub mod insert;
 pub mod line;
 pub mod lofi;
 pub mod lowpass;
+pub mod phaser;
 pub mod reverb;
+pub mod swap;
 pub mod verb;
 
 use crate::BLOCK;

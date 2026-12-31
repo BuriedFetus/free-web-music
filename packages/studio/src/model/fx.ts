@@ -5,11 +5,12 @@
 // Reverb and Delay: once in a chain. Master's are one room for everybody, fed by the strips' Reverb and Delay knobs. An
 // instrument with its own no longer feeds Master's: the same knob is then its own one's dry/wet (WET). One knob, one value.
 // Sidechain is an instrument's. Reverb, Delay and Lo-fi keep separate settings per style, and Compressor per character, so
-// switching never loses a tweak.
+// switching never loses a tweak (Distortion, Chorus and Phaser too: STYLED).
 
-import { DELAY_STYLES as DELAY_NUMBERS, REVERB_STYLES as REVERB_NUMBERS } from '@fwm/engine';
+import { CHORUS_STYLES, DELAY_STYLES as DELAY_NUMBERS, DISTORTION_STYLES, PHASER_STYLES, REVERB_STYLES as REVERB_NUMBERS } from '@fwm/engine';
+import { SYNC_LENGTHS } from './params';
 
-export type FxKind = 'reverb' | 'delay' | 'lofi' | 'lowpass' | 'sidechain' | 'compressor';
+export type FxKind = 'reverb' | 'delay' | 'lofi' | 'lowpass' | 'sidechain' | 'compressor' | 'eq' | 'distortion' | 'chorus' | 'phaser';
 /** An effect in a chain: its kind, or `kind~letters`. */
 export type FxId = string;
 /** Whose chain: an instrument (its track id) or Master. */
@@ -19,9 +20,9 @@ export const MAX_FX = 8;
 /** Master's own four, always there in the engine; anything else in a chain is an added cell. */
 export const FX_ALL: FxKind[] = ['reverb', 'delay', 'lofi', 'lowpass'];
 /** What can be added to an instrument, and to Master. */
-export const FX_FOR_TRACK: FxKind[] = ['reverb', 'delay', 'sidechain', 'compressor', 'lowpass', 'lofi'];
-export const FX_FOR_MASTER: FxKind[] = ['compressor', 'reverb', 'delay', 'lowpass', 'lofi'];
-export const FX_NAMES: Record<FxKind, string> = { reverb: 'Reverb', delay: 'Delay', lofi: 'Lo-fi', lowpass: 'Filter', sidechain: 'Sidechain', compressor: 'Compressor' };
+export const FX_FOR_TRACK: FxKind[] = ['reverb', 'delay', 'chorus', 'phaser', 'distortion', 'lofi', 'compressor', 'sidechain', 'eq', 'lowpass'];
+export const FX_FOR_MASTER: FxKind[] = ['reverb', 'delay', 'chorus', 'phaser', 'distortion', 'lofi', 'compressor', 'eq', 'lowpass'];
+export const FX_NAMES: Record<FxKind, string> = { reverb: 'Reverb', delay: 'Delay', lofi: 'Lo-fi', lowpass: 'Filter', sidechain: 'Sidechain', compressor: 'Compressor', eq: 'EQ', distortion: 'Distortion', chorus: 'Chorus', phaser: 'Phaser' };
 export const fxKind = (id: FxId) => id.split('~')[0] as FxKind;
 /** The strip setting that is this effect's dry/wet on an instrument (Mixer knob, SEND knob on its panel, MIDI). */
 export const WET: Partial<Record<FxKind, 'rev' | 'dly'>> = { reverb: 'rev', delay: 'dly' };
@@ -49,6 +50,60 @@ const DELAY_STARTS: Record<Exclude<DelayStyle, 'analog'>, Record<string, number>
 };
 const flat = (kind: string, starts: Record<string, Record<string, number>>) =>
   Object.fromEntries(Object.entries(starts).flatMap(([st, vals]) => Object.entries(vals).map(([k, v]) => [`${kind}.${st}.${k}`, v])));
+
+/** Distortion, Chorus and Phaser: each style's own settings ('warm.drive'), and where they start. */
+export const STYLED = { distortion: DISTORTION_STYLES, chorus: CHORUS_STYLES, phaser: PHASER_STYLES } as const;
+export type StyledKind = keyof typeof STYLED;
+export const isStyled = (kind: FxKind): kind is StyledKind => kind in STYLED;
+export const styledStyle = (kind: StyledKind, v: unknown): string => (STYLED[kind] as readonly string[]).find((s) => s === v) ?? STYLED[kind][0];
+export const fxRateHz = (v: number) => 0.05 * Math.pow(160, v); // 0.05 … 8 Hz
+const rate = (hz: number) => Math.log(hz / 0.05) / Math.log(160);
+/** A synced Speed: one sweep's length, long to short (the knob turned up is faster). [name, beats] */
+export const SWEEP_LENGTHS = SYNC_LENGTHS.slice(2).reverse();
+const STYLED_STARTS: Record<StyledKind, Record<string, Record<string, number>>> = {
+  distortion: {
+    warm: { drive: 0.45, tone: 0.8, mix: 1 }, fuzz: { drive: 0.5, tone: 0.6, mix: 1 }, hard: { drive: 0.5, tone: 0.75, mix: 1 }, fold: { drive: 0.65, tone: 0.75, mix: 1 },
+  },
+  chorus: { vintage: { rate: rate(0.5), depth: 0.6, mix: 0.5 }, wide: { rate: rate(0.35), depth: 0.5, mix: 0.5 }, drift: { rate: rate(0.4), depth: 0.5, mix: 0.5 } },
+  phaser: {
+    soft: { rate: rate(0.3), depth: 0.7, feedback: 0, mix: 0.5 }, deep: { rate: rate(0.2), depth: 0.75, feedback: 0.6, mix: 0.5 }, lush: { rate: rate(0.15), depth: 0.6, feedback: 0.35, mix: 0.5 },
+  },
+};
+export const distToneHz = (v: number) => 400 * Math.pow(50, v);
+/** The bend of a Distortion, sound in to sound out (fx/dist.rs `gain`, `curve`). */
+export function distCurve(style: string, drive: number, x: number): number {
+  const soft = (y: number) => y / Math.sqrt(1 + y * y);
+  if (style === 'fuzz') return soft(4 * soft(3 * Math.pow(10, drive * 1.5) * x));
+  if (style === 'hard') return Math.max(-1, Math.min(1, Math.pow(10, drive * 1.9) * x));
+  if (style === 'fold') return Math.sin(1.5 * Math.pow(10, drive * 1.5) * x);
+  return soft(Math.pow(10, drive * 1.7) * x + 0.35) - soft(0.35);
+}
+
+/** EQ: its three points. Each has a place ('lowHz') and a gain ('low'), both 0..1. */
+export const EQ_BANDS = ['low', 'mid', 'high'] as const;
+export type EqBand = (typeof EQ_BANDS)[number];
+const EQ_RANGE: Record<EqBand, [number, number]> = { low: [30, 600], mid: [120, 8000], high: [1500, 16000] };
+export const eqHz = (band: EqBand, v: number) => EQ_RANGE[band][0] * Math.pow(EQ_RANGE[band][1] / EQ_RANGE[band][0], v);
+export const eqPlace = (band: EqBand, hz: number) => Math.max(0, Math.min(1, Math.log(hz / EQ_RANGE[band][0]) / Math.log(EQ_RANGE[band][1] / EQ_RANGE[band][0])));
+export const eqDb = (v: number) => -15 + 30 * v;
+/** The gain (dB) at `hz` of one point: the engine's filters (dsp/biquad.rs, fx/eq.rs) at 48 kHz. */
+export function eqGain(band: EqBand, at: number, db: number, hz: number): number {
+  if (Math.abs(db) < 1e-3) return 0;
+  const w0 = (2 * Math.PI * at) / 48000, c = Math.cos(w0), s = Math.sin(w0), A = Math.pow(10, db / 40);
+  let b: number[], a: number[];
+  if (band === 'mid') {
+    const al = s / (2 * (0.5 + 0.09 * Math.abs(db)));
+    b = [1 + al * A, -2 * c, 1 - al * A];
+    a = [1 + al / A, -2 * c, 1 - al / A];
+  } else {
+    const k = band === 'low' ? 1 : -1, q = Math.SQRT2 * Math.sqrt(A) * s;
+    b = [A * (A + 1 - k * (A - 1) * c + q), k * 2 * A * (A - 1 - k * (A + 1) * c), A * (A + 1 - k * (A - 1) * c - q)];
+    a = [A + 1 + k * (A - 1) * c + q, k * -2 * (A - 1 + k * (A + 1) * c), A + 1 + k * (A - 1) * c - q];
+  }
+  const w = (2 * Math.PI * hz) / 48000;
+  const size = (p: number[]) => (p[0] + p[1] * Math.cos(w) + p[2] * Math.cos(2 * w)) ** 2 + (p[1] * Math.sin(w) + p[2] * Math.sin(2 * w)) ** 2;
+  return 10 * Math.log10(size(b) / size(a));
+}
 export type LofiStyle = 'tape' | 'vinyl';
 export const LOFI_KEYS = ['wow', 'flutter', 'saturation', 'age', 'noise', 'crackle', 'mix'] as const;
 export type LofiKey = (typeof LOFI_KEYS)[number];
@@ -131,9 +186,20 @@ export const FX_DEFAULTS = {
   'compressor.on': true,
   'compressor.character': 'punch',
   ...Object.fromEntries(Object.entries(COMP_STARTS).flatMap(([c, vals]) => Object.entries(vals).map(([k, v]) => [`compressor.${c}.${k}`, v]))),
+  'eq.on': true,
+  ...Object.fromEntries((Object.entries({ low: 110, mid: 900, high: 6000 }) as [EqBand, number][]).flatMap(([b, hz]) => [[`eq.${b}`, 0.5], [`eq.${b}Hz`, eqPlace(b, hz)]])),
+  ...Object.fromEntries((Object.keys(STYLED) as StyledKind[]).flatMap((k) => [[`${k}.on`, true], [`${k}.style`, STYLED[k][0]]])),
+  ...flat('distortion', STYLED_STARTS.distortion),
+  ...flat('chorus', STYLED_STARTS.chorus),
+  ...flat('phaser', STYLED_STARTS.phaser),
+  // Speed in Hz, or as a note length: the same for every style
+  'chorus.sync': false,
+  'chorus.length': 4, // index in SWEEP_LENGTHS
+  'phaser.sync': false,
+  'phaser.length': 3,
 } as Record<string, number | boolean | string>;
 
-const VALID_ID = /^(reverb|delay|lofi|lowpass|sidechain|compressor)(~[a-z0-9]+)?$/;
+const VALID_ID = /^(reverb|delay|lofi|lowpass|sidechain|compressor|eq|distortion|chorus|phaser)(~[a-z0-9]+)?$/;
 /** The setting a key is about, whichever effect it belongs to: 'lofi~k3x9.age' → 'lofi.age'. */
 const baseKey = (key: string) => key.replace(/~[a-z0-9]+/, '');
 export const fxDefault = (key: string) => FX_DEFAULTS[baseKey(key)];
@@ -148,10 +214,12 @@ export function clampFx(key: string, v: unknown): number | boolean | string | un
   if (base === 'reverb.style') return reverbStyle(v);
   if (base === 'delay.style') return delayStyle(v);
   if (base === 'compressor.character') return compCharacter(v);
+  const kind = base.split('.')[0] as FxKind;
+  if (isStyled(kind) && base === `${kind}.style`) return styledStyle(kind, v);
   if (base === 'sidechain.from') return typeof v === 'string' ? v : '';
   const n = Number(v);
   if (!Number.isFinite(n)) return d;
-  const list = base === 'delay.div' ? DELAY_DIVS : base === 'sidechain.length' ? RELEASE_LENGTHS : null;
+  const list = base === 'delay.div' ? DELAY_DIVS : base === 'sidechain.length' ? RELEASE_LENGTHS : base === 'chorus.length' || base === 'phaser.length' ? SWEEP_LENGTHS : null;
   if (list) return Math.max(0, Math.min(list.length - 1, Math.round(n)));
   return Math.max(0, Math.min(1, n));
 }
@@ -196,6 +264,15 @@ export function engineAdded(kind: FxKind, get: (setting: string) => unknown, bpm
       on, character: COMP_CHARACTERS.indexOf(c), threshold: scThresholdDb(v('threshold')), ratio: cpRatio(v('ratio')), attack: cpAttackS(v('attack')),
       release: scReleaseS(v('release')), mix: v('mix'), gain: cpGainDb(v('gain')),
     };
+  }
+  if (kind === 'eq') return { on, ...Object.fromEntries(EQ_BANDS.flatMap((b) => [[b + 'Hz', eqHz(b, n(b + 'Hz'))], [b, eqDb(n(b))]])) };
+  if (isStyled(kind)) {
+    const st = styledStyle(kind, get('style'));
+    const v = (k: string) => n(`${st}.${k}`);
+    const out = { on, style: (STYLED[kind] as readonly string[]).indexOf(st), mix: v('mix') };
+    if (kind === 'distortion') return { ...out, drive: v('drive'), tone: v('tone') };
+    const hz = get('sync') ? Math.max(40, bpm) / 60 / (SWEEP_LENGTHS[n('length')]?.[1] ?? 4) : fxRateHz(v('rate'));
+    return { ...out, rate: hz, depth: v('depth'), ...(kind === 'phaser' ? { feedback: v('feedback') } : {}) };
   }
   if (kind === 'lofi') {
     const style = get('style') === 'vinyl' ? 'vinyl' : 'tape';

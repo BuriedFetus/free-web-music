@@ -1,9 +1,10 @@
 // Safe building blocks (docs/INSTRUMENT-CONTRACT.md G6, G7; issue #31). Each test is the guarantee itself,
 // not a picture of today's markup: "no point of the wave outside its window", "the pointer lands where it is drawn,
 // at ×0.5, ×1 and ×2".
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { Fader, fitGain, nextGain, peak, pointerSpace, traceY, trigger, type TraceFit } from '../src';
+import type { Engine } from '@fwm/engine';
+import { Fader, Scope, fitGain, nextGain, peak, pointerSpace, traceY, trigger, type TraceFit } from '../src';
 
 afterEach(cleanup);
 const SCALES = [0.5, 1, 2];
@@ -115,4 +116,39 @@ describe('Fader: lands where you click, at any scale (G6, G7)', () => {
       }
     });
   }
+});
+
+describe("an instrument's little scope shows its own sound, not the master", () => {
+  it('watches its slot, draws only that slot, and stops watching when it closes', () => {
+    const ys: number[] = [];
+    const ctx = new Proxy({} as Record<string, unknown>, {
+      get: (t, k) => (k === 'lineTo' ? (_: number, y: number) => ys.push(y) : k in t ? t[k as string] : () => {}),
+      set: (t, k, v) => ((t[k as string] = v), true),
+    });
+    const frames: FrameRequestCallback[] = [];
+    const spies = [
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(ctx as never),
+      vi.spyOn(HTMLCanvasElement.prototype, 'clientWidth', 'get').mockReturnValue(200),
+      vi.spyOn(HTMLCanvasElement.prototype, 'clientHeight', 'get').mockReturnValue(60),
+      vi.spyOn(window, 'requestAnimationFrame').mockImplementation((f) => frames.push(f)),
+    ];
+    const sine = Float32Array.from({ length: 2048 }, (_, i) => 0.8 * Math.sin(i / 20));
+    const stop = vi.fn();
+    const watchOwn = vi.fn(() => stop);
+    const engine = { context: { sampleRate: 48000 }, last: { scope: sine, own: { slot: 3, wave: new Float32Array(2048) } }, watchOwn };
+    const swing = () => { ys.length = 0; frames.pop()!(0); return ys.length ? Math.max(...ys) - Math.min(...ys) : 0; };
+    try {
+      const { unmount } = render(<Scope engine={engine as unknown as Engine} slot={3} note={null} />);
+      expect(watchOwn).toHaveBeenCalledWith(3);
+      expect(swing()).toBe(0); // the master is loud, this instrument is silent
+      engine.last.own = { slot: 1, wave: sine };
+      expect(swing()).toBe(0); // someone else's
+      engine.last.own = { slot: 3, wave: sine };
+      expect(swing()).toBeGreaterThan(20);
+      unmount();
+      expect(stop).toHaveBeenCalledTimes(1);
+    } finally {
+      spies.forEach((x) => x.mockRestore());
+    }
+  });
 });

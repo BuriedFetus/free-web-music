@@ -1210,6 +1210,50 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     p.fxSet(pad, sc + '.on', false);
     const still = await swing();
     ok(pump > still + 6, `it pumps under the muted kick (${pump.toFixed(1)} dB up and down; off: ${still.toFixed(1)} dB)`);
+    // EQ, Distortion, Chorus, Phaser: every style plays, and its card fits
+    const colour: string[] = [];
+    let fine = true;
+    for (const [kind, name] of [['distortion', 'Distortion'], ['chorus', 'Chorus'], ['phaser', 'Phaser'], ['eq', 'EQ']] as const) {
+      btn('Add an effect')!.click();
+      await sleep(80);
+      btn(`Add ${name}`)!.click();
+      await sleep(120);
+      const card = () => $(`.fwm-fxu[data-fx=${kind}]`)!;
+      btn('Play')!.click();
+      await sleep(500);
+      for (const b of kind === 'eq' ? [null] : [...card().querySelectorAll<HTMLButtonElement>('.fwm-fxu__seg[aria-label=Style] button')]) {
+        b?.click();
+        await sleep(150);
+        const v = await master(200);
+        const cut = card().scrollWidth > card().clientWidth + 1 || [...card().querySelectorAll('button')].some((x) => x.scrollWidth > x.clientWidth + 1);
+        fine &&= v > 0.005 && v < 1.01 && !cut;
+        colour.push(`${b?.textContent ?? name} ${v.toFixed(3)}${cut ? ' CUT' : ''}`);
+      }
+      btn('Stop')!.click();
+      await sleep(300);
+      if (kind === 'chorus') {
+        [...card().querySelectorAll('button')].find((b) => b.textContent === 'Sync')!.click();
+        await sleep(80);
+        ok(p.fxGet(pad, p.chain(pad).at(-1) + '.sync') === true && /bar|\/\d/.test(card().querySelector('[role=slider][aria-label=Speed]')?.getAttribute('aria-valuetext') ?? ''), 'Chorus: Speed as a note length');
+      }
+      if (kind === 'eq') {
+        const eq = p.chain(pad).at(-1)!, svg = card().querySelector<SVGSVGElement>('.fwm-eqpic svg')!;
+        const pt = () => card().querySelector('[data-band=mid]')!;
+        const [x, y] = mid(pt()), r = svg.getBoundingClientRect(), hz0 = Number(p.fxGet(pad, eq + '.midHz'));
+        point('pointerdown', pt(), x, y);
+        point('pointermove', pt(), x + r.width * 0.1, y - r.height * 0.2);
+        point('pointerup', pt(), x + r.width * 0.1, y - r.height * 0.2);
+        await sleep(80);
+        const [nx, ny] = mid(pt());
+        ok(Number(p.fxGet(pad, eq + '.mid')) > 0.6 && Number(p.fxGet(pad, eq + '.midHz')) > hz0 && Math.hypot(nx - x - r.width * 0.1, ny - y + r.height * 0.2) < 3, `EQ: the point goes where it is dragged (${pt().getAttribute('aria-valuetext')})`);
+        press(pt() as unknown as HTMLElement, 'Delete');
+        await sleep(60);
+        ok(p.fxGet(pad, eq + '.mid') === 0.5, 'EQ: Delete puts a point back to 0 dB');
+      }
+      p.removeFx(pad, p.chain(pad).at(-1)!);
+      await sleep(80);
+    }
+    ok(fine && colour.length === 11, `every style plays and fits (${colour.join(', ')})`);
     // Compressor: on an instrument, then on Master, with its live picture
     const fxu = () => $('.fwm-fxu[data-fx=compressor]');
     for (const [who, strip] of [['an instrument', pad], ['Master', 'master']]) {
@@ -1352,6 +1396,32 @@ async function runGarnet(p: Project, engineRef: { current: Engine | null }, ok: 
     ($('.fwm-garnet__chords .fwm-garnet__ch') as HTMLButtonElement).click();
     ok((await peak(700)) > 0.05, 'clicking a chord button strums it');
     ok(dev().querySelectorAll('.fwm-garnet__str.is-ringing').length >= 5, 'the strings it played are ringing');
+
+    // the String scope is Garnet's own sound, not the master
+    {
+      const en = engineRef.current!;
+      const mine = Number(Object.keys(en.last!.devices)[0]);
+      const listen = async (ms: number) => {
+        let own = 0, all = 0;
+        for (const t0 = performance.now(); performance.now() - t0 < ms; await sleep(30)) {
+          const l = en.last!;
+          own = Math.max(own, l.own?.slot === mine ? Math.max(...Array.from(l.own.wave).map(Math.abs)) : 9);
+          all = Math.max(all, ...Array.from(l.scope).map(Math.abs));
+        }
+        return { own, all };
+      };
+      const strummed = await listen(200);
+      ok(strummed.own > 0.01 && strummed.own < 9, `the String scope moves with a strum (${strummed.own.toFixed(3)})`);
+      en.allOff(mine);
+      await until('the strings die away', () => Math.max(...Array.from(en.last!.own?.wave ?? [9]).map(Math.abs)) < 0.002, 15000);
+      en.add(15, 'basalt');
+      en.noteOn(15, 48, 0.9);
+      await sleep(200);
+      const other = await listen(400);
+      ok(other.all > 0.05 && other.own < 0.003, `another instrument plays: the String scope stays flat (master ${other.all.toFixed(3)}, own ${other.own.toFixed(4)})`);
+      en.remove(15);
+      await sleep(200);
+    }
 
     // Rec + Play: a strum is recorded as the chord's notes, a few ms apart
     const pat = p.cell(p.rows()[0].id, id)!;

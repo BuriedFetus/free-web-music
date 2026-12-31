@@ -38,7 +38,7 @@ export interface DeviceManifest {
 
 export interface EngineTick {
   t: 'tick';
-  /** Last 2048 output samples, oldest first. */
+  /** Last 2048 output samples (the master, everything together), oldest first. */
   scope: Float32Array;
   /** Per slot: modulated param values (manifest order) and mod source values [lfo, amp, filt]. */
   /** viz: a device's numbers for its panel's pictures (Geode: see devices/geode.json notes.viz). */
@@ -48,6 +48,8 @@ export interface EngineTick {
   meters: Float32Array;
   /** Per step of a slot's chain since the last tick: [the level its sidechain or compressor heard, its lowest gain]; only while watched (watchFx). */
   fx?: { slot: number; seen: Float32Array };
+  /** One instrument's own sound (see watchOwn), 2048 samples, oldest first; only while watched. */
+  own?: { slot: number; wave: Float32Array };
   /** The Scope panel's source (see setProbe), oldest → newest, 4096 samples; only while a probe is set. */
   probe?: Float32Array;
   transport: { playing: boolean; pos: number; bpm: number; time: number; row: string | null; rowPos: number; next?: string | null };
@@ -108,8 +110,10 @@ export interface Engine {
   addFx(slot: number | 'master', cell: number, kind: AddedKind): void;
   setAdded(slot: number | 'master', cell: number, kind: AddedKind, settings: Record<string, number>): void;
   setInserts(slot: number, cells: number[]): void;
-  /** Scope panel source: 'master', a slot (after its fader), or null = off. */
   watchFx(slot: number): () => void;
+  /** An instrument's own sound, before its effects and fader: ticks carry `own` until the returned function is called. */
+  watchOwn(slot: number): () => void;
+  /** Scope panel source: 'master', a slot (after its fader), or null = off. */
   setProbe(src: 'master' | number | null): void;
   setParam(slot: number, id: string, value: number): void;
   paramIndex(slot: number, id: string): number;
@@ -155,11 +159,14 @@ export type FxParam =
   | 'delay.on' | 'delay.time' | 'delay.feedback' | 'delay.tone' | 'delay.pingpong' | 'delay.return' | 'delay.style' | 'delay.wobble'
   | 'lofi.on' | 'lofi.wow' | 'lofi.flutter' | 'lofi.saturation' | 'lofi.age' | 'lofi.noise' | 'lofi.crackle' | 'lofi.mix' | 'lofi.vinyl'
   | 'lowpass.on' | 'lowpass.cutoff' | 'lowpass.resonance' | 'lowpass.high';
-export type AddedKind = 'sidechain' | 'lowpass' | 'lofi' | 'compressor' | 'reverb' | 'delay';
+export type AddedKind = 'sidechain' | 'lowpass' | 'lofi' | 'compressor' | 'reverb' | 'delay' | 'eq' | 'distortion' | 'chorus' | 'phaser';
 export const ADDED_KINDS: Record<AddedKind, number>;
 export const ADDED_PARAMS: Record<AddedKind, Record<string, number>>;
 export const REVERB_STYLES: ('plate' | 'room' | 'hall' | 'spring' | 'shimmer')[];
 export const DELAY_STYLES: ('analog' | 'digital' | 'tape' | 'reverse')[];
+export const DISTORTION_STYLES: ('warm' | 'fuzz' | 'hard' | 'fold')[];
+export const CHORUS_STYLES: ('vintage' | 'wide' | 'drift')[];
+export const PHASER_STYLES: ('soft' | 'deep' | 'lush')[];
 export const FX_IDS: Record<FxId, number>;
 export const FX_PARAMS: Record<FxParam, number>;
 export const MIX: Record<'level' | 'pan' | 'mute' | 'sendA' | 'sendB', number>;
