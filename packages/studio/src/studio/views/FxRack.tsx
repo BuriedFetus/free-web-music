@@ -1,7 +1,7 @@
 // The effects of one instrument, or of Master: its own panel (Effects in the panel menu).
 // Drawn the way the sound flows: effect ➜ effect ➜ … then a + to add one. Drag a card by its title to move it
-// (or arrow keys on the title), or onto an instrument in the Mixer to give it to that one. × takes it out. Shared like the rest.
-// Whose effects: the selected instrument's, or Master's (its strip in the Mixer, or the instrument icon in the panel's corner).
+// (or arrow keys on the title), or onto an instrument's name in the Song arrangement (or MASTER) to give it to that one. × takes it out. Shared like the rest.
+// Whose effects: the instrument selected in the Song arrangement, or Master's (FxWhose, in the panel's corner).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { MASTER_SLOT } from '@fwm/engine';
@@ -31,6 +31,19 @@ const SUB: Record<FxKind, string> = {
 };
 export const FX_ICON: Record<FxKind, IconId> = { reverb: 'fxReverb', delay: 'fxDelay', lofi: 'fxLofi', lowpass: 'fxFilter', sidechain: 'fxSidechain', compressor: 'fxCompressor' };
 /** Whose effects are shown: the selected instrument's; Master's once its strip was picked, until another instrument is. */
+/** In the Effects panel's corner: the selected instrument, or Master. */
+export function FxWhose() {
+  const { project, ws, setWs } = useStudio();
+  const cur = ws.track ? project.track(ws.track) : null, owner = fxOwner(ws);
+  return (
+    <div className="fwm-fxwho" role="group" aria-label="Whose effects">
+      {cur && <button type="button" className="fwm-thumb fwm-thumb--icon" data-device={cur.device} data-owner={cur.id} aria-pressed={owner === cur.id} aria-label={`Effects of ${cur.name}`}
+        data-tip={cur.name} data-tip-more="Another instrument: click its name in the Song arrangement" onClick={() => setWs({ fxMaster: null })}>{cur.name}</button>}
+      <button type="button" className="fwm-thumb fwm-thumb--icon fwm-thumb--master" data-owner={MASTER} aria-pressed={owner === MASTER} aria-label="Effects of Master"
+        data-tip="Master" data-tip-more="The effects of the whole mix" onClick={() => setWs({ fxMaster: ws.track })}>Master</button>
+    </div>
+  );
+}
 export const fxOwner = (ws: Workspace) => (!ws.track || ws.fxMaster === ws.track ? MASTER : ws.track);
 export const ownerName = (project: Project, owner: string) => (owner === MASTER ? 'Master' : project.track(owner)?.name ?? '');
 
@@ -107,7 +120,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
   const closeMenu = useRef(() => setMenu(null)).current;
   useEffect(closeMenu, [owner, closeMenu]);
 
-  // ---- moving a card: within the chain, or onto a strip of the Mixer ----
+  // ---- moving a card: within the chain, or onto an instrument's name (anything with data-owner) ----
   // The chain can take more than one line: the drop lands before the first card on a line below the pointer, or on its
   // line and to the right of it.
   const dropIndex = (id: FxId, x: number, y: number) => {
@@ -133,7 +146,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     const g = grab.current;
     if (!g || (!g.live && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6)) return;
     g.live = true;
-    const strip = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.fwm-strip') ?? null;
+    const strip = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-owner]') ?? null;
     const other = strip?.dataset.owner;
     overStrip(strip && other && other !== owner && project.canAddFx(other, fxKind(g.id)) ? strip : null);
     setDrag({ id: g.id, x: e.clientX, y: e.clientY, to: strip ? null : dropIndex(g.id, e.clientX, e.clientY) });
@@ -146,7 +159,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     setDrag(null);
     if (!g?.live || !keep) return;
     if (target) give(g.id, target);
-    else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('.fwm-strip')) project.moveFx(owner, g.id, dropIndex(g.id, e.clientX, e.clientY));
+    else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-owner]')) project.moveFx(owner, g.id, dropIndex(g.id, e.clientX, e.clientY));
   };
   const show = (o: string) => setWs(o === MASTER ? { fxMaster: ws.track } : { track: o, fxMaster: null });
   const give = (id: FxId, target: string) => project.moveFx(owner, id, project.chain(target).length, target) && show(target);

@@ -3,20 +3,10 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import * as Y from 'yjs';
 import { deviceEntry, Project, Studio, type PresetLibrary, type SongFile, type SongLibrary, type UserPreset } from '../src';
 
-/** The Device panel's instrument icon → [+] → pick one. */
+/** The Song arrangement's + → pick one. */
 function addInst(q: Pick<typeof screen, 'getByRole' | 'queryByRole'>, name: string) {
-  if (!q.queryByRole('menu', { name: 'Add an instrument' })) {
-    fireEvent.click(within(q.getByRole('region', { name: 'Device' })).getByRole('button', { name: /^Instrument/ }));
-    const plus = q.queryByRole('button', { name: '+ Add instrument' });
-    if (plus) fireEvent.click(plus);
-  }
+  if (!q.queryByRole('menu', { name: 'Add an instrument' })) fireEvent.click(q.getByRole('button', { name: 'Add an instrument to this TRACK' }));
   fireEvent.click(q.getByRole('menuitem', { name: `Add ${name}` }));
-}
-/** The Device panel's instrument tiles (open the pop-up first). */
-function instTiles(q: Pick<typeof screen, 'getByRole' | 'queryByRole'> = screen) {
-  if (!q.queryByRole('dialog', { name: 'Instruments in the song' }))
-    fireEvent.click(within(q.getByRole('region', { name: 'Device' })).getByRole('button', { name: /^Instrument/ }));
-  return within(q.getByRole('dialog', { name: 'Instruments in the song' }));
 }
 
 afterEach(() => {
@@ -120,9 +110,12 @@ describe('<Studio>', () => {
     expect(maxed()).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Open Basalt in the Device panel' })); // the ↗: one tap
     expect(maxed()).toBe('Device');
-    // a change by hand (here: the panel shows something else) forgets the way back
-    fireEvent.click(within(pane('Device')).getByRole('button', { name: /^Panel \d view/ }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: /: show$/ })).getByRole('button', { name: 'Mixer' }));
+    // a change by hand (here: Tab, out to all four) forgets the way back
+    fireEvent.pointerEnter(pane('Device'));
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(maxed()).toBeNull();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(maxed()).toBe('Device');
     expect(screen.queryByRole('button', { name: /^Back to / })).toBeNull();
   });
 
@@ -165,7 +158,7 @@ describe('<Studio>', () => {
     expect(p.tracks()).toHaveLength(1);
   });
 
-  it('song arrangement: + Add instrument opens the Device panel\'s menu, the pick plays P1 in the selected TRACK', () => {
+  it('song arrangement: + opens the list of instruments, the pick plays P1 in the selected TRACK', () => {
     const p = mount();
     addInst(screen, 'Basalt');
     fireEvent.click(screen.getByRole('button', { name: '+ Add TRACK' }));
@@ -178,50 +171,29 @@ describe('<Studio>', () => {
     expect(p.cell(r2, opal.id)).toBe(p.patternList(opal.id)[0].id);
     expect(p.cell(p.rows()[0].id, opal.id)).toBeFalsy();
     expect(screen.queryByRole('menu', { name: 'Add an instrument' })).toBeNull();
-    // the Device panel's own button still adds to TRACK 1 by default
-    addInst(screen, 'Quartz');
-    const quartz = p.tracks().find((t) => t.device === 'quartz')!;
-    expect(p.cell(p.rows()[0].id, quartz.id)).toBe(p.patternList(quartz.id)[0].id);
   });
 
-  it('right-click an instrument tile, confirm: it leaves the song; undo brings it back', () => {
-    const p = mount();
-    addInst(screen, 'Basalt');
-    addInst(screen, 'Opal');
-    const opal = p.tracks().find((t) => t.device === 'opal')!;
-    const tiles = instTiles();
-    fireEvent.contextMenu(tiles.getByRole('button', { name: `Show ${opal.name}` }));
-    expect(p.tracks()).toHaveLength(2); // only asked so far
-    fireEvent.click(within(screen.getByRole('alertdialog', { name: `Remove ${opal.name}?` })).getByRole('button', { name: 'Keep' }));
-    expect(p.tracks()).toHaveLength(2);
-    fireEvent.contextMenu(instTiles().getByRole('button', { name: `Show ${opal.name}` }));
-    fireEvent.click(within(screen.getByRole('alertdialog', { name: `Remove ${opal.name}?` })).getByRole('button', { name: 'Remove' }));
-    expect(p.tracks().map((t) => t.device)).toEqual(['basalt']);
-    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
-    expect(p.tracks().map((t) => t.device)).toEqual(['basalt', 'opal']);
-  });
-
-  it('⇄ swaps the instrument shown: same track and notes; an edited sound asks to save first', async () => {
+  it('⇄ under its name swaps an instrument: same track and notes; an edited sound asks to save first', async () => {
     const p = mount();
     addInst(screen, 'Basalt');
     const id = p.tracks()[0].id;
     const pat = p.patternList(id)[0].id;
     p.addNote(id, pat, { s: 0, l: 1, m: 60, v: 0.5 });
     // unedited: straight swap
-    fireEvent.click(instTiles().getByRole('button', { name: 'Swap Basalt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Swap Basalt' }));
     expect(screen.getByRole('menuitem', { name: 'Swap for Basalt' }).hasAttribute('disabled')).toBe(true); // not itself
     fireEvent.click(screen.getByRole('menuitem', { name: 'Swap for Opal' }));
     expect(p.tracks().map((t) => [t.id, t.device, t.name])).toEqual([[id, 'opal', 'Opal']]);
     expect(p.notes(id, pat)).toHaveLength(1);
     // edited: asked; Cancel keeps it
     act(() => p.deviceStore(id, deviceEntry('opal')!.manifest!)!.setParam('cut', 0.123));
-    fireEvent.click(instTiles().getByRole('button', { name: 'Swap Opal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Swap Opal' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Swap for Quartz' }));
     const ask = () => within(screen.getByRole('alertdialog', { name: 'Save the edited Opal sound?' }));
     fireEvent.click(ask().getByRole('button', { name: 'Cancel' }));
     expect(p.track(id)!.device).toBe('opal');
     // edited: save, then swap; the saved preset is there for Opal
-    fireEvent.click(instTiles().getByRole('button', { name: 'Swap Opal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Swap Opal' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Swap for Quartz' }));
     fireEvent.change(ask().getByRole('textbox', { name: 'Preset name' }), { target: { value: 'Keeper' } });
     await act(async () => fireEvent.click(ask().getByRole('button', { name: 'Save, then swap' })));
@@ -290,27 +262,62 @@ describe('<Studio>', () => {
     expect(p.bpm).toBe(96); // out of range: ignored
   });
 
-  it('the Device panel\'s instrument icon opens a tile per instrument to switch which one you edit', () => {
+  it('three panels never change; an instrument is chosen by its name in the Song arrangement', () => {
     mount();
-    for (let i = 0; i < 3; i++) addInst(screen, 'Basalt');
+    addInst(screen, 'Basalt');
+    addInst(screen, 'Opal');
+    const views = () => [...document.querySelectorAll('.fwm-pane')].map((x) => x.getAttribute('aria-label'));
     const device = screen.getByRole('region', { name: 'Device' });
-    const tiles = instTiles().getAllByRole('button', { name: /^Show / });
-    expect(tiles.map((t) => t.textContent)).toEqual(['Basalt', 'Basalt 2', 'Basalt 3']);
-    expect(tiles[2].getAttribute('aria-pressed')).toBe('true'); // the newest one is shown
-    fireEvent.click(tiles[0]);
-    expect(within(device).getByRole('button', { name: 'Instrument: Basalt' })).toBeTruthy(); // the badge says which one
-    expect(within(device).getByRole('button', { name: 'Instrument: Basalt' })).toBeTruthy();
+    expect(views()).toEqual(['Song arrangement', 'Device', 'Piano roll', 'Library']);
+    expect(device.querySelector('.fwm-devwrap .fwm-opal')).toBeTruthy(); // the newest one is shown
+    fireEvent.click(screen.getByRole('button', { name: 'Select Basalt' }));
+    expect(device.querySelector('.fwm-devwrap .fwm-opal')).toBeNull();
+    for (const n of [1, 2, 3]) {
+      const eye = screen.getByRole('button', { name: new RegExp(`^Panel ${n} view`) });
+      expect(eye.closest('.fwm-ph')!.querySelectorAll('button')).toHaveLength(1); // only the eye: no name beside it
+      fireEvent.click(eye, { detail: 1 }); // one click: nothing
+      expect(screen.queryByRole('dialog')).toBeNull();
+      fireEvent.click(eye, { detail: 2 }); // double-click: full size, and back
+      expect(document.querySelector('.fwm-pane.is-maxed')).toBe(eye.closest('.fwm-pane'));
+      fireEvent.click(eye, { detail: 2 });
+      expect(document.querySelector('.fwm-pane.is-maxed')).toBeNull();
+    }
+    fireEvent.click(screen.getByRole('button', { name: /^Panel 4 view/ }), { detail: 1 });
+    const tiles = within(screen.getByRole('dialog', { name: 'Panel 4: show' })).getAllByRole('button');
+    expect(tiles.map((t) => t.textContent)).toEqual(['Library', 'Mixer', 'Effects', 'Scope']);
+    for (const v of ['mixer', 'seq', 'fx', 'device', 'roll', 'scope']) act(() => { dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: v } })); });
+    expect(views()).toEqual(['Song arrangement', 'Device', 'Piano roll', 'Scope']); // asked from elsewhere: still in their places
+  });
+
+  it('a layout saved when every panel could change keeps its sizes and what the last panel showed', () => {
+    localStorage.setItem('fwm.layout.u1', JSON.stringify({ views: ['mixer', 'roll', 'seq', 'scope'], c1: 60, r1: 30, max: 2 }));
+    mount();
+    expect([...document.querySelectorAll('.fwm-pane')].map((x) => x.getAttribute('aria-label'))).toEqual(['Song arrangement', 'Device', 'Piano roll', 'Scope']);
+    expect(document.querySelector<HTMLElement>('.fwm-ws')!.style.getPropertyValue('--c1')).toBe('60%');
+    expect(document.querySelector('.fwm-pane.is-maxed')).toBeNull();
+  });
+
+  it('Effects: its corner chooses Master or the selected instrument', () => {
+    mount();
+    addInst(screen, 'Basalt');
+    act(() => { dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'fx' } })); });
+    const who = () => within(screen.getByRole('group', { name: 'Whose effects' })).getAllByRole('button').filter((x) => x.getAttribute('aria-pressed') === 'true').map((x) => x.textContent);
+    expect(who()).toEqual(['Basalt']);
+    fireEvent.click(screen.getByRole('button', { name: 'Effects of Master' }));
+    expect(who()).toEqual(['Master']);
+    fireEvent.click(screen.getByRole('button', { name: 'Select Basalt' })); // clicking its name always shows that one
+    expect(who()).toEqual(['Basalt']);
   });
 
   it('your panel layout is private (stored per user, not in the shared doc)', () => {
     const p = mount();
-    fireEvent.click(screen.getByRole('button', { name: /^Panel 4 view/ }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'Panel 4: show' })).getByRole('button', { name: 'Song arrangement' }));
-    expect(JSON.parse(localStorage.getItem('fwm.layout.u1')!).views[3]).toBe('seq');
+    fireEvent.click(screen.getByRole('button', { name: /^Panel 4 view/ }), { detail: 1 });
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Panel 4: show' })).getByRole('button', { name: 'Mixer' }));
+    expect(JSON.parse(localStorage.getItem('fwm.layout.u1')!).other).toBe('mixer');
     expect(JSON.stringify(p.doc.toJSON())).not.toContain('layout');
   });
 
-  it('rename a track from the sequencer (✎): the panel headers show the new name', () => {
+  it('rename a track from the sequencer (✎)', () => {
     const p = mount();
     addInst(screen, 'Basalt');
     const id = p.trackIds()[0];
@@ -321,8 +328,7 @@ describe('<Studio>', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
     fireEvent.blur(input);
     expect(p.track(id)!.name).toBe('Bass');
-    expect(within(screen.getByRole('region', { name: 'Device' })).getByRole('button', { name: 'Instrument: Bass' })).toBeTruthy();
-    // the badge says it once; the instrument draws no name plate of its own in the studio (UI rule 3, the shell)
+    // the arrangement says it once; the instrument draws no name plate of its own in the studio (UI rule 3, the shell)
     expect(within(screen.getByRole('region', { name: 'Device' })).queryByText(/Mono bass synth/)).toBeNull();
   });
 
@@ -546,7 +552,6 @@ describe('<Studio>', () => {
     addInst(screen, 'Flint');
     const id = p.trackIds()[0];
     const dev = screen.getByRole('region', { name: 'Device' });
-    expect(within(dev).getByRole('button', { name: /^Instrument: / }).getAttribute('aria-label')).toMatch(/Flint/); // the badge says which one
     const store = () => p.deviceStore(id, deviceEntry('flint')!.manifest!)!;
     fireEvent.pointerDown(within(dev).getByRole('button', { name: /^Pad 4: Closed hat, Analog/ }), { button: 0 });
     expect(within(dev).getByText('Pad 4 sound')).toBeTruthy();
@@ -669,12 +674,12 @@ describe('<Studio>', () => {
     const B = within(rb.container);
     addInst(A, 'Basalt');
     addInst(A, 'Flint');
-    const shown = (W: typeof A) => within(W.getByRole('region', { name: 'Device' })).getByRole('button', { name: /^Instrument: / }).getAttribute('aria-label');
+    const shown = (W: typeof A) => W.getByRole('button', { name: /^Select /, pressed: true }).getAttribute('aria-label');
     // Bob picks Basalt; Ann then clicks Flint in her sequencer.
-    fireEvent.click(instTiles(B).getByRole('button', { name: /^Show Basalt/ }));
+    fireEvent.click(B.getByRole('button', { name: 'Select Basalt' }));
     fireEvent.click(A.getByRole('button', { name: 'Select Flint' }));
     expect(shown(A)).toMatch(/Flint|Drums/); // Ann's own panels follow her click
-    expect(shown(B)).toBe('Instrument: Basalt'); // Bob's stay where he left them
+    expect(shown(B)).toBe('Select Basalt'); // Bob's stay where he left them
     expect(B.getByRole('region', { name: 'Device' }).querySelector('[data-device="basalt"]')).toBeTruthy(); // Basalt's face
   });
   it('Tab zooms: the panel under the mouse goes full size, Tab shows all panels, Tab goes back into the same one', () => {

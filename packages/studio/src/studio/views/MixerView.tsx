@@ -1,6 +1,6 @@
 // Mixer: one strip per instrument (in the Song arrangement's order) and the master.
 // Strip: nameplate (click = select the instrument), Mute and Solo, Reverb and Delay sends, Pan, level fader with a live meter.
-// The effects are not here: they have their own panel (FxView). An effect dragged from it onto a strip moves to that one.
+// The effects are not here: they have their own panel (FxView). 
 // The Master strip has the end of the mix where the others have M / S and the sends: the clipper and the limiter.
 // Mute is the instrument's one Mute (the same as in the Song arrangement). Everything is in the shared song, so others see the faders move and a ring on the control someone is touching.
 import { useEffect, useRef, type CSSProperties } from 'react';
@@ -13,7 +13,7 @@ import { useDeviceTokens, usePrimitives } from '../../theme/Theme';
 import { useStudio } from '../context';
 import { Fit } from '../Fit';
 import { toPresence } from './common';
-import { fxOwner, FxRack } from './FxRack';
+import { FxRack } from './FxRack';
 
 const fmtDb = (v: number) => {
   const db = faderDb(v);
@@ -92,8 +92,7 @@ const EndIcon = ({ of }: { of: 'clip' | 'limit' }) => (
   </svg>
 );
 
-/** `fxOpen`: an Effects panel is on screen beside it (then clicking a name also chooses whose effects it shows). */
-export function MixerView({ peers, expanded = false, fxOpen = false }: { peers: Peer[]; expanded?: boolean; fxOpen?: boolean }) {
+export function MixerView({ peers, expanded = false }: { peers: Peer[]; expanded?: boolean }) {
   const { project, ws, setWs, presence, slotOf } = useStudio();
   const P = usePrimitives();
   const tokens = useDeviceTokens('mixer');
@@ -103,17 +102,14 @@ export function MixerView({ peers, expanded = false, fxOpen = false }: { peers: 
   const who = (track: string, control: string) => peers.filter((p) => p.touch?.track === track && p.touch.control === control).map(toPresence);
   const touch = (track: string, control: string | null) => presence.set({ touch: control ? { track, control } : null });
 
-  const shown = fxOpen ? fxOwner(ws) : ws.track;
-  const select = (owner: string) => setWs(owner === MASTER ? { fxMaster: ws.track } : { track: owner, fxMaster: null });
-
   const strip = (t: TrackInfo) => {
     const mix = project.mix(t.id);
     const slot = slotOf(t.id);
     const silent = t.seq.mute || (anySolo && !mix.solo);
     return (
-      <div key={t.id} data-owner={t.id} className={'fwm-strip' + (shown === t.id ? ' is-sel' : '') + (silent ? ' is-silent' : '')} role="group" aria-label={`${t.name} channel`}>
-        <button type="button" className="fwm-strip__plate" data-device={t.device} onClick={() => select(t.id)}
-          title={`${t.name}: select this instrument`} aria-pressed={shown === t.id}>
+      <div key={t.id} className={'fwm-strip' + (ws.track === t.id ? ' is-sel' : '') + (silent ? ' is-silent' : '')} role="group" aria-label={`${t.name} channel`}>
+        <button type="button" className="fwm-strip__plate" data-device={t.device} onClick={() => setWs({ track: t.id, fxMaster: null })}
+          title={`${t.name}: select this instrument`} aria-pressed={ws.track === t.id}>
           {t.name}
         </button>
         <span className="fwm-strip__ms">
@@ -151,8 +147,8 @@ export function MixerView({ peers, expanded = false, fxOpen = false }: { peers: 
     <div className="fwm-mixer mixer" data-device="mixer" style={tokens as CSSProperties}>
       <div className="fwm-mixer__desk">
         {tracks.length ? tracks.map(strip) : <p className="fwm-mixer__empty">Bring an instrument in from the Library: it gets a strip here.</p>}
-        <div data-owner={MASTER} className={'fwm-strip fwm-strip--master' + (shown === MASTER ? ' is-sel' : '')} role="group" aria-label="Master">
-          <button type="button" className="fwm-strip__plate fwm-strip__plate--master" aria-pressed={shown === MASTER} title="Master: show the effects of the whole mix" onClick={() => select(MASTER)}>MASTER</button>
+        <div className="fwm-strip fwm-strip--master" role="group" aria-label="Master">
+          <span className="fwm-strip__plate fwm-strip__plate--master">MASTER</span>
           <span className="fwm-strip__ms">
             <button type="button" className="fwm-ms fwm-ms--end" aria-pressed={end.clip} aria-label="Clipper" data-tip={`Clipper: ${end.clip ? 'on' : 'off'}`} data-tip-more="Rounds the loudest peaks, softly"
               onClick={() => project.setMasterEnd({ clip: !end.clip })}><EndIcon of="clip" /></button>

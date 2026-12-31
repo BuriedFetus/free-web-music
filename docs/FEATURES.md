@@ -64,10 +64,10 @@ than one place (see [Duplicates](#duplicates)).
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Add an instrument | Device / Piano roll header: the instrument icon → **[+]** tile (the list); Song arrangement **+** after the last instrument head opens that same list in the Device panel; Library chapter: + icon ("Add X to the song") | `addInstrument` / `askAddInstrument` (studio/AddInstrument.tsx) → `project.addTrack`. Linked: one menu, one function |
-| Swap an instrument for another | Device / Piano roll header: the instrument icon → **⇄** tile (beside [+]) → the same list as Add, "Swap X for…". Keeps the track, its patterns and notes (velocity too), places in the song, mixer, mute and a chosen name; knob automation and a Geode tape go. If the sound was edited: "Save the sound?" (name, 💾 save then swap, ⇄ swap without saving, ✕ keep). Undo in the toast | `swapInstrument` (studio/AddInstrument.tsx) → `project.swapDevice`; "edited?" for every instrument: `devices/soundEdited.ts` (reuses the preset cache's save, like 💾) |
-| Remove an instrument | Song arrangement instrument head ×; instrument icon → **right-click a tile** (or Del), "Remove X?" Remove / Keep | `removeInstrument` (AddInstrument.tsx), shared by both, Undo in the toast |
-| Choose which instrument the panels show ⚠ | Song arrangement instrument head; Device and Piano roll header: the instrument icon → its tiles; Mixer channel name | all set `ws.track` (`setWs({ track })`); the icon and tiles are `InstPicker` (studio/AddInstrument.tsx) |
+| Add an instrument | Song arrangement **+** after the last name: the list opens under it, the pick plays P1 in the selected TRACK; Library chapter: + icon ("Add X to the song") | `InstList`, `addInstrument` (studio/AddInstrument.tsx) → `project.addTrack` |
+| Swap an instrument for another | Song arrangement: **⇄** under its name → the same list as Add, "Swap X for…". Keeps the track, its patterns and notes (velocity too), places in the song, mixer, mute and a chosen name; knob automation and a Geode tape go. If the sound was edited: "Save the sound?" (name, 💾 save then swap, ⇄ swap without saving, ✕ keep). Undo in the toast | `swapInstrument` (studio/AddInstrument.tsx) → `project.swapDevice`; "edited?" for every instrument: `devices/soundEdited.ts` (reuses the preset cache's save, like 💾) |
+| Remove an instrument | Song arrangement: × under its name, Undo in the toast | `removeInstrument` (AddInstrument.tsx) |
+| Choose which instrument Device, Piano roll and Effects show | Click its name in the Song arrangement (a Mixer strip's name does the same) | `setWs({ track })` |
 | Rename an instrument | Song arrangement pencil icon or F2 on the name (the header tabs that also renamed are gone, 2026-11-28) | `TrackNameInput` (studio/views/TrackName.tsx) → `project.renameTrack` |
 | Mute | Song arrangement instrument head (speaker icon); Mixer | `project.setSeq(id, { mute })`: the same mute in both |
 | Solo, level, pan | Mixer | `project.setMix` |
@@ -143,17 +143,17 @@ than one place (see [Duplicates](#duplicates)).
 |---|---|---|
 | Master level | Mixer | `project.setMasterLevel` |
 | Clipper and limiter of the whole mix: on / off, Clip (how hard it is pushed, 0 to +12 dB), Ceiling (the loudest it can get, -24 to -1 dB) | Mixer, Master strip: where the other strips have M / S and the sends; two thin bars beside its fader show what each takes off (new: they were always on, with no control) | `project.setMasterEnd`; engine `master.rs`, `setMaster({ clip, drive, limit, ceiling })`, `MASTER_REDUCTION` |
-| Effects: a chain on every instrument and on Master (up to 8) | Effects panel: **+** = add (a menu of tiles), drag a card by its title (or arrow keys on it) = move, onto a strip in the Mixer = give it to that instrument, ⏻ = on / off, × (or Delete) = remove. Whose chain: the selected instrument's, or Master's (its strip, or the instrument icon in the panel's corner) | FxRack.tsx (`fxOwner`) → `project.chain / addFx / moveFx / removeFx / fxSet`; values in `model/fx.ts`; Studio.tsx `ChainSync` → `engine.addFx / setAdded / setInserts` |
+| Effects: a chain on every instrument and on Master (up to 8) | Effects panel: **+** = add (a menu of tiles), drag a card by its title (or arrow keys on it) = move, onto an instrument's name in the Song arrangement = give it to that one, ⏻ = on / off, × (or Delete) = remove. Whose chain: the selected instrument's, or Master's (the panel's corner) | FxRack.tsx (`fxOwner`) → `project.chain / addFx / moveFx / removeFx / fxSet`; values in `model/fx.ts`; Studio.tsx `ChainSync` → `engine.addFx / setAdded / setInserts` |
 | Compressor: Punch / Smooth / Glue, each with its own Threshold, Ratio, Attack, Release, Mix, Gain | Effects panel → + → **Compressor** (instruments and Master). The volume is matched by itself; Gain is on top of that. Its picture: live while something plays (as Sidechain's), else the curve of sound in against sound out. New: nothing did this | FxRack.tsx → `project.fxSet`; `model/fx.ts` `COMP_*`, `engineAdded` → engine `fx/comp.rs`; `LivePic.tsx` |
 | Reverb, Delay (Master only, fed by the sends), Lo-fi (tape / vinyl), Filter (low-pass / high-pass) | Effects panel | FxRack.tsx → `project.fxSet` |
-| Choose whose effects show, from the Mixer | Click a strip's name (or MASTER) with the Effects panel open beside it. The Mixer itself shows no effects (removed 2026-12-30: icons on the strips, the chain under the full-size Mixer) | MixerView `select` |
+| Choose whose effects show | Click an instrument's name in the Song arrangement; Effects panel's corner: that instrument / **Master** (also places to drop a card) | `FxWhose`, `fxOwner` (FxRack.tsx) |
 | Scope: wave / spectrum, time, hold | Scope bar beside the badge: source, wave / spectrum icons, ❄ Freeze, ⚙ = time across the screen | ScopeView.tsx |
 
 ## Panels (private layout)
 
 | Action | Where on screen | Code |
 |---|---|---|
-| Choose what a panel shows | Panel header 👁 → tiles with icons, like the ☰ menu (Effects brings the Mixer beside it) | Workspace.tsx `ViewPicker` |
+| Choose what the bottom right panel shows | Its 👁 → tiles: Library, Mixer, Effects, Scope. The other three never change: Song arrangement, Device, Piano roll (2026-12-30) | Workspace.tsx `FIXED`, `OTHER`, `ViewPicker` |
 | Full size / back | **Tab** over the panels, or **double-click the panel's 👁** (every view, no keyboard needed; 2026-11-29) | Workspace.tsx `max`, `ViewPicker` `onFull` |
 | Back after a double-click | ← icon in the full-size panel's badge (tooltip "Back to …"), or **Esc** | Workspace.tsx `trail` / `goBack` |
 | Reset the panels | ☰ menu | event `fwm:reset-layout` → Workspace.tsx |
@@ -187,7 +187,6 @@ than one place (see [Duplicates](#duplicates)).
 
 The same action in more than one place. Fix by keeping one and linking the others to it (issue #7).
 
-- **Choose an instrument:** four places (Song arrangement head, Device and Piano roll instrument icons, Mixer channel).
-  Same state (`ws.track`), so they stay in step; the screen has four.
+- ~~**Choose an instrument:** four places.~~ Fixed 2026-12-30: its name in the Song arrangement (and on its Mixer strip).
 - ~~**Rename an instrument:** ✎ / F2 in the Song arrangement and the tabs.~~ Fixed: only the Song arrangement renames now.
 - **"⧉ Copy" vs "Duplicate"** for patterns: different actions with similar names.

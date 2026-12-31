@@ -1,6 +1,6 @@
 // The Piano roll's selection (box, Ctrl+click, Ctrl+A), copy / paste, and its fit to the panel.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import * as Y from 'yjs';
 import { deviceEntry, Project, Studio, type Note } from '../src';
 
@@ -21,10 +21,7 @@ afterEach(() => {
 });
 
 function addInst(name: string) {
-  const dev = within(screen.getByRole('region', { name: 'Device' }));
-  if (!screen.queryByRole('menu', { name: 'Add an instrument' })) fireEvent.click(dev.getByRole('button', { name: /^Instrument/ }));
-  const plus = screen.queryByRole('button', { name: '+ Add instrument' });
-  if (plus) fireEvent.click(plus);
+  fireEvent.click(screen.getByRole('button', { name: 'Add an instrument to this TRACK' }));
   fireEvent.click(screen.getByRole('menuitem', { name: `Add ${name}` }));
 }
 

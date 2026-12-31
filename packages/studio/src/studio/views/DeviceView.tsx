@@ -88,7 +88,7 @@ export function DeviceView({ peers, full = true }: { peers: Peer[]; full?: boole
     }
   }
   if (!t || !entry?.Component || !store || !host)
-    return <p className="fwm-empty">No instrument yet. Click the + at the top of this panel to bring one in.</p>;
+    return <p className="fwm-empty">No instrument yet. Click + in the Song arrangement to add one.</p>;
   const C = entry.Component;
   return (
     <div className={'fwm-devwrap' + (full ? '' : ' is-small')} style={{ '--fwm-star-min': `${entry.shape?.starMin ?? 0}px` } as CSSProperties}>

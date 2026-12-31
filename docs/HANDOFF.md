@@ -37,10 +37,13 @@ waves are a new shared part of the core (`model/waves.ts`). Same branch: the **c
 and Agate's face on a CRT (`primitives/tube.ts`; full size draws 30 pictures a second on the Raspberry Pi, 57 without the tube).
 The Mixer shows no effects any more (no icons on the strips, no chain under it at full size): they live in the Effects panel only.
 
+**Fixed panels** (same branch): Song arrangement, Device and Piano roll never change place; the bottom right panel shows Library, Mixer, Effects or
+Scope, one at a time. Add (+) and swap (⇄) are in the Song arrangement now, not beside the 👁.
+
 ## Next
 1. Effects: sound research, then EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
 2. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
-3. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
+3. A review round for the controls that never had one: select (⬚) from #44, swap (⇄) in its new place.
 
 ## Waiting on the maintainer
 - **Agate:** a listen in the studio, a look at the CRT, and at the Master strip's clipper and limiter.

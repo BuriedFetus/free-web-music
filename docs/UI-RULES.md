@@ -40,5 +40,5 @@ these, everywhere, not only where a note was pinned. The user is QA: propose, sc
    **Trigger**: Each note | Free run · **Tempo**: Hz (an envelope: Seconds) | Sync. Never Retrig, Runs on, In time or Clock.
    Faces use `devices/Choices.tsx`; a test reads every manifest.
 
-Words: the **badge** is the floating corner of a panel (👁 view, instrument icon, people). The **options zone**
+Words: the **badge** is the floating corner of a panel (👁; on Effects also whose). The **options zone**
 is an instrument's row of option icons (Geode's dock).

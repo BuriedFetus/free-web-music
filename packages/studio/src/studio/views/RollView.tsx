@@ -145,7 +145,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
     prw.scrollTop = row * rh - prw.clientHeight / 2;
   }, [prw, t?.id, pat, ws.fold, fitH > 0, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!t || !entry?.manifest) return <p className="fwm-empty">No instrument selected. Add one from the Library.</p>;
+  if (!t || !entry?.manifest) return <p className="fwm-empty">No instrument selected. Click one in the Song arrangement.</p>;
   const rowIds = project.rows().map((r) => r.id);
   const rowName = `TRACK ${rowIds.indexOf(ws.row ?? '') + 1}`;
   const info = project.patternInfo(t.id, pat);
