@@ -28,7 +28,7 @@ import type { DeviceId, DeviceManifest, Direction, SeqNote } from '@fwm/engine';
 import { canRoute, defaults, MAX_ROUTES, type DeviceState, type DeviceStore, type Route, type SoundInit } from './deviceStore';
 import { cleanWaves, MAX_LAYERS, wavesFromFlat, wavesToFlat, type Waves } from './waves';
 import { DEFAULT_KEY, SCALES, type SongKey } from './scales';
-import { clampFx, FX_ALL, FX_DEFAULTS, FX_FOR_MASTER, FX_FOR_TRACK, fxDefault, fxKind, isFxChoice, MASTER, MAX_FX, parseFrom, type FxId, type FxKind } from './fx';
+import { clampFx, FX_ALL, FX_DEFAULTS, FX_FOR_MASTER, FX_FOR_TRACK, fxDefault, fxKind, isFxChoice, MASTER, MAX_FX, parseFrom, WET, WET_START, type FxId, type FxKind } from './fx';
 
 export const SCHEMA = 2;
 /** Steps (16th notes) in a bar. */
@@ -370,12 +370,25 @@ export class Project {
     const allowed: FxKind[] = owner === MASTER ? FX_FOR_MASTER : FX_FOR_TRACK;
     return String(this.fxGet(owner, 'chain')).split(',').filter((id) => id && allowed.includes(fxKind(id)));
   }
-  /** Can this kind go in that chain? (Reverb and Delay: Master, once each; Sidechain: instruments.) */
+  /** Can this kind go in that chain? (Reverb and Delay: once each; Sidechain: instruments.) */
   canAddFx(owner: string, kind: FxKind): boolean {
     const c = this.chain(owner);
     if (c.length >= MAX_FX) return false;
-    if (owner !== MASTER) return FX_FOR_TRACK.includes(kind) && this.tracksMap.has(owner);
-    return FX_FOR_MASTER.includes(kind) && !((kind === 'reverb' || kind === 'delay') && c.includes(kind));
+    if (WET[kind] && c.some((id) => fxKind(id) === kind)) return false;
+    return owner === MASTER ? FX_FOR_MASTER.includes(kind) : FX_FOR_TRACK.includes(kind) && this.tracksMap.has(owner);
+  }
+  /** Does this instrument have its own Reverb (or Delay)? Then its Mixer knob is that one's dry/wet, and Master's hears nothing of it. */
+  hasOwn(track: string, kind: 'reverb' | 'delay'): boolean {
+    return this.chain(track).some((id) => fxKind(id) === kind);
+  }
+  /** Reverb and Delay on an instrument bring their dry/wet along: the strip's knob. Taken out: down (no reverb, not Master's instead). */
+  private setWet(owner: string, kind: FxKind, v: number) {
+    const k = WET[kind];
+    if (k && owner !== MASTER) this.tracksMap.get(owner)?.set('mix.' + k, v);
+  }
+  private wet(owner: string, kind: FxKind): number {
+    const k = WET[kind];
+    return (k && owner !== MASTER && this.mix(owner)[k]) || WET_START;
   }
   /** Add an effect at the end (one undo step). Master's own four come back with the settings they had. */
   addFx(owner: string, kind: FxKind, settings: Record<string, number | boolean | string> = {}): FxId | null {
@@ -386,6 +399,7 @@ export class Project {
       const w: Record<string, number | boolean | string> = { chain: [...c, id].join(',') };
       for (const [k, v] of Object.entries({ on: true, ...settings })) w[`${id}.${k}`] = clampFx(`${id}.${k}`, v)!;
       this.fxWrite(owner, w);
+      this.setWet(owner, kind, this.wet(owner, kind));
     });
     return id;
   }
@@ -400,6 +414,7 @@ export class Project {
     this.action(() => {
       this.fxWrite(owner, { chain: c.filter((x) => x !== id).join(',') });
       this.dropFxKeys(owner, id);
+      this.setWet(owner, fxKind(id), 0);
     });
   }
   /** Move an effect to place `to` of a chain: its own, or another owner's (with its settings). False if it can't go there. */
@@ -415,12 +430,14 @@ export class Project {
     const kind = fxKind(id);
     if (!this.canAddFx(target, kind)) return false;
     const there = this.chain(target);
-    const nid = id.includes('~') && !there.includes(id) ? id : uid(kind + '~');
+    // Master's Reverb and Delay are the plain ones, built into the engine
+    const nid = target === MASTER && WET[kind] ? kind : id.includes('~') && !there.includes(id) ? id : uid(kind + '~');
     const settings: Record<string, number | boolean | string> = {};
     for (const k of Object.keys(FX_DEFAULTS)) if (k.startsWith(kind + '.')) {
       const v = this.fxGet(owner, id + k.slice(kind.length));
-      if (v !== FX_DEFAULTS[k]) settings[nid + k.slice(kind.length)] = v;
+      if (target === MASTER && WET[kind] ? !k.endsWith('.return') : v !== FX_DEFAULTS[k]) settings[nid + k.slice(kind.length)] = v; // Master's may still hold old settings
     }
+    const wet = this.wet(owner !== MASTER ? owner : target, kind);
     // a Sidechain can't listen to the instrument it dips
     if (kind === 'sidechain' && parseFrom(settings[nid + '.from']).track === target) settings[nid + '.from'] = '';
     there.splice(Math.max(0, Math.min(to, there.length)), 0, nid);
@@ -428,6 +445,8 @@ export class Project {
       this.fxWrite(owner, { chain: c.filter((x) => x !== id).join(',') });
       this.dropFxKeys(owner, id);
       this.fxWrite(target, { ...settings, chain: there.join(',') });
+      this.setWet(owner, kind, target === MASTER ? wet : 0); // onto Master: it still feeds it as much
+      this.setWet(target, kind, wet);
     });
     return true;
   }
@@ -480,7 +499,7 @@ export class Project {
       fx: {
         // Master's own four are always written whole (also when taken out); added ones and newer settings when they differ
         ...Object.fromEntries(Object.keys(FX_DEFAULTS).filter((k) => k === 'chain' || (FX_ALL as string[]).includes(k.split('.')[0]))
-          .filter((k) => k !== 'lowpass.high' || this.fx(k)).map((k) => [k, this.fx(k)])),
+          .filter((k) => !(k === 'lowpass.high' || /^(reverb|delay)\.(style$|.+\.)/.test(k)) || this.fx(k) !== FX_DEFAULTS[k]).map((k) => [k, this.fx(k)])),
         ...this.fxFile(MASTER),
       },
       tracks: this.tracks().map((t) => {

@@ -14,7 +14,7 @@ import vitriolManifest from '@fwm/engine/devices/vitriol.json';
 import agateManifest from '@fwm/engine/devices/agate.json';
 import flintManifest from '@fwm/engine/devices/flint.json';
 import type { DeviceManifest, Engine } from '@fwm/engine';
-import { Basalt, BASALT_PRESETS, Geode, GEODE_PRESETS, VaBeer, VABEER_PRESETS, Snap, SNAP_PRESETS, Vitriol, VITRIOL_PRESETS, Agate, AGATE_PRESETS, LIBRARY, Opal, OPAL_PRESETS, Quartz, QUARTZ_PRESETS, FLINT_KITS, EngineProvider, Project, Studio, ThemeRoot, createDeviceStore, useEngine } from '@fwm/studio';
+import { Basalt, BASALT_PRESETS, Geode, GEODE_PRESETS, VaBeer, VABEER_PRESETS, Snap, SNAP_PRESETS, Vitriol, VITRIOL_PRESETS, Agate, AGATE_PRESETS, LIBRARY, Opal, OPAL_PRESETS, Quartz, QUARTZ_PRESETS, FLINT_KITS, EngineProvider, Project, Studio, ThemeRoot, createDeviceStore, useEngine, type FxKind } from '@fwm/studio';
 import '@fwm/studio/skins/host-examples.css';
 import { localSongs } from './songStore';
 import { connectTabs, relayInfo, tabUser } from './tabSync';
@@ -96,6 +96,11 @@ function seed() {
     if (params.has('full') && !params.has('open')) setTimeout(() => dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } })), 800);
   }
   // ?open=mixer: that view at full size
+  // ?fx=reverb.hall,delay.tape: those effects on that instrument, in those styles (screenshots)
+  if (params.has('fx')) setTimeout(() => {
+    const id = p.tracks()[0]?.id;
+    for (const [kind, style] of params.get('fx')!.split(',').map((x) => x.split('.'))) if (id) p.addFx(id, kind as FxKind, style ? { style } : {});
+  }, 700);
   if (params.has('open')) setTimeout(() => dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: params.get('open'), full: params.has('full') } })), 800);
   p.undoManager.clear(); // the demo is not something you can undo
   // ?flint: add a Flint too (screenshots).

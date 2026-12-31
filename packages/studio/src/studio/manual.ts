@@ -21,7 +21,7 @@ export interface Chapter {
 }
 
 const SOUNDS: Spot = { at: '.fwm-presetbtn', title: 'Sounds', text: 'Click the preset icon, then step through ready-made sounds with ‹ and ›. Change anything you like: your changes are kept in the song, for everyone. "edited" shows when you moved something.' };
-const SENDS: Spot = { at: '.fwm-sends', title: 'Send to Reverb and Delay', text: 'How much of this instrument goes to the Mixer\'s Reverb and Delay. These are the same knobs as in the Mixer: turn one here and it moves there too.' };
+const SENDS: Spot = { at: '.fwm-sends', title: 'Send to Reverb and Delay', text: 'How much Reverb and Delay this instrument gets: the song\'s shared ones, or its own when they are in its Effects. The same knobs as in the Mixer, and Mix in Effects: turn one and the others move too.' };
 const KEYS: Spot = { at: '.fwm-perf', title: 'Keys', text: 'Click to play, or use your computer keyboard (A S D F … play notes, Z / X change the octave). With a Key set for the song, notes outside it are dimmed and play the nearest right note.' };
 const PEOPLE: Spot = { at: '.fwm-who', title: 'Who is here', text: 'Everyone looking at this instrument. When someone turns a knob, you see their colour on it.' };
 const MODROW: Spot = { at: '.fwm-opal__mod', title: 'Modulation', text: 'Press Assign, then click any knob: the LFO (or an envelope) now moves that knob by itself. The arc on the knob shows where it is right now. Add as many as you like; × removes one.' };

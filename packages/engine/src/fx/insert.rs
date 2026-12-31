@@ -9,9 +9,13 @@
 //! - Key: a peak follower (0.5 ms up; its fall is Release: the time to fall 18 dB).
 //! - Dip: none under Threshold, the full Amount from 18 dB over it, in dB between: a soft hit dips less.
 //! - Attack: how fast the sound goes down.
+//!
+//! Reverb and Delay (`verb.rs`, `delay.rs`): at most one of each in a chain (they share the chain's memory for it). Mix is
+//! their dry/wet: up to the middle the reverb comes up under the untouched sound, past it the dry sound goes away.
+//! Turned off, they take no new sound but ring out; they and what follows them stay awake until the tail is gone.
 
 use super::line::{take_big, with_arena};
-use super::{comp::Comp, lofi::Lofi, lowpass::Lowpass};
+use super::{comp::Comp, delay::Delay, lofi::Lofi, lowpass::Lowpass, verb::Verb};
 use crate::dsp::{one_pole_coef, smooth::Smoother};
 use crate::BLOCK;
 
@@ -25,6 +29,8 @@ pub const SIDECHAIN: u32 = 1;
 pub const FILTER: u32 = 2;
 pub const LOFI: u32 = 3;
 pub const COMPRESSOR: u32 = 4;
+pub const REVERB: u32 = 5;
+pub const DELAY: u32 = 6;
 
 /// Parameter numbers for `fwm_ins_param`. 0 is On for every kind.
 pub mod param {
@@ -50,6 +56,21 @@ pub mod param {
     pub const CP_RELEASE: u32 = 5;
     pub const CP_MIX: u32 = 6;
     pub const CP_GAIN: u32 = 7;
+    /// Reverb: 0..1, seconds, 0..1, 0..1 (dry/wet), `verb::PLATE`…, 0..1.
+    pub const RV_SIZE: u32 = 1;
+    pub const RV_PRE: u32 = 2;
+    pub const RV_TONE: u32 = 3;
+    pub const RV_MIX: u32 = 4;
+    pub const RV_STYLE: u32 = 5;
+    pub const RV_SHIMMER: u32 = 6;
+    /// Delay: seconds, 0..1, 0..1, 0 / 1, 0..1 (dry/wet), `delay::ANALOG`…, 0..1.
+    pub const DL_TIME: u32 = 1;
+    pub const DL_FEEDBACK: u32 = 2;
+    pub const DL_TONE: u32 = 3;
+    pub const DL_PING_PONG: u32 = 4;
+    pub const DL_MIX: u32 = 5;
+    pub const DL_STYLE: u32 = 6;
+    pub const DL_WOBBLE: u32 = 7;
 }
 
 /// From the threshold to the full dip.
@@ -118,20 +139,66 @@ pub enum Unit {
     Filter(Lowpass),
     Lofi(Lofi),
     Compressor(Comp),
+    /// It lives in the chain's reverb memory, so that every cell stays small (a rack has 136, built on the stack).
+    Reverb(&'static mut Verb),
+    Delay(Delay),
 }
 
 pub struct Cell {
     pub unit: Unit,
     on: Smoother,
+    /// Reverb and Delay: dry/wet, and samples since they last heard or made a sound.
+    mix: Smoother,
+    quiet: usize,
+    fs: f32,
 }
+
+/// Below this a tail is over (-100 dB).
+const SILENT: f32 = 1e-5;
 
 impl Cell {
     fn set(&mut self, p: u32, v: f32) {
         if p == param::ON {
             self.on.target = if v >= 0.5 { 1.0 } else { 0.0 };
+            match &mut self.unit {
+                Unit::Reverb(x) => {
+                    x.on = v >= 0.5;
+                    x.update();
+                }
+                Unit::Delay(x) => {
+                    x.on = v >= 0.5;
+                    x.update();
+                }
+                _ => {}
+            }
             return;
         }
         match &mut self.unit {
+            Unit::Reverb(x) => {
+                match p {
+                    param::RV_SIZE => x.size = v,
+                    param::RV_PRE => x.pre_s = v,
+                    param::RV_TONE => x.tone = v,
+                    param::RV_MIX => self.mix.target = v.clamp(0.0, 1.0),
+                    param::RV_STYLE => x.style = v as u8,
+                    param::RV_SHIMMER => x.shimmer = v,
+                    _ => return,
+                }
+                x.update();
+            }
+            Unit::Delay(x) => {
+                match p {
+                    param::DL_TIME => x.time = v,
+                    param::DL_FEEDBACK => x.feedback = v,
+                    param::DL_TONE => x.tone = v,
+                    param::DL_PING_PONG => x.ping_pong = v >= 0.5,
+                    param::DL_MIX => self.mix.target = v.clamp(0.0, 1.0),
+                    param::DL_STYLE => x.style = v as u8,
+                    param::DL_WOBBLE => x.wobble = v,
+                    _ => return,
+                }
+                x.update();
+            }
             Unit::Sidechain(s) => s.set(p, v),
             Unit::Compressor(x) => x.set(p, v),
             Unit::Filter(f) => {
@@ -162,17 +229,55 @@ impl Cell {
     fn idle(&self) -> bool {
         self.on.target == 0.0 && self.on.value == 0.0
     }
+    /// Reverb and Delay. True while there is sound in them or a tail to come.
+    fn space(&mut self, l: &mut [f32], r: &mut [f32], c: f32) -> bool {
+        let n = l.len().min(BLOCK);
+        let input = self.on.target > 0.0 && l[..n].iter().chain(&r[..n]).any(|x| x.abs() > SILENT);
+        let gap = if let Unit::Delay(x) = &self.unit { x.gap() } else { 0.5 };
+        if !input && self.quiet > (gap * self.fs) as usize {
+            (self.on.value, self.mix.value) = (self.on.target, self.mix.target);
+            match &mut self.unit {
+                Unit::Reverb(x) => x.settle(),
+                Unit::Delay(x) => x.settle(),
+                _ => {}
+            }
+            return false;
+        }
+        let mut wet = [[0f32; BLOCK]; 2];
+        let [wl, wr] = &mut wet;
+        match &mut self.unit {
+            Unit::Reverb(x) => x.process(&l[..n], &r[..n], &mut wl[..n], &mut wr[..n]),
+            Unit::Delay(x) => x.process(&l[..n], &r[..n], &mut wl[..n], &mut wr[..n]),
+            _ => return false,
+        }
+        let tail = wl[..n].iter().chain(&wr[..n]).any(|x| x.abs() > SILENT);
+        self.quiet = if input || tail { 0 } else { self.quiet + n };
+        for i in 0..n {
+            let m = self.mix.next(c);
+            // off: the dry sound comes back whole, the tail rings out
+            let dry = 1.0 - self.on.next(c) * (1.0 - (2.0 - 2.0 * m).min(1.0));
+            let w = (2.0 * m).min(1.0);
+            l[i] = l[i] * dry + wl[i] * w;
+            r[i] = r[i] * dry + wr[i] * w;
+        }
+        true
+    }
+    /// True when it still sounds with nothing coming in (a Reverb's or Delay's tail).
     /// `key(src)`: the sound a sidechain listens to, for this span. `asleep`: the input has been silent a while.
-    pub fn process<'k>(&mut self, l: &mut [f32], r: &mut [f32], asleep: bool, c: f32, key: &dyn Fn(i32) -> Option<&'k [f32]>) {
+    pub fn process<'k>(&mut self, l: &mut [f32], r: &mut [f32], asleep: bool, c: f32, key: &dyn Fn(i32) -> Option<&'k [f32]>) -> bool {
+        if matches!(self.unit, Unit::Reverb(_) | Unit::Delay(_)) {
+            return self.space(l, r, c);
+        }
         if self.idle() {
-            return;
+            return false;
         }
         if let Unit::Sidechain(s) = &mut self.unit {
             let k = key(s.src);
-            return s.process(l, r, k, &mut self.on, c);
+            s.process(l, r, k, &mut self.on, c);
+            return false;
         }
         if asleep {
-            return;
+            return false;
         }
         let n = l.len().min(BLOCK);
         let mut dry = [[0f32; BLOCK]; 2];
@@ -185,7 +290,7 @@ impl Cell {
             Unit::Filter(f) => f.process(l, r),
             Unit::Lofi(x) => x.process(l, r),
             Unit::Compressor(x) => x.process(l, r),
-            Unit::Sidechain(_) => {}
+            _ => {}
         }
         if fading {
             for i in 0..n {
@@ -194,6 +299,7 @@ impl Cell {
                 r[i] = dry[1][i] + (r[i] - dry[1][i]) * w;
             }
         }
+        false
     }
 }
 
@@ -205,11 +311,13 @@ pub struct Cells {
     fs: f32,
     pub cells: [Option<Cell>; CELLS],
     mem: Option<(*mut f32, usize)>,
+    /// The chain's Reverb and Delay memory: taken when the first one is added, used again by the next.
+    space: [Option<(*mut f32, usize)>; 2],
 }
 
 impl Cells {
     pub fn new(fs: f32) -> Cells {
-        Cells { fs, cells: core::array::from_fn(|_| None), mem: None }
+        Cells { fs, cells: core::array::from_fn(|_| None), mem: None, space: [None; 2] }
     }
     /// Put an effect in a cell (it starts off and fades in when turned on); an unknown kind empties it.
     pub fn make(&mut self, cell: usize, kind: u32) {
@@ -218,6 +326,14 @@ impl Cells {
         }
         self.cells[cell] = None;
         let fs = self.fs;
+        if kind == REVERB || kind == DELAY {
+            // one of each in a chain: an old one, still in its cell after it was taken out, gives its memory back
+            for c in self.cells.iter_mut() {
+                if matches!((c.as_ref().map(|c| &c.unit), kind), (Some(Unit::Reverb(_)), REVERB) | (Some(Unit::Delay(_)), DELAY)) {
+                    *c = None;
+                }
+            }
+        }
         let unit = match kind {
             SIDECHAIN => Unit::Sidechain(Sidechain::new(fs)),
             FILTER => Unit::Filter(Lowpass::new(fs)),
@@ -239,9 +355,42 @@ impl Cells {
                 x.update();
                 Unit::Lofi(x)
             }
+            REVERB | DELAY => {
+                // the Reverb itself, at the front
+                let own = core::mem::size_of::<Verb>() / 4 + 2;
+                let need = if kind == REVERB { own + Verb::mem_size(fs) } else { Delay::mem_size(fs) };
+                let (ptr, len) = *self.space[(kind == DELAY) as usize].get_or_insert_with(|| {
+                    let m = take_big(need);
+                    (m.as_mut_ptr(), m.len())
+                });
+                if len < need {
+                    return;
+                }
+                // Safety: this block is only for the chain's one Reverb (or Delay), and the last one was just dropped.
+                let mem = unsafe { core::slice::from_raw_parts_mut(ptr, len) };
+                // off until told: nothing goes in; Mix sets its level, not a return
+                if kind == REVERB {
+                    let (front, lines) = mem.split_at_mut(own);
+                    let mut x = with_arena(lines, || Verb::new(fs)).0;
+                    (x.on, x.ret) = (false, 1.0);
+                    x.update();
+                    let at = front.as_mut_ptr().cast::<u8>();
+                    let at = unsafe { at.add(at.align_offset(core::mem::align_of::<Verb>())) }.cast::<Verb>();
+                    // Safety: aligned, inside `front` (which has 8 bytes to spare), and nothing else points there.
+                    Unit::Reverb(unsafe {
+                        at.write(x);
+                        &mut *at
+                    })
+                } else {
+                    let mut x = with_arena(mem, || Delay::new(fs)).0;
+                    (x.on, x.ret) = (false, 1.0);
+                    x.update();
+                    Unit::Delay(x)
+                }
+            }
             _ => return,
         };
-        self.cells[cell] = Some(Cell { unit, on: Smoother::new(0.0) });
+        self.cells[cell] = Some(Cell { unit, on: Smoother::new(0.0), mix: Smoother::new(0.0), quiet: usize::MAX / 2, fs });
     }
     pub fn set(&mut self, cell: usize, p: u32, v: f32) {
         if let Some(Some(c)) = self.cells.get_mut(cell) {
@@ -372,10 +521,13 @@ impl Chain {
         }
         let loud = l.iter().chain(r.iter()).any(|x| x.abs() > 1e-5);
         self.quiet = if loud { 0 } else { (self.quiet + l.len()).min(self.sleep + 1) };
-        let asleep = self.quiet > self.sleep;
+        let mut asleep = self.quiet > self.sleep;
         for i in self.order.now {
             if let Some(Some(c)) = self.cells.cells.get_mut(i as usize) {
-                c.process(l, r, asleep, self.coef, key);
+                // what follows a ringing Reverb or Delay has to stay awake for its tail
+                if c.process(l, r, asleep, self.coef, key) {
+                    asleep = false;
+                }
             }
         }
         self.order.finish(l, r);

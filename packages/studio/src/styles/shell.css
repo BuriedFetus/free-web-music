@@ -525,6 +525,11 @@
 .fwm-fxu__on[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-on-note); }
 .fwm-fxu__seg { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 .fwm-app .fwm-fxu__seg .fwm-tb { flex: 1 0 auto; }
+/* Reverb's five styles: three and two. Delay's four: one line. Never one alone, stretched. */
+.fwm-fxu[data-fx=reverb] .fwm-fxu__seg { display: grid; grid-template-columns: repeat(6, 1fr); }
+.fwm-fxu[data-fx=reverb] .fwm-fxu__seg .fwm-tb { grid-column: span 2; }
+.fwm-fxu[data-fx=reverb] .fwm-fxu__seg .fwm-tb:nth-child(n+4) { grid-column: span 3; }
+.fwm-app .fwm-fxu[data-fx=delay] .fwm-fxu__seg[aria-label=Style] .fwm-tb { flex: 1 1 auto; padding-inline: 2px; }
 .fwm-fxu__knobs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 0; margin-top: auto; }
 .fwm-fxu__knobs--lp { justify-content: space-around; align-items: center; }
 .fwm-fxu .fwm-knob { width: 57px; }

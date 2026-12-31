@@ -17,13 +17,13 @@ export const MIX = { level: 0, pan: 1, mute: 2, sendA: 3, sendB: 4 };
 /** Master effects: ids for the chain, and settings (values 0..1 unless noted). */
 export const FX_IDS = { reverb: 0, delay: 1, lofi: 2, lowpass: 3 };
 export const FX_PARAMS = {
-  'reverb.on': 0, 'reverb.size': 1, 'reverb.predelay': 2 /* seconds 0..0.1 */, 'reverb.tone': 3, 'reverb.return': 4,
-  'delay.on': 10, 'delay.time': 11 /* seconds 0.01..2 */, 'delay.feedback': 12, 'delay.tone': 13, 'delay.pingpong': 14, 'delay.return': 15,
+  'reverb.on': 0, 'reverb.size': 1, 'reverb.predelay': 2 /* seconds 0..0.1 */, 'reverb.tone': 3, 'reverb.return': 4, 'reverb.style': 5 /* REVERB_STYLES */, 'reverb.shimmer': 6,
+  'delay.on': 10, 'delay.time': 11 /* seconds 0.01..2 */, 'delay.feedback': 12, 'delay.tone': 13, 'delay.pingpong': 14, 'delay.return': 15, 'delay.style': 16 /* DELAY_STYLES */, 'delay.wobble': 17,
   'lofi.on': 20, 'lofi.wow': 21, 'lofi.flutter': 22, 'lofi.saturation': 23, 'lofi.age': 24, 'lofi.noise': 25, 'lofi.crackle': 26, 'lofi.mix': 27, 'lofi.vinyl': 28,
   'lowpass.on': 30, 'lowpass.cutoff': 31, 'lowpass.resonance': 32, 'lowpass.high': 33,
 };
 /** Effects added to an instrument's chain or to Master (fx/insert.rs): kinds, and each kind's settings. A chain has 8 cells. */
-export const ADDED_KINDS = { sidechain: 1, lowpass: 2, lofi: 3, compressor: 4 };
+export const ADDED_KINDS = { sidechain: 1, lowpass: 2, lofi: 3, compressor: 4, reverb: 5, delay: 6 };
 export const ADDED_PARAMS = {
   // src: a slot, or slot + 16 × (pad + 1) for one drum pad, -1 none; threshold, amount in dB; attack, release in seconds
   sidechain: { on: 0, src: 1, threshold: 2, amount: 3, attack: 4, release: 5 },
@@ -31,7 +31,13 @@ export const ADDED_PARAMS = {
   lofi: { on: 0, wow: 1, flutter: 2, saturation: 3, age: 4, noise: 5, crackle: 6, mix: 7, vinyl: 8 },
   // character: 0 Punch, 1 Smooth, 2 Glue; threshold, gain in dB; ratio 4 = 4:1; attack, release in seconds
   compressor: { on: 0, character: 1, threshold: 2, ratio: 3, attack: 4, release: 5, mix: 6, gain: 7 },
+  // at most one of each in a chain; mix = dry/wet; predelay, time in seconds; style: its place in the list below
+  reverb: { on: 0, size: 1, predelay: 2, tone: 3, mix: 4, style: 5, shimmer: 6 },
+  delay: { on: 0, time: 1, feedback: 2, tone: 3, pingpong: 4, mix: 5, style: 6, wobble: 7 },
 };
+/** The engine's numbers for the styles (fx/verb.rs, fx/delay.rs). */
+export const REVERB_STYLES = ['plate', 'room', 'hall', 'spring', 'shimmer'];
+export const DELAY_STYLES = ['analog', 'digital', 'tape', 'reverse'];
 /** Master's number where a slot is asked for (watchFx, tick.fx). */
 export const MASTER_SLOT = 16;
 /** Peak meter index of the master in `tick.meters` (L; R is the next one). */

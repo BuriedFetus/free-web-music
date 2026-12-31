@@ -15,7 +15,7 @@ import { deviceEntry } from '../devices/registry';
 import { EngineProvider, useEngine } from '../engine/EngineProvider';
 import { HeldParams, useDeviceSync } from '../engine/useDeviceSync';
 import { useComputerKeys } from '../hooks/useComputerKeys';
-import { FX_ALL, engineAdded, engineFx, fxKind, MASTER, MAX_FX, parseFrom, type FxId } from '../model/fx';
+import { FX_ALL, engineAdded, engineFx, fxKind, MASTER, MAX_FX, parseFrom, WET, type FxId } from '../model/fx';
 import { BAR, MAX_LEN, Project, type TrackInfo } from '../model/project';
 import { ThemeRoot, type StudioTheme } from '../theme/Theme';
 import { browserTapeStorage, fromPcm, resample, type TapeStorage } from '../model/sampleStore';
@@ -705,7 +705,7 @@ function TrackEngine({ project, track, slot, held, audible, tapes, slotOfTrack }
       engine.setTrack(slot, seq);
     }
     const mix = project.mix(track.id);
-    const strip = { level: mix.level, pan: mix.pan, mute: !audible, sendA: mix.rev, sendB: mix.dly };
+    const strip = { level: mix.level, pan: mix.pan, mute: !audible, sendA: project.hasOwn(track.id, 'reverb') ? 0 : mix.rev, sendB: project.hasOwn(track.id, 'delay') ? 0 : mix.dly };
     const mk = JSON.stringify(strip);
     if (mk !== mixKey.current) {
       mixKey.current = mk;
@@ -768,7 +768,7 @@ class ChainSync {
         engine.addFx(slot, cell, kind);
       }
       const changed: Record<string, number> = {};
-      for (const [k, v] of Object.entries(engineAdded(kind, (s) => project.fxGet(owner, `${id}.${s}`), project.bpm, source))) {
+      for (const [k, v] of Object.entries(engineAdded(kind, (s) => (s === 'mix' && WET[kind] ? project.mix(owner)[WET[kind]!] : project.fxGet(owner, `${id}.${s}`)), project.bpm, source))) {
         if (this.sent.get(`${id}.${k}`) === v) continue;
         this.sent.set(`${id}.${k}`, v);
         changed[k] = v;

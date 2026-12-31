@@ -1128,6 +1128,43 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     p.setMix(id, { rev: 0.9 });
     const none = await tail();
     ok(none < 0.005, `Reverb out of the chain: no tail even with its knob up (${none.toFixed(4)})`);
+    // its own Reverb and Delay: any style, and their Mix is the Mixer's knob
+    owner(id).click();
+    await sleep(100);
+    p.setMix(id, { rev: 0 });
+    for (const name of ['Reverb', 'Delay']) {
+      btn('Add an effect')!.click();
+      await sleep(80);
+      btn(`Add ${name}`)!.click();
+      await sleep(80);
+    }
+    const mixOf = (kind: string) => $(`.fwm-fxu[data-fx=${kind}] [role=slider][aria-label="Mix"]`);
+    ok(order() === 'reverb,delay' && mixOf('reverb')?.getAttribute('aria-valuenow') === '30' && p.mix(id).rev === 0.3, `an instrument gets its own Reverb and Delay, heard at once (Mix ${mixOf('reverb')?.getAttribute('aria-valuenow')})`);
+    p.setMix(id, { rev: 0.5, dly: 0 });
+    await sleep(80);
+    ok(mixOf('reverb')?.getAttribute('aria-valuenow') === '50' && mixOf('delay')?.getAttribute('aria-valuenow') === '0', 'the Mixer\'s Reverb and Delay knobs turned: Mix follows');
+    press(mixOf('reverb')!, 'ArrowUp');
+    await sleep(80);
+    ok(p.mix(id).rev > 0.5, `Mix turned: the Mixer's knob follows (${p.mix(id).rev})`);
+    const chosen = (kind: string) => $(`.fwm-fxu[data-fx=${kind}] .fwm-fxu__seg [aria-pressed=true]`)?.textContent;
+    const rings: string[] = [];
+    let good = true;
+    for (const [kind, n] of [['reverb', 5], ['delay', 4]] as const) {
+      p.setMix(id, { rev: kind === 'reverb' ? 0.6 : 0, dly: kind === 'delay' ? 0.6 : 0 });
+      for (let k = 1; k <= n; k++) {
+        ($(`.fwm-fxu[data-fx=${kind}] .fwm-fxu__seg button:nth-child(${k})`) as HTMLButtonElement).click();
+        await sleep(60);
+        const card = $(`.fwm-fxu[data-fx=${kind}]`)!;
+        const t = await tail();
+        good &&= t > 0.01 && Number.isFinite(t) && card.scrollWidth <= card.clientWidth + 1;
+        rings.push(`${chosen(kind)} ${t.toFixed(3)}`);
+        await sleep(1200);
+      }
+    }
+    ok(good && rings.length === 9, `every style rings after Stop, with Master's Reverb out (${rings.join(', ')})`);
+    for (const kind of ['Reverb', 'Delay']) btn(`Remove ${kind}`)!.click();
+    await sleep(80);
+    ok(p.mix(id).rev === 0 && p.mix(id).dly === 0 && !p.chain(id).length, 'taken out: the Mixer\'s knobs go down');
     // Sidechain: a held Opal chord dips under a muted Flint's kick
     p.setMix(id, { rev: 0 });
     p.removeTrack(id);

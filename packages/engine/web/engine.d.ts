@@ -151,13 +151,15 @@ export const KINDS: Record<DeviceId, number>;
 export const MOD_SOURCES: Record<ModSourceId, number>;
 export type FxId = 'reverb' | 'delay' | 'lofi' | 'lowpass';
 export type FxParam =
-  | 'reverb.on' | 'reverb.size' | 'reverb.predelay' | 'reverb.tone' | 'reverb.return'
-  | 'delay.on' | 'delay.time' | 'delay.feedback' | 'delay.tone' | 'delay.pingpong' | 'delay.return'
+  | 'reverb.on' | 'reverb.size' | 'reverb.predelay' | 'reverb.tone' | 'reverb.return' | 'reverb.style' | 'reverb.shimmer'
+  | 'delay.on' | 'delay.time' | 'delay.feedback' | 'delay.tone' | 'delay.pingpong' | 'delay.return' | 'delay.style' | 'delay.wobble'
   | 'lofi.on' | 'lofi.wow' | 'lofi.flutter' | 'lofi.saturation' | 'lofi.age' | 'lofi.noise' | 'lofi.crackle' | 'lofi.mix' | 'lofi.vinyl'
   | 'lowpass.on' | 'lowpass.cutoff' | 'lowpass.resonance' | 'lowpass.high';
-export type AddedKind = 'sidechain' | 'lowpass' | 'lofi' | 'compressor';
+export type AddedKind = 'sidechain' | 'lowpass' | 'lofi' | 'compressor' | 'reverb' | 'delay';
 export const ADDED_KINDS: Record<AddedKind, number>;
 export const ADDED_PARAMS: Record<AddedKind, Record<string, number>>;
+export const REVERB_STYLES: ('plate' | 'room' | 'hall' | 'spring' | 'shimmer')[];
+export const DELAY_STYLES: ('analog' | 'digital' | 'tape' | 'reverse')[];
 export const FX_IDS: Record<FxId, number>;
 export const FX_PARAMS: Record<FxParam, number>;
 export const MIX: Record<'level' | 'pan' | 'mute' | 'sendA' | 'sendB', number>;

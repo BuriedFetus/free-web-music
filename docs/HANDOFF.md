@@ -30,7 +30,9 @@ under way. `main` has everything up to PR #50, and no pull request is open:
 - Branch `compressor`, on top of it: the Compressor. Volume match: within 3 dB of the plain sound on seven instruments, with each
   character's starting settings.
 - Cost on the Raspberry Pi, of the time budget (native; the browser is about twice that): Sidechain 0.05 %, Filter 0.4 %, Compressor 0.6 %,
-  Lo-fi 0.8 %.
+  Lo-fi 0.8 %, Reverb 1.0 % (Plate) to 1.6 % (Shimmer), Delay 0.3 % (Tape 0.6 %).
+- Branch `wavetable`: **Reverb and Delay on every instrument**, in five and four styles; the Mixer's Reverb / Delay knob is their dry/wet.
+  Old songs keep their sound (Plate and Analog). Also fixed: an echo longer than a second could be forgotten in a quiet song.
 
 **Agate** (branch `wavetable`, on top of `compressor`; not pushed): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
 waves are a new shared part of the core (`model/waves.ts`). Same branch: the **clipper and limiter** on the Mixer's Master strip,
@@ -46,6 +48,7 @@ Scope, one at a time. Add (+) and swap (⇄) are in the Song arrangement now, no
 3. A review round for the controls that never had one: select (⬚) from #44, swap (⇄) in its new place.
 
 ## Waiting on the maintainer
+- **Reverb and Delay:** a listen to the nine styles.
 - **Agate:** a listen in the studio, a look at the CRT, and at the Master strip's clipper and limiter.
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
