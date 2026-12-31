@@ -37,6 +37,9 @@ under way. `main` has everything up to PR #53, and no pull request is open:
   Chorus 0.3–0.5 %, Phaser 0.4–0.5 %. Loudness within 4 dB of the plain sound on Opal, Vitriol and Quartz (Fuzz and Fold: up to 6 dB on short notes, they hold
   them). A synced Speed follows the tempo, not yet the place in the bar.
 
+**Little scopes** (branch `more-effects`): Basalt, Opal, Quartz and Garnet show their own sound, before effects and fader, no longer the Master
+(`engine.watchOwn`). Checked in the browser on Garnet only.
+
 **Agate** (#53): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
 waves are a new shared part of the core (`model/waves.ts`). Same pull request: the **clipper and limiter** on the Mixer's Master strip,
 and Agate's face on a CRT (`primitives/tube.ts`; full size draws 30 pictures a second on the Raspberry Pi, 57 without the tube).
@@ -53,7 +56,7 @@ Scope, one at a time. Add (+) and swap (⇄) are in the Song arrangement now, no
 
 ## Waiting on the maintainer
 - **Effects:** a listen to the Sidechain's pump, the Compressor, the nine Reverb and Delay styles, and the new Distortion, Chorus, Phaser and EQ.
-- **Agate:** a listen in the studio, a look at the CRT, and at the Master strip's clipper and limiter.
+- **Agate:** first listen went very well. Still open: a look at the CRT, and at the Master strip's clipper and limiter.
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
 - **Sound:** where the low-end switch goes (the clipper and limiter are on the Master strip now); preset levels.
