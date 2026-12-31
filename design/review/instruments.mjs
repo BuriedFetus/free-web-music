@@ -52,8 +52,7 @@ const NAMES = only ? only.split(',') : ['Basalt', 'Garnet', 'Opal', 'Quartz', 'F
 for (const name of NAMES) {
   if (name !== 'Basalt') {
     if (mode === 'new') {
-      await realClick('[aria-label="Device"] .fwm-instbtn'); await sleep(400);
-      await realClick('.fwm-insts .fwm-addinst'); await sleep(400);
+      await realClick('.fwm-addi'); await sleep(400);
     } else {
       await realClick('.fwm-addinst'); await sleep(400);
     }

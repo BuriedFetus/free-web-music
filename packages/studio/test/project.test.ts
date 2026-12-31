@@ -399,7 +399,7 @@ describe('Project (mixer)', () => {
     you.setMasterLevel(0.6);
     expect(mira.masterLevel).toBe(0.6);
     const file = you.toFile();
-    expect(file.master).toEqual({ level: 0.6 });
+    expect(file.master).toMatchObject({ level: 0.6 });
     mira.initSong(m);
     expect(you.masterLevel).toBe(0.8);
     you.loadFile(file, { basalt: m }, null);
@@ -550,7 +550,6 @@ describe('effects on an instrument', () => {
     you.undo();
     expect(mira.chain(bass)).toEqual([b, a]);
     expect(mira.fxGet(bass, a + '.tape.age')).toBe(0.8);
-    expect(you.addFx(bass, 'reverb')).toBeNull(); // Master's
     for (let i = 0; i < 12; i++) you.addFx(bass, 'lowpass');
     expect(you.chain(bass)).toHaveLength(8);
   });
@@ -568,6 +567,52 @@ describe('effects on an instrument', () => {
     expect(you.moveFx(bass, sc, 0, 'master')).toBe(false);
     you.moveFx(bass, sc, 0, drums); // it can't listen to itself
     expect(you.fxGet(drums, you.chain(drums)[0] + '.from')).toBe('');
+  });
+  it('Reverb and Delay: once each, and the Mixer knob is their dry/wet', () => {
+    const { you, mira, drums, bass } = song();
+    you.setMix(bass, { dly: 0.6 });
+    const r = you.addFx(bass, 'reverb')!, d = you.addFx(bass, 'delay')!;
+    expect(you.addFx(bass, 'reverb')).toBeNull();
+    expect(mira.mix(bass)).toMatchObject({ rev: 0.3, dly: 0.6 }); // heard at once; a knob that was up stays
+    expect([mira.hasOwn(bass, 'reverb'), mira.hasOwn(drums, 'reverb')]).toEqual([true, false]);
+    // each style keeps its own settings; Delay's time is the same in all
+    you.fxSet(bass, r + '.style', 'hall');
+    you.fxSet(bass, r + '.hall.size', 1);
+    you.fxSet(bass, d + '.style', 'tape');
+    const get = (id: string) => (s: string) => (s === 'mix' ? 0.3 : mira.fxGet(bass, `${id}.${s}`));
+    expect(engineAdded('reverb', get(r), 120, () => -1)).toMatchObject({ on: 1, style: 2, size: 1, mix: 0.3 });
+    expect(engineAdded('delay', get(d), 120, () => -1)).toMatchObject({ style: 2, time: 0.375, feedback: 0.5, wobble: 0.35 });
+    you.fxSet(bass, r + '.style', 'plate');
+    expect(engineAdded('reverb', get(r), 120, () => -1)).toMatchObject({ style: 0, size: 0.45 });
+    // it takes its dry/wet along; taken out, the knob goes down (it does not feed Master's instead)
+    you.setMix(bass, { rev: 0.7 });
+    expect(you.moveFx(bass, r, 0, drums)).toBe(true);
+    expect([mira.mix(bass).rev, mira.mix(drums).rev]).toEqual([0, 0.7]);
+    expect(mira.fxGet(drums, mira.chain(drums)[0] + '.hall.size')).toBe(1);
+    you.undo();
+    expect([mira.mix(bass).rev, mira.mix(drums).rev]).toEqual([0.7, 0]);
+    you.removeFx(bass, r);
+    expect(mira.mix(bass).rev).toBe(0);
+    you.undo();
+    expect(mira.mix(bass).rev).toBe(0.7);
+    // onto Master, once its own is out: there it is the plain one
+    expect(you.moveFx(bass, r, 0, 'master')).toBe(false);
+    you.removeFx('master', 'reverb');
+    you.fxSet(bass, r + '.style', 'spring');
+    expect(you.moveFx(bass, r, 0, 'master')).toBe(true);
+    expect(mira.fxChain[0]).toBe('reverb');
+    expect([mira.fx('reverb.style'), mira.fx('reverb.hall.size'), mira.mix(bass).rev]).toEqual(['spring', 1, 0.7]);
+  });
+  it('a song without styles is written as before, and one with them comes back', () => {
+    const { you, mira, bass } = song();
+    expect(Object.keys(you.toFile().fx!).filter((k) => /style|hall|tape\./.test(k) && !k.startsWith('lofi'))).toEqual([]);
+    you.setFx('reverb.style', 'shimmer');
+    you.setFx('delay.reverse.feedback', 0.9);
+    const id = you.addFx(bass, 'delay', { style: 'digital' })!;
+    const file = JSON.parse(JSON.stringify(you.toFile()));
+    you.setFx('reverb.style', 'room');
+    mira.loadFile(file, { basalt: m }, null);
+    expect([you.fx('reverb.style'), you.fx('delay.reverse.feedback'), you.fxGet(bass, id + '.style'), you.mix(bass).dly]).toEqual(['shimmer', 0.9, 'digital', 0.3]);
   });
   it('is kept in the file, on a swap, and gone with the instrument', () => {
     const { you, mira, drums, bass } = song();
@@ -633,5 +678,21 @@ describe('effects on an instrument', () => {
     expect(mira.fxGet(bass, c + '.character')).toBe('punch');
     expect(you.moveFx(bass, c, 0, 'master')).toBe(true);
     expect(mira.fxGet('master', mira.chain('master')[0] + '.punch.ratio')).toBe(1);
+  });
+  it('the master\'s clipper and limiter are shared, saved, and can never be set over -1 dB', () => {
+    const [a, b] = pair();
+    expect(b.masterEnd).toEqual({ clip: true, drive: 0, limit: true, ceiling: -1 });
+    a.setMasterEnd({ drive: 6, ceiling: -9 });
+    b.setMasterEnd({ clip: false });
+    expect(a.masterEnd).toEqual({ clip: false, drive: 6, limit: true, ceiling: -9 });
+    const file = JSON.parse(JSON.stringify(a.toFile()));
+    const c = new Project(new Y.Doc());
+    c.loadFile(file, {}, null);
+    expect(c.masterEnd).toEqual(a.masterEnd);
+    delete file.master;
+    c.loadFile(file, {}, null); // an older song: the defaults, not what the last song had
+    expect(c.masterEnd).toEqual({ clip: true, drive: 0, limit: true, ceiling: -1 });
+    a.setMasterEnd({ ceiling: 20, drive: NaN });
+    expect(a.masterEnd).toEqual({ clip: false, drive: 0, limit: true, ceiling: -1 });
   });
 });

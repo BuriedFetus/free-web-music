@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import type { UserPreset } from '../collab/types';
 import type { DeviceStore } from '../model/deviceStore';
 import { defaultPresetCache, type PresetCache } from '../model/myPresets';
+import { sameWaves } from '../model/waves';
 import { usePrimitives } from '../theme/Theme';
 import type { DeviceHost } from './basalt/Basalt';
 import { noteMineLoaded } from './soundEdited';
@@ -59,16 +60,16 @@ export function PresetBar({ device, store, host, factory, factoryIx, edited, loa
 
   const state = store.getState();
   const ids = sel ? Object.keys(sel.params) : [];
-  const selEdited = !!sel && !near(state.params, sel.params, ids);
+  const selEdited = !!sel && (!near(state.params, sel.params, ids) || (!!sel.waves && !sameWaves(state.waves, sel.waves)));
 
   const F = factory.length, n = F + mine.length;
   const at = sel ? F + mine.indexOf(sel) : factoryIx;
   const loadMine = (p: UserPreset) => {
     const now = store.getState().params;
     const kept = Object.fromEntries(keep.filter((k) => now[k] != null).map((k) => [k, now[k]]));
-    store.load({ params: { ...p.params, ...kept }, routes: p.routes }, store.getState().preset);
+    store.load({ params: { ...p.params, ...kept }, routes: p.routes, waves: p.waves }, store.getState().preset);
     setCur(p.id);
-    noteMineLoaded(store, { name: p.name, params: p.params });
+    noteMineLoaded(store, p);
   };
   const go = (i: number) => {
     const k = ((i % n) + n) % n;
@@ -94,13 +95,13 @@ export function PresetBar({ device, store, host, factory, factoryIx, edited, loa
   const snapshot = () => {
     const s = store.getState();
     const params = Object.fromEntries(Object.entries(s.params).filter(([k]) => !keep.includes(k)));
-    return { params, routes: [...s.routes] };
+    return { params, routes: [...s.routes], ...(s.waves ? { waves: s.waves } : {}) };
   };
   const save = async (id?: string) => {
     const nm = name.trim() || 'My ' + noun;
     const p = await cache.save(device, { id, name: nm.slice(0, 32), ...snapshot() });
     setCur(p.id);
-    noteMineLoaded(store, { name: p.name, params: p.params });
+    noteMineLoaded(store, p);
     setOpen(false);
   };
   const del = async (p: UserPreset) => {

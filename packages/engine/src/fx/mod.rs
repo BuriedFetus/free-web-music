@@ -13,13 +13,14 @@ pub mod line;
 pub mod lofi;
 pub mod lowpass;
 pub mod reverb;
+pub mod verb;
 
 use crate::BLOCK;
 use delay::Delay;
 use insert::{Cells, Order, CELLS, END};
 use lofi::Lofi;
 use lowpass::Lowpass;
-use reverb::Reverb;
+use verb::Verb;
 
 /// Effect ids (chain entries).
 pub const REVERB: u8 = 0;
@@ -37,12 +38,16 @@ pub mod param {
     pub const REV_PRE: u32 = 2; // seconds, 0..0.1
     pub const REV_TONE: u32 = 3;
     pub const REV_RETURN: u32 = 4;
+    pub const REV_STYLE: u32 = 5; // verb::PLATE…
+    pub const REV_SHIMMER: u32 = 6;
     pub const DLY_ON: u32 = 10;
     pub const DLY_TIME: u32 = 11; // seconds, 0.01..2
     pub const DLY_FEEDBACK: u32 = 12;
     pub const DLY_TONE: u32 = 13;
     pub const DLY_PING_PONG: u32 = 14;
     pub const DLY_RETURN: u32 = 15;
+    pub const DLY_STYLE: u32 = 16; // delay::ANALOG…
+    pub const DLY_WOBBLE: u32 = 17;
     pub const LOFI_ON: u32 = 20;
     pub const LOFI_WOW: u32 = 21;
     pub const LOFI_FLUTTER: u32 = 22;
@@ -59,7 +64,7 @@ pub mod param {
 }
 
 pub struct Fx {
-    pub reverb: Reverb,
+    pub reverb: Verb,
     pub delay: Delay,
     pub lofi: Lofi,
     pub lowpass: Lowpass,
@@ -74,14 +79,15 @@ pub struct Fx {
     fs: f32,
 }
 
-/// Reverb and Delay sleep after this long without input once their tail is below -100 dB (cost: zero).
+/// Reverb and Delay sleep after this long (a Delay: at least its time) without input once their tail is below -100 dB (cost: zero).
 const SLEEP_S: f32 = 1.0;
 const SILENT: f32 = 1e-5;
 
 impl Fx {
     pub fn new(fs: f32) -> Fx {
+        let reverb = line::with_arena(line::take_big(Verb::mem_size(fs)), || Verb::new(fs)).0;
         Fx {
-            reverb: Reverb::new(fs),
+            reverb,
             delay: Delay::new(fs),
             lofi: Lofi::new(fs),
             lowpass: Lowpass::new(fs),
@@ -117,12 +123,16 @@ impl Fx {
             REV_PRE => self.reverb.pre_s = v,
             REV_TONE => self.reverb.tone = v,
             REV_RETURN => self.reverb.ret = v,
+            REV_STYLE => self.reverb.style = v as u8,
+            REV_SHIMMER => self.reverb.shimmer = v,
             DLY_ON => self.delay.on = on,
             DLY_TIME => self.delay.time = v,
             DLY_FEEDBACK => self.delay.feedback = v,
             DLY_TONE => self.delay.tone = v,
             DLY_PING_PONG => self.delay.ping_pong = on,
             DLY_RETURN => self.delay.ret = v,
+            DLY_STYLE => self.delay.style = v as u8,
+            DLY_WOBBLE => self.delay.wobble = v,
             LOFI_ON => self.lofi.on = on,
             LOFI_WOW => self.lofi.wow = v,
             LOFI_FLUTTER => self.lofi.flutter = v,
@@ -155,15 +165,16 @@ impl Fx {
 
     /// Run the chain over the mix (l, r), first `n` samples. Clears the send buses afterwards.
     pub fn process(&mut self, l: &mut [f32], r: &mut [f32], n: usize) {
-        let sleep = (SLEEP_S * self.fs) as usize;
         for id in self.order.now() {
             match id {
                 REVERB | DELAY => {
                     let k = id as usize; // 0 reverb, 1 delay
                     let (a, b) = (k * 2, k * 2 + 1);
                     let input = self.sends[a][..n].iter().chain(&self.sends[b][..n]).any(|x| x.abs() > SILENT);
+                    let sleep = (SLEEP_S.max(if k == 1 { self.delay.gap() } else { 0.0 }) * self.fs) as usize;
                     // Unused for a while and the tail gone below -100 dB: skip (costs nothing). Input wakes it.
                     if !input && self.quiet[k] > sleep {
+                        if k == 0 { self.reverb.settle() } else { self.delay.settle() }
                         continue;
                     }
                     let mut wet = [[0f32; BLOCK]; 2];

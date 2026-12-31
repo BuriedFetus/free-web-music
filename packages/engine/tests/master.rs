@@ -114,3 +114,66 @@ fn off_is_a_bypass() {
     assert_eq!(l, l0);
     assert_eq!(r, r0);
 }
+
+#[test]
+fn a_lower_ceiling_holds_and_the_clipper_alone_does_not_pass_full_scale() {
+    for ceiling in [-6.0, -12.0, -24.0] {
+        let mut g = Glue::new(SR);
+        g.set_ceiling(ceiling);
+        g.set_drive(12.0);
+        let (mut l, mut r) = loud_mix(SR as usize);
+        run(&mut g, &mut l, &mut r);
+        let after = db(true_peak(&l[9600..]).max(true_peak(&r[9600..])));
+        assert!(after <= ceiling + 0.05 && after > ceiling - 1.5, "ceiling {ceiling}: {after:.2} dBTP");
+    }
+    // nothing louder than -1 dB can be asked for, whatever the number
+    for wild in [0.0, 40.0, f32::NAN] {
+        let mut g = Glue::new(SR);
+        g.set_ceiling(wild);
+        g.set_drive(wild);
+        let (mut l, mut r) = loud_mix(SR as usize / 2);
+        run(&mut g, &mut l, &mut r);
+        assert!(db(true_peak(&l[2000..])) <= CEILING_DB + 0.05);
+    }
+    let mut g = Glue::new(SR);
+    g.limit = false;
+    let (mut l, mut r) = loud_mix(SR as usize);
+    run(&mut g, &mut l, &mut r);
+    assert_eq!(g.min_gain, 1.0);
+    // rounded edges ring a little when filtered back down: that last bit is the limiter's work
+    assert!(g.min_clip < 0.6 && true_peak(&l[2000..]) < 1.3, "{} {}", g.min_clip, true_peak(&l[2000..]));
+}
+
+#[test]
+fn both_off_changes_nothing_but_the_time_and_switching_does_not_click() {
+    let n = SR as usize;
+    let src: Vec<f32> = (0..n).map(|i| 0.95 * (std::f32::consts::TAU * 110.0 * i as f32 / SR).sin()).collect();
+    let mut g = Glue::new(SR);
+    (g.clip, g.limit) = (false, false);
+    let (mut l, mut r) = (src.clone(), src.clone());
+    run(&mut g, &mut l, &mut r);
+    let lag = (0..400).min_by(|&a, &b| {
+        let e = |d: usize| (20000..21000).map(|i| (l[i] - src[i - d]).powi(2)).sum::<f32>();
+        e(a).partial_cmp(&e(b)).unwrap()
+    }).unwrap();
+    assert!((20000..30000).all(|i| (l[i] - src[i - lag]).abs() < 3e-3), "lag {lag}");
+    // a steady loud tone while everything is switched and turned: no step bigger than the tone's own
+    let mut g = Glue::new(SR);
+    let (mut l, mut r) = (src.iter().map(|x| x * 1.5).collect::<Vec<_>>(), src.iter().map(|x| x * 1.5).collect::<Vec<_>>());
+    for (k, (a, b)) in l.chunks_mut(128).zip(r.chunks_mut(128)).enumerate() {
+        match k % 80 {
+            10 => g.clip = false,
+            20 => g.limit = false,
+            40 => g.clip = true,
+            50 => g.limit = true,
+            60 => g.set_drive(9.0),
+            70 => g.set_ceiling(-8.0),
+            0 => { g.set_drive(0.0); g.set_ceiling(-1.0) }
+            _ => {}
+        }
+        g.process(a, b);
+    }
+    let step = l[2000..].windows(2).map(|w| (w[1] - w[0]).abs()).fold(0f32, f32::max);
+    println!("biggest step while switching: {step:.4} (the tone's own: {:.4})", 1.43 * std::f32::consts::TAU * 110.0 / SR);
+    assert!(step < 0.06, "{step}");
+}

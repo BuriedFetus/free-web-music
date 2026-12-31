@@ -172,7 +172,7 @@ impl Mixer {
     }
 
     /// Copy every meter into `out` ([slot0 L, slot0 R, slot1 L, … , master L, master R]) and clear them.
-    pub fn take_meters(&mut self, out: &mut [f32; (MAX_SLOTS + 1) * 2]) {
+    pub fn take_meters(&mut self, out: &mut [f32]) {
         for (i, s) in self.strips.iter_mut().enumerate() {
             out[i * 2] = s.peak[0];
             out[i * 2 + 1] = s.peak[1];

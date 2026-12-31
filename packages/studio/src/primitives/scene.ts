@@ -5,6 +5,8 @@
 // - `still`: what does not move is kept as a picture until its values change;
 // - the scene gets at most about 45% of the page's time. Past that it shows fewer pictures, so knobs and clicks never wait.
 
+import { createTube, toFace, toGlass } from './tube';
+
 export interface SceneOptions {
   /** The scene's own width; its pixels are the canvas's at any size (contract G1). A function when it follows the panel. */
   width: number | (() => number);
@@ -12,6 +14,8 @@ export interface SceneOptions {
   draw(g: CanvasRenderingContext2D, now: number): void;
   /** True for a picture on show only (the manual): twice a second is enough. */
   calm?(): boolean;
+  /** Show it on a cathode ray tube (./tube.ts), with this much glow. The pointer then goes through `toFace`. */
+  tube?(): number;
 }
 export interface Scene {
   /** Screen pixels per scene pixel, now. */
@@ -22,6 +26,9 @@ export interface Scene {
    * With `alpha` it is always kept, and shown that strongly.
    */
   still(name: string, key: string, x: number, y: number, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void, alpha?: number): void;
+  /** A place on screen (0..1 of the canvas) ↔ the same place in the picture: the same, unless it is on a curved tube. */
+  toFace(u: number, v: number): [number, number];
+  toGlass(u: number, v: number): [number, number];
   destroy(): void;
 }
 
@@ -35,9 +42,10 @@ export function paceOf(cost: number, now: number): number {
 }
 
 export function createScene(cv: HTMLCanvasElement, o: SceneOptions): Scene {
-  const out = cv.getContext('2d');
+  const tube = o.tube ? createTube(cv) : null;
+  const out = tube ? null : cv.getContext('2d');
   const sheet = document.createElement('canvas');
-  const main = out && sheet.getContext('2d', { willReadFrequently: true }); // null in jsdom: nothing is drawn
+  const main = (tube || out) && sheet.getContext('2d', { willReadFrequently: true }); // null in jsdom: nothing is drawn
   const kept = new Map<string, { key: string; pic: HTMLCanvasElement | null; ok: boolean }>();
   let wide = typeof o.width === 'number' ? o.width : 1;
   const scale = () => sheet.width / wide;
@@ -59,20 +67,24 @@ export function createScene(cv: HTMLCanvasElement, o: SceneOptions): Scene {
     const calm = !!o.calm?.();
     if (calm ? now - last < 500 : ++turn % every) return;
     last = now;
-    if (!main || !out) return;
+    if (!main) return;
     const t = performance.now();
     if (calm || count++ % 8 === 0) size(); // (reads the page's layout)
     if (!shown) return;
     main.setTransform(scale(), 0, 0, scale(), 0, 0);
     o.draw(main, now);
-    out.drawImage(sheet, 0, 0);
+    if (tube) tube.show(sheet, o.tube!());
+    else out!.drawImage(sheet, 0, 0);
     cost += (Math.min(performance.now() - t, 60) - cost) * 0.1;
     every = paceOf(cost, every);
   };
   raf = requestAnimationFrame(loop);
 
+  const flat = (u: number, v: number): [number, number] => [u, v];
   return {
     scale,
+    toFace: tube ? toFace : flat,
+    toGlass: tube ? toGlass : flat,
     still(name, key, x, y, w, h, paint, alpha = 1) {
       if (!main) return;
       const k = scale(), id = `${key}|${sheet.width}`;

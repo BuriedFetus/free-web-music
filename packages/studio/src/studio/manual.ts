@@ -21,7 +21,7 @@ export interface Chapter {
 }
 
 const SOUNDS: Spot = { at: '.fwm-presetbtn', title: 'Sounds', text: 'Click the preset icon, then step through ready-made sounds with ‹ and ›. Change anything you like: your changes are kept in the song, for everyone. "edited" shows when you moved something.' };
-const SENDS: Spot = { at: '.fwm-sends', title: 'Send to Reverb and Delay', text: 'How much of this instrument goes to the Mixer\'s Reverb and Delay. These are the same knobs as in the Mixer: turn one here and it moves there too.' };
+const SENDS: Spot = { at: '.fwm-sends', title: 'Send to Reverb and Delay', text: 'How much Reverb and Delay this instrument gets: the song\'s shared ones, or its own when they are in its Effects. The same knobs as in the Mixer, and Mix in Effects: turn one and the others move too.' };
 const KEYS: Spot = { at: '.fwm-perf', title: 'Keys', text: 'Click to play, or use your computer keyboard (A S D F … play notes, Z / X change the octave). With a Key set for the song, notes outside it are dimmed and play the nearest right note.' };
 const PEOPLE: Spot = { at: '.fwm-who', title: 'Who is here', text: 'Everyone looking at this instrument. When someone turns a knob, you see their colour on it.' };
 const MODROW: Spot = { at: '.fwm-opal__mod', title: 'Modulation', text: 'Press Assign, then click any knob: the LFO (or an envelope) now moves that knob by itself. The arc on the knob shows where it is right now. Add as many as you like; × removes one.' };
@@ -376,6 +376,42 @@ export const MANUAL: Chapter[] = [
           { at: '.fwm-vitriol__scene@0.906,0.711', title: 'The drain', text: 'Reverb. Sideways: how big it is down there.' },
           { at: '.fwm-vitriol__scene@0.738,0.929', title: 'The flies', text: 'Two LFOs. Click one for its shape and speed. A small round mark shows what it moves: drag it for how much, double-click to remove it.' },
           { at: '.fwm-vitriol__dock', title: 'The dock', text: 'The sounds.' },
+        ],
+      },
+    ],
+  },
+  {
+    device: 'agate',
+    pages: [
+      {
+        title: 'Two wavetables',
+        body: ['Agate plays waves you draw. A is the green side, B the orange one, and each has up to eight layers: the sound glides from one to the next.'],
+        spots: [
+          { at: '.fwm-agate__scene@0.242,0.185', title: 'The landscape', text: 'All the layers, far to near. Drag up or down to travel through them: the white line is what you hear.' },
+          { at: '.fwm-agate__scene@0.033,0.185', title: 'The layers', text: 'Click one to draw on it, drag it to another place, + for one more.' },
+          { at: '.fwm-agate__scene@0.250,0.393', title: 'Your wave', text: 'Draw it. Play a note at the same time and hear it change.' },
+          { at: '.fwm-agate__scene@0.038,0.393', title: 'The tools', text: 'Pen, straight line, harmonics as bars, ready shapes, smooth, duplicate, remove.' },
+        ],
+      },
+      {
+        title: 'Shape it, mix it',
+        body: ['Every picture is a control: drag it. If it shows ⋯, click it for other kinds.'],
+        spots: [
+          { at: '.fwm-agate__scene@0.218,0.533', title: 'Five pictures', text: 'Pitch, Warp (bends, folds, syncs or crushes the wave), Voices, Detune, and Drift: slow wandering, like old tape.' },
+          { at: '.fwm-agate__scene@0.077,0.674', title: 'The filter', text: 'Sideways for the cutoff, up for resonance. The small icon changes its kind.' },
+          { at: '.fwm-agate__scene@0.231,0.674', title: 'The ADSR', text: 'Drag the points: from a click to two minutes.' },
+          { at: '.fwm-agate__scene@0.500,0.296', title: 'The mixer', text: 'A fader and a pan for each side. A and B above it switch them on and off.' },
+          { at: '.fwm-agate__scene@0.500,0.674', title: 'C', text: 'A and B together: the wave you hear.' },
+        ],
+      },
+      {
+        title: 'Make it move',
+        body: ['Three LFOs and a MOD ENV. Drag a coloured name onto anything: the landscape, a picture, a filter, the mixer. The names ADSR A and ADSR B can be dragged too.'],
+        spots: [
+          { at: '.fwm-agate__scene@0.036,0.794', title: 'A name to drag', text: 'Drop it on a thing and that thing moves. A small coloured bar shows how far: drag the bar, double-click it to remove it.' },
+          { at: '.fwm-agate__scene@0.129,0.881', title: 'The LFO', text: 'Sideways: from one wave in three minutes to twenty a second. Under it: with each note or on its own, in Hz or in time with the song.' },
+          { at: '.fwm-agate__scene@0.871,0.881', title: 'The MOD ENV', text: 'One long movement: drag its points.' },
+          { at: '.fwm-agate__dock', title: 'Sounds and keys', text: 'The sounds, and keys to play when you want them.' },
         ],
       },
     ],

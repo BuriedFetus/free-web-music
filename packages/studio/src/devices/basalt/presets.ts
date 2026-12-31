@@ -5,6 +5,8 @@ export interface Preset {
   name: string;
   params: Record<string, number>;
   routes: Route[];
+  /** Drawn waves, for an instrument that has them (Agate). */
+  waves?: import('../../model/waves').Waves;
 }
 
 export const BASALT_PRESETS: Preset[] = [

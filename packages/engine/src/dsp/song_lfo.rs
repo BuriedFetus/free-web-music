@@ -36,6 +36,10 @@ impl SongLfo {
     pub const fn new() -> SongLfo {
         SongLfo { ph: 0.0, held: 0.0 }
     }
+    /// Where in its cycle it is, 0..1.
+    pub fn phase(&self) -> f32 {
+        self.ph
+    }
     /// A new note starts it again (when it is set to).
     pub fn restart(&mut self, rng: &mut Rng) {
         self.ph = 0.0;

@@ -42,16 +42,13 @@ const setMax = async (want) => { // want: panel index or null (four panels)
     await tabOver(`.fwm-pane[data-i="${m ?? want}"] .fwm-pb`);
   }
 };
-await realClick('[aria-label="Device"] .fwm-instbtn'); await sleep(400);
-await realClick('.fwm-insts .fwm-addinst'); await sleep(400);
+await realClick('.fwm-addi'); await sleep(400);
 await realClick('[role=menuitem][aria-label="Add Geode"]'); await sleep(4500);
 console.log('after add, maxed =', await maxed());
 await setMax(null);
 await shot('studio');
-await realClick('[aria-label="Device"] .fwm-instbtn'); await sleep(400);
+await realClick('.fwm-addi'); await sleep(400);
 await shot('insts');
-await realClick('.fwm-insts__tiles > button[aria-label="Show Basalt"]', 'right'); await sleep(400);
-await shot('confirm');
 await key('Escape', 'Escape', 27); await sleep(400);
 await setMax(1);
 await shot('geode');
@@ -59,8 +56,7 @@ await realClick('.fwm-geode__snd button[data-id=preset]'); await sleep(400);
 await shot('geode-sound');
 await realClick('.fwm-geode__snd button[data-id=preset]'); await sleep(300);
 await setMax(null);
-await realClick('[aria-label="Piano roll"] .fwm-instbtn'); await sleep(500);
-await realClick('.fwm-insts__tiles > button[aria-label="Show Basalt"]'); await sleep(600);
+await realClick('[aria-label="Select Basalt"]'); await sleep(600);
 await shot('studio-basalt');
 await setMax(2);
 await shot('roll');

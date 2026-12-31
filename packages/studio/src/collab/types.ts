@@ -90,6 +90,8 @@ export interface UserPreset {
   name: string;
   params: Record<string, number>;
   routes: import('../model/deviceStore').Route[];
+  /** Drawn waves, for an instrument that has them (Agate). */
+  waves?: import('../model/waves').Waves;
   /** Last saved, ms since 1970. */
   updated: number;
 }

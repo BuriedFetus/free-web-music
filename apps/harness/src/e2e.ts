@@ -32,21 +32,18 @@ const viewOf = (n: number): ViewKey => {
   const name = $(`[aria-label^="Panel ${n} view: "]`)!.getAttribute('aria-label')!.replace(/^Panel \d view: /, '');
   return (Object.keys(VIEW_NAMES) as ViewKey[]).find((k) => VIEW_NAMES[k] === name)!;
 };
-/** Panel n (1-4) shows `v`: its 👁 → the tile. */
-async function setView(n: number, v: ViewKey) {
-  ($(`[aria-label^="Panel ${n} view: "]`) as HTMLButtonElement).click();
+/** The bottom right panel shows `v`: its 👁 → the tile (the other three never change). */
+async function setView(v: 'library' | 'mixer' | 'fx' | 'scope') {
+  if (viewOf(4) === v) return;
+  ($('[aria-label^="Panel 4 view: "]') as HTMLButtonElement).click();
   await sleep(30);
-  ($(`[role=dialog][aria-label="Panel ${n}: show"] button[aria-label="${VIEW_NAMES[v]}"]`) as HTMLButtonElement).click();
+  ($(`[role=dialog][aria-label="Panel 4: show"] button[aria-label="${VIEW_NAMES[v]}"]`) as HTMLButtonElement).click();
   await sleep(30);
 }
-/** The Device panel's instrument icon → [+] → pick one. */
+/** The Song arrangement's + → pick one. */
 async function addInst(name: string) {
-  await until('the instrument icon', () => !!$('[aria-label="Device"] .fwm-instbtn'), 4000);
-  if (!$('.fwm-addmenu')) {
-    ($('[aria-label="Device"] .fwm-instbtn') as HTMLButtonElement).click();
-    await sleep(30);
-    ($('.fwm-insts .fwm-addinst') as HTMLButtonElement | null)?.click();
-  }
+  await until('the arrangement\'s +', () => !!$('.fwm-addi'), 4000);
+  if (!$('.fwm-addmenu')) ($('.fwm-addi') as HTMLButtonElement).click();
   await until(`menu item ${name}`, () => !!$(`[role="menuitem"][aria-label="Add ${name}"]`), 2000);
   ($(`[role="menuitem"][aria-label="Add ${name}"]`) as HTMLButtonElement).click();
   await sleep(50);
@@ -95,6 +92,7 @@ export async function runE2E(role: string, s: { doc: Y.Doc; awareness: Awareness
   if (role === 'vabeer') return runVaBeer(p, engineRef, ok, out);
   if (role === 'snap') return runSnap(p, engineRef, ok, out);
   if (role === 'vitriol') return runVitriol(p, engineRef, ok, out);
+  if (role === 'agate') return runAgate(p, engineRef, ok, out);
   if (role === 'manual') return runManual(ok, out);
   if (role === 'check') return runCheck(ok, out);
   if (role === 'look') return runLook(s.doc, ok, out);
@@ -278,14 +276,12 @@ async function runSwitch(p: Project, engineRef: { current: Engine | null }, ok: 
     // Switch on the piano-roll/device tabs too, and on a second TRACK.
     btn('+ Add TRACK')?.click();
     for (let k = 0; k < 6; k++) {
-      ($('[aria-label="Device"] .fwm-instbtn') as HTMLButtonElement).click();
-      await sleep(20);
-      const tiles = [...document.querySelectorAll<HTMLButtonElement>('.fwm-insts__tiles > button[aria-label^="Show "]')];
-      if (k >= tiles.length) { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); break; }
-      tiles[k].click();
+      const heads = [...document.querySelectorAll<HTMLButtonElement>('.fwm-ithumb')];
+      if (k >= heads.length) break;
+      heads[k].click();
       await sleep(40);
     }
-    ok(alive() && errs.length === 0, `switch via the instrument tiles on TRACK 2 (${errs.join(' | ')})`);
+    ok(alive() && errs.length === 0, `switch by the names, on TRACK 2 (${errs.join(' | ')})`);
     const env: Record<string, number> = {};
     const t0 = performance.now();
     while (performance.now() - t0 < 1500) {
@@ -898,7 +894,7 @@ async function runMixer(p: Project, engineRef: { current: Engine | null }, ok: (
     const a = p.addTrack(m, undefined, 0);
     const b = p.addTrack(m, undefined, 0);
     for (const id of [a, b]) for (const st of [0, 2, 4, 6, 8, 10, 12, 14]) p.addNote(id, p.patternList(id)[0].id, { s: st, l: 2, m: id === a ? 36 : 48, v: 0.9 });
-    await setView(4, 'mixer');
+    await setView('mixer');
     await sleep(200);
     ok(document.querySelectorAll('.fwm-strip').length === 3, `the Mixer shows a strip per instrument + master (${document.querySelectorAll('.fwm-strip').length})`);
     btn('Sound')!.click();
@@ -947,6 +943,39 @@ async function runMixer(p: Project, engineRef: { current: Engine | null }, ok: (
     ok(L[32] < 0.001, `master fader down: silence (${L[32].toFixed(4)})`);
     p.setMasterLevel(0.8);
     btn('Stop')!.click();
+    // the end of the mix: clipper and limiter on the Master strip
+    const endBtn = (n: string) => $<HTMLButtonElement>(`.fwm-strip--master button[aria-label="${n}"]`)!, knob = (n: string) => $<HTMLElement>(`.fwm-strip--master [role=slider][aria-label="${n}"]`)!;
+    ok(endBtn('Clipper').ariaPressed === 'true' && endBtn('Limiter').ariaPressed === 'true' && knob('Clip') && !!knob('Ceiling'), 'Master: the clipper and the limiter are there, both on');
+    { const r = $('.fwm-strip--master')!.getBoundingClientRect(), q = $('.fwm-strip:not(.fwm-strip--master)')!, a = q.querySelector('.fwm-strip__fader')!.getBoundingClientRect().top, z = $('.fwm-strip--master .fwm-strip__fader')!.getBoundingClientRect();
+      const out2 = [...document.querySelectorAll('.fwm-strip--master *')].filter((x) => { const b = x.getBoundingClientRect(); return b.width > 0 && (b.left < r.left - 1 || b.right > r.right + 1); });
+      ok(!out2.length && Math.abs(z.top - a) < 1.5, `Master: nothing sticks out, its fader lines up with the others (${out2.map((x) => x.className).join(' ')} ${(z.top - a).toFixed(1)})`); }
+    p.setMasterLevel(1);
+    for (const id of [a, b]) p.setMix(id, { level: 1 });
+    p.setMasterEnd({ drive: 12 });
+    await until('stopped', () => !!btn('Play'));
+    btn('Play')!.click();
+    await sleep(700);
+    const red = async (ms: number) => { let c = 1, l = 1; const t0 = performance.now(); while (performance.now() - t0 < ms) { const m = engineRef.current?.last?.meters; if (m) { c = Math.min(c, m[34]); l = Math.min(l, m[35]); } await sleep(15); } return [c, l]; };
+    let R = await red(700);
+    L = await level(600);
+    ok(R[0] < 0.9 && R[1] < 1 && L[32] <= 0.9, `everything up, pushed into the clipper: both work (${R.map((x) => (20 * Math.log10(x)).toFixed(1)).join(' / ')} dB), the master stays under -1 dB (${(20 * Math.log10(L[32])).toFixed(1)})`);
+    ok([...document.querySelectorAll<HTMLElement>('.fwm-meter--gr i')].some((x) => parseFloat(x.style.getPropertyValue('--lvl')) > 2), 'their bars show it');
+    knob('Ceiling').focus();
+    for (let i = 0; i < 30; i++) knob('Ceiling').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    await sleep(700);
+    const top = p.masterEnd.ceiling;
+    L = await level(700);
+    const got = 20 * Math.log10(L[32]);
+    ok(top < -2 && got <= top + 0.1 && got > top - 3, `the ceiling turned down holds the whole mix (${top} dB: ${got.toFixed(1)})`);
+    endBtn('Limiter').click();
+    await sleep(900); // it lets go in about a tenth of a second
+    R = await red(400);
+    ok(!p.masterEnd.limit && R[1] > 0.99, 'the limiter off: it takes nothing off');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
+    await sleep(100);
+    ok(p.masterEnd.limit && p.toFile().master?.ceiling === top, 'undo puts it back; the song file has the ceiling');
+    p.setMasterEnd({ drive: 0, ceiling: -1 });
+    btn('Stop')?.click();
   } catch (e) {
     out.push(`FAIL mixer: ${String(e)}`);
   }
@@ -972,6 +1001,9 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     }
     return finite ? pk : NaN;
   };
+  const owner = (o: string) => $<HTMLButtonElement>(`.fwm-fxwho [data-owner="${o}"]`)!;
+  /** Show this one's effects: Master in the panel's corner, an instrument by its name in the arrangement. */
+  const whose = (o: string) => o === 'master' ? owner(o) : $<HTMLButtonElement>(`.fwm-ihead[data-owner="${o}"] .fwm-ithumb`)!;
   const order = () => [...document.querySelectorAll<HTMLElement>('.fwm-fxflow .fwm-fxu')].map((u) => u.dataset.fx).join(',');
   // Play a short phrase, stop, and measure what is still sounding 150–700 ms after Stop (the tails).
   const tail = async () => {
@@ -986,26 +1018,25 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     const id = p.addTrack(m, undefined, 0);
     // C5: well above the low-pass when it is closed (a bass note's sub oscillator would sit right on it)
     for (const st of [0, 4, 8, 12]) p.addNote(id, p.patternList(id)[0].id, { s: st, l: 1, m: 72, v: 0.9 });
-    // Effects in the panel menu brings the Mixer beside it
-    const was1 = viewOf(1);
-    await setView(1, 'fx');
+    await setView('fx');
     await sleep(150);
-    ok(viewOf(2) === 'mixer' && !!$('.fwm-fxview .fwm-fxadd') && !$('.fwm-fxview .fwm-fxu'),
-      'choosing Effects in a panel shows the selected instrument\'s chain (empty: just the +), with the Mixer beside it');
-    ($('.fwm-strip--master .fwm-strip__fx') as HTMLButtonElement).click();
+    ok(!!$('.fwm-fxview .fwm-fxadd') && !$('.fwm-fxview .fwm-fxu'),
+      'choosing Effects in a panel shows the selected instrument\'s chain (empty: just the +)');
+    owner('master').click();
     await sleep(150);
-    ok(!!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]') && viewOf(2) === 'mixer', "Master's icons in the Mixer show Master's chain beside it");
+    ok(!!$('.fwm-fxview .fwm-fxu[data-fx=lowpass]') , "MASTER in its corner shows Master's chain");
     // the pictures are drawn for their box, never stretched (round 8: "those are so stretched")
     const pics = [...document.querySelectorAll<SVGSVGElement>('.fwm-fxview .fwm-fxpic svg')];
     const shape = pics.map((s) => { const r = s.parentElement!.getBoundingClientRect(); const v = s.viewBox.baseVal; return r.height > 0 ? (r.width / r.height) / (v.width / v.height) : 0; });
     ok(pics.length === 4 && shape.every((x) => Math.abs(x - 1) < 0.03), `effect pictures keep their drawing's shape (${shape.map((x) => x.toFixed(2)).join(' ')})`);
-    await setView(1, was1);
-    await sleep(100);
-    if (viewOf(2) !== 'mixer') await setView(2, 'mixer');
+    dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'mixer', full: true } }));
+    await sleep(400);
+    ok(!!$('.fwm-pane.is-maxed .fwm-strip') && !$('.fwm-pane.is-maxed .fwm-fxrack') && !$('.fwm-strip .fwm-i'), 'the Mixer only mixes: no effects on its strips, none under it at full size');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await sleep(400);
+    await setView('fx');
     await sleep(150);
-    ($('.fwm-strip--master .fwm-strip__fx') as HTMLButtonElement).click(); // no Effects panel open: the Mixer goes full size
-    await sleep(150);
-    ok(order() === 'reverb,delay,lofi,lowpass', `maximised: the chain shows Reverb ➜ Delay ➜ Lo-fi ➜ Filter (${order()})`);
+    ok(!$('.fwm-pane.is-maxed') && order() === 'reverb,delay,lofi,lowpass', `back: the Effects panel's chain shows Reverb ➜ Delay ➜ Lo-fi ➜ Filter (${order()})`);
     ok(document.querySelectorAll('.fwm-fxflow .fwm-arrow').length === 4, 'an arrow between every two effects, and to the +');
     btn('Sound')!.click();
     await until('engine', () => !!engineRef.current?.last);
@@ -1082,12 +1113,12 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     const fr = $('.fwm-fxflow .fwm-fxu')!.getBoundingClientRect();
     await dragTo(head('lowpass'), fr.left + 5, fr.top + 20);
     ok(order() === 'lowpass,delay,reverb,lofi', `drag Filter to the start of the chain (${order()})`);
-    // onto an instrument in the Mixer: it becomes that one's, and its chain shows
-    const [sx, sy] = mid($(`.fwm-strip[data-owner="${id}"]`)!);
+    // onto an instrument's name in the Song arrangement: it becomes that one's, and its chain shows
+    const [sx, sy] = mid($(`.fwm-ihead[data-owner="${id}"] .fwm-ithumb`)!);
     await dragTo(head('lofi'), sx, sy);
     ok(p.chain(id).length === 1 && p.fxChain.join(',') === 'lowpass,delay,reverb' && order() === 'lofi' && p.fxGet(id, p.chain(id)[0] + '.style') === 'vinyl',
-      `drag Lo-fi onto the instrument's strip gives it that effect, settings and all (${p.chain(id)} / ${order()})`);
-    ok(!!$(`.fwm-strip[data-owner="${id}"] .fwm-strip__fx i`) && !$('.fwm-fxghost'), 'its strip shows the effect as an icon');
+      `drag Lo-fi onto the instrument's name gives it that effect, settings and all (${p.chain(id)} / ${order()})`);
+    ok(!$('.fwm-fxghost'), 'nothing is left hanging after the drag');
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true })); // the studio's own undo
     await sleep(80);
     ok(p.chain(id).length === 0 && p.fxChain.includes('lofi'), 'one undo gives it back to Master');
@@ -1097,6 +1128,43 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     p.setMix(id, { rev: 0.9 });
     const none = await tail();
     ok(none < 0.005, `Reverb out of the chain: no tail even with its knob up (${none.toFixed(4)})`);
+    // its own Reverb and Delay: any style, and their Mix is the Mixer's knob
+    owner(id).click();
+    await sleep(100);
+    p.setMix(id, { rev: 0 });
+    for (const name of ['Reverb', 'Delay']) {
+      btn('Add an effect')!.click();
+      await sleep(80);
+      btn(`Add ${name}`)!.click();
+      await sleep(80);
+    }
+    const mixOf = (kind: string) => $(`.fwm-fxu[data-fx=${kind}] [role=slider][aria-label="Mix"]`);
+    ok(order() === 'reverb,delay' && mixOf('reverb')?.getAttribute('aria-valuenow') === '30' && p.mix(id).rev === 0.3, `an instrument gets its own Reverb and Delay, heard at once (Mix ${mixOf('reverb')?.getAttribute('aria-valuenow')})`);
+    p.setMix(id, { rev: 0.5, dly: 0 });
+    await sleep(80);
+    ok(mixOf('reverb')?.getAttribute('aria-valuenow') === '50' && mixOf('delay')?.getAttribute('aria-valuenow') === '0', 'the Mixer\'s Reverb and Delay knobs turned: Mix follows');
+    press(mixOf('reverb')!, 'ArrowUp');
+    await sleep(80);
+    ok(p.mix(id).rev > 0.5, `Mix turned: the Mixer's knob follows (${p.mix(id).rev})`);
+    const chosen = (kind: string) => $(`.fwm-fxu[data-fx=${kind}] .fwm-fxu__seg [aria-pressed=true]`)?.textContent;
+    const rings: string[] = [];
+    let good = true;
+    for (const [kind, n] of [['reverb', 5], ['delay', 4]] as const) {
+      p.setMix(id, { rev: kind === 'reverb' ? 0.6 : 0, dly: kind === 'delay' ? 0.6 : 0 });
+      for (let k = 1; k <= n; k++) {
+        ($(`.fwm-fxu[data-fx=${kind}] .fwm-fxu__seg button:nth-child(${k})`) as HTMLButtonElement).click();
+        await sleep(60);
+        const card = $(`.fwm-fxu[data-fx=${kind}]`)!;
+        const t = await tail();
+        good &&= t > 0.01 && Number.isFinite(t) && card.scrollWidth <= card.clientWidth + 1;
+        rings.push(`${chosen(kind)} ${t.toFixed(3)}`);
+        await sleep(1200);
+      }
+    }
+    ok(good && rings.length === 9, `every style rings after Stop, with Master's Reverb out (${rings.join(', ')})`);
+    for (const kind of ['Reverb', 'Delay']) btn(`Remove ${kind}`)!.click();
+    await sleep(80);
+    ok(p.mix(id).rev === 0 && p.mix(id).dly === 0 && !p.chain(id).length, 'taken out: the Mixer\'s knobs go down');
     // Sidechain: a held Opal chord dips under a muted Flint's kick
     p.setMix(id, { rev: 0 });
     p.removeTrack(id);
@@ -1111,7 +1179,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     p.setSeq(flint, { mute: true });
     p.setMix(flint, { level: 0 });
     await sleep(200);
-    ($(`.fwm-strip[data-owner="${pad}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+    whose(pad).click();
     await sleep(100);
     btn('Add an effect')!.click();
     await sleep(80);
@@ -1145,7 +1213,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
     // Compressor: on an instrument, then on Master, with its live picture
     const fxu = () => $('.fwm-fxu[data-fx=compressor]');
     for (const [who, strip] of [['an instrument', pad], ['Master', 'master']]) {
-      ($(`.fwm-strip[data-owner="${strip}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+      whose(strip).click();
       await sleep(120);
       btn('Add an effect')!.click();
       await sleep(80);
@@ -1167,7 +1235,7 @@ async function runFx(p: Project, engineRef: { current: Engine | null }, ok: (c: 
       ok(on && heard > 0.01 && least < 0.9, `${who}: it squeezes, live (hears ${heard.toFixed(2)}, ${(-20 * Math.log10(least)).toFixed(1)} dB)`);
       p.removeFx(strip, cp);
     }
-    ($(`.fwm-strip[data-owner="${pad}"] .fwm-strip__fx`) as HTMLButtonElement).click();
+    whose(pad).click();
     await sleep(120);
     p.fxSet(pad, sc + '.on', true);
     await sleep(80);
@@ -1200,7 +1268,7 @@ async function runScope(p: Project, engineRef: { current: Engine | null }, ok: (
     const a = p.addTrack(m, undefined, 0);
     const b = p.addTrack(m, undefined, 0);
     for (const st of [0, 2, 4, 6, 8, 10, 12, 14]) p.addNote(a, p.patternList(a)[0].id, { s: st, l: 2, m: 48, v: 0.9 });
-    await setView(3, 'scope');
+    await setView('scope');
     await sleep(200);
     ok(!!$('.fwm-scopev canvas'), 'Scope is a panel view');
     btn('Sound')!.click();
@@ -1230,7 +1298,7 @@ async function runScope(p: Project, engineRef: { current: Engine | null }, ok: (
     await sleep(500);
     ok(/top -?\d+ dB/.test($('.fwm-scopev__read')!.textContent ?? ''), `spectrum shows ("${$('.fwm-scopev__read')!.textContent}")`);
     btn('Stop')!.click();
-    await setView(3, 'roll');
+    await setView('library');
     await sleep(300);
     ok(!engineRef.current?.last?.probe, 'closing the Scope stops the probe (nothing extra sent)');
   } catch (e) {
@@ -1701,9 +1769,7 @@ async function runSwap(p: Project, engineRef: { current: Engine | null }, ok: (c
     return pk;
   };
   const swapTo = async (from: string, to: string) => {
-    ($('[aria-label="Device"] .fwm-instbtn') as HTMLButtonElement).click();
-    await sleep(60);
-    ($(`.fwm-insts [aria-label="Swap ${from}"]`) as HTMLButtonElement).click();
+    ($(`.fwm-ihead [aria-label="Swap ${from}"]`) as HTMLButtonElement).click();
     await sleep(60);
     ($(`[role="menuitem"][aria-label="Swap for ${to}"]`) as HTMLButtonElement).click();
     await sleep(300);
@@ -2739,5 +2805,180 @@ async function runVitriol(p: Project, engineRef: { current: Engine | null }, ok:
   } catch (e) {
     out.push(`FAIL vitriol: ${String(e)}`);
   }
+  await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+}
+
+/** Agate: draw on both wavetables, drag every picture, link, the scopes show the sound, C = A + B, undo and sounds. */
+async function runAgate(p: Project, engineRef: { current: Engine | null }, ok: (c: boolean, l: string) => void, out: string[]) {
+  const errs: string[] = [];
+  window.addEventListener('error', (e) => errs.push(String(e.message)));
+  try {
+    await sleep(400);
+    await addInst('Agate');
+    await sleep(600);
+    const id = p.tracks().find((t) => t.device === 'agate')!.id;
+    const man = deviceEntry('agate')!.manifest!;
+    const dev = () => p.deviceStore(id, man)!;
+    const val = (k: string) => dev().getState().params[k] ?? man.params.find((q) => q.id === k)!.default;
+    const layers = (t: 'A' | 'B') => dev().getState().waves![t];
+    type F = { spots: Record<string, { x: number; y: number }>; hint(): string | null; onGlass(x: number, y: number): { x: number; y: number } };
+    const cv = () => $('.fwm-devwrap .fwm-agate__scene canvas') as HTMLCanvasElement & { fwmFace?: F };
+    await until('the face', () => !!cv()?.fwmFace?.spots.land0, 4000);
+    const ev = (type: string, x: number, y: number) => {
+      const r = cv().getBoundingClientRect(), q = cv().fwmFace!.onGlass(x, y);
+      cv().dispatchEvent(new PointerEvent(type, { bubbles: true, clientX: r.left + (q.x / 1200) * r.width, clientY: r.top + (q.y / 675) * r.height, pointerId: 9, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+    };
+    const from = async (k: string) => { await until(k, () => !!cv().fwmFace!.spots[k], 2000); await sleep(60); return { ...cv().fwmFace!.spots[k] }; };
+    const drag = async (k: string, dx: number, dy: number, ox = 0, oy = 0) => {
+      const s = await from(k), x = s.x + ox, y = s.y + oy;
+      ev('pointerdown', x, y);
+      if (dx || dy) for (let i = 1; i <= 6; i++) { ev('pointermove', x + (dx * i) / 6, y + (dy * i) / 6); await sleep(9); }
+      ev('pointerup', x + dx, y + dy);
+      await sleep(60);
+    };
+    const dbl = async (k: string) => { const f = await from(k), l = cv().fwmFace!.onGlass(f.x, f.y), r = cv().getBoundingClientRect(); cv().dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: r.left + (l.x / 1200) * r.width, clientY: r.top + (l.y / 675) * r.height })); await sleep(60); };
+    const undo = async () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true })); await sleep(80); };
+    const pop = () => $('.fwm-devwrap .fwm-agate__pop');
+    const part = new URLSearchParams(location.search).get('part');
+    for (const where of ['in its panel', 'full size'] as const) {
+      if (part && (part === 'full') !== (where === 'full size')) continue;
+      if (where === 'full size') {
+        dispatchEvent(new CustomEvent('fwm:open-view', { detail: { view: 'device', full: true } }));
+        await sleep(1500);
+      }
+      dev().load(deviceEntry('agate')!.presets![0], 0);
+      await sleep(80);
+      out.push(`INFO agate: ${where}, drawn at ×${(cv().getBoundingClientRect().width / 1200).toFixed(2)}`);
+      ok(val('pan1') === 0.5 && val('pan2') === 0.5 && !$('.fwm-devwrap .fwm-agate .fwm-keys'), `${where}: both wavetables start in the middle, no keys on screen`);
+      const br = cv().closest('.fwm-pane')?.querySelector(':scope > .fwm-ph')?.getBoundingClientRect(), cr = cv().getBoundingClientRect(), u = cr.width / 1200;
+      ok(!!br && br.right < cr.left + 520 * u && (br.right <= cr.left + 10 * u || br.bottom <= cr.top + 50 * u), `${where}: the studio's badge covers nothing of it`);
+      // draw
+      await sleep(450);
+      const a0 = layers('A')[0];
+      await drag('draw0', 120, -30, -80, 20);
+      const a1 = layers('A')[0];
+      ok(a0 === 'soft 1' && a1[0] === '~' && a1.length < 1500 && layers('A')[1] === 'soft 2', `${where}: a line drawn on A's first layer, only that one (${a1.length} letters)`);
+      await undo();
+      ok(layers('A')[0] === a0, `${where}: … undo takes it back`);
+      await sleep(450);
+      await drag('line1', 0, 0);
+      await drag('draw1', 150, 30, -80, -20);
+      ok(layers('B')[0][0] === '~', `${where}: a straight line on B`);
+      await drag('harm0', 0, 0);
+      await drag('draw0', 60, -20, -100, 0);
+      ok(layers('A')[0][0] === '~', `${where}: its harmonics as bars`);
+      await drag('pen0', 0, 0);
+      const n0 = layers('A').length;
+      await drag('plus0', 0, 0);
+      await drag('copy0', 0, 0);
+      ok(layers('A').length === n0 + 2 && layers('A')[n0 + 1] === layers('A')[n0], `${where}: add a layer, duplicate it`);
+      await drag('del0', 0, 0);
+      ok(layers('A').length === n0 + 1, `${where}: remove it`);
+      { const a = await from('layer00'), b = await from('layer02'), was = [...layers('A')]; await drag('layer00', b.x - a.x, b.y - a.y); ok(layers('A')[2] === was[0] && layers('A')[0] === was[1], `${where}: a layer dragged to another place`); }
+      await drag('shapes0', 0, 0);
+      ok(pop()?.querySelectorAll('button').length === 8, `${where}: eight shapes to start from`);
+      ([...pop()!.querySelectorAll('button')].find((b) => b.textContent === 'Organ') as HTMLButtonElement).click();
+      await sleep(80);
+      ok(layers('A')[2] === 'Organ' && !pop(), `${where}: … one replaces the layer`);
+      const chk = async (what: string, k: string, spot: string, dx: number, dy: number, dir: number, ox = 0, oy = 0) => {
+        const v0 = val(k);
+        await drag(spot, dx, dy, ox, oy);
+        ok(Math.sign(val(k) - v0) === dir, `${where}: ${what} (${k} ${v0.toFixed(2)} → ${val(k).toFixed(2)})`);
+      };
+      await chk('the landscape up = further through the layers', 'scan1', 'land0', 0, -50, 1);
+      await chk('pitch', 'pit2', 'pic10', 0, -20, 1);
+      await chk('warp', 'wa1', 'pic01', 0, -60, 1);
+      await chk('voices', 'vo1', 'pic02', 0, -80, 1);
+      await chk('detune', 'det1', 'pic03', 0, -40, 1);
+      await chk('drift down', 'dr1', 'pic04', 0, 30, -1);
+      await chk('the filter sideways = cutoff', 'cut1', 'filter0', 40, 0, 1);
+      await chk('… up = resonance', 'res1', 'filter0', 0, -40, 1);
+      await chk('the fader', 'lev2', 'fader1', 0, -50, 1);
+      await chk('the pan', 'pan1', 'pan0', -15, 0, -1);
+      await dbl('pan0');
+      ok(val('pan1') === 0.5, `${where}: a double-click brings the pan back to the middle`);
+      await chk('LFO 1 faster', 'l1r', 'lfo0', 60, 0, 1);
+      await drag('tempo13', 0, 0);
+      await drag('trig12', 0, 0);
+      await drag('shape14', 0, 0);
+      await drag('tempo11', 0, 0);
+      ok(val('my') === 1 && val('l3m') === 1 && val('l2w') === 4 && val('l2y') === 1, `${where}: tempo, trigger and shape buttons`);
+      await drag('tempo03', 0, 0);
+      for (const t of ['0', '1']) { const v = val(t === '0' ? 'aR' : 'bR'); await drag('env' + t, 25, 0, 90, 40); ok(val(t === '0' ? 'aR' : 'bR') > v, `${where}: ADSR ${'AB'[+t]}: a longer release`); }
+      for (const [k, n, on] of [['pic01', 4, 'Hard sync'], ['ftype1', 3, 'High-pass']] as const) {
+        await drag(k, 0, 0);
+        const r = pop()?.getBoundingClientRect(), s = cv().getBoundingClientRect(), b = [...(pop()?.querySelectorAll('button') ?? [])];
+        ok(!!r && r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1 && b.length === n && b.every((x) => x.scrollWidth <= x.clientWidth + 1), `${where}: ${k} opens ${n} kinds, all inside`);
+        (b.find((x) => x.textContent === on) as HTMLButtonElement)?.click();
+        await sleep(60);
+      }
+      ok(val('wk1') === 2 && val('ft2') === 2, `${where}: … and they are chosen`);
+      const rs = () => dev().getState().routes;
+      for (const r of [...rs()]) if (r) dev().removeRoute(0);
+      const drop = async (src: string, on: string, ox = 0) => { const a = await from(src), b = await from(on); await drag(src, b.x + ox - a.x, b.y - a.y); };
+      await drop('chip_l2', 'pic00');
+      await drop('chip_e3', 'filter1', 30);
+      await drop('chip_e1', 'land1');
+      await drop('chip_l1', 'pan1');
+      ok(rs().map((r) => r.src + r.target).join() === 'l2pit1,e3res2,e1scan2,l1pan2', `${where}: sources dropped on things move them (${rs().map((r) => r.src + '→' + r.target).join(', ')})`);
+      await drop('chip_l3', 'pic02');
+      ok(rs().length === 4, `${where}: … not on a choice (Voices)`);
+      const d0 = rs()[0].depth;
+      await drag('link0', 0, -30);
+      ok(rs()[0].depth > d0, `${where}: the bar dragged up = more`);
+      await dbl('link0');
+      ok(rs().length === 3, `${where}: a double-click removes it`);
+      let seen = false;
+      { const s = await from('pic01'); for (let i = 0; i < 20 && !seen; i++) { ev('pointermove', s.x, s.y); await sleep(60); seen = cv().fwmFace!.hint() === 'pic01'; } }
+      ok(seen, `${where}: ⋯ on Warp`);
+      await drag('ab1', 0, 0);
+      ok(val('on2') === 0, `${where}: B off`);
+      await drag('ab1', 0, 0);
+      if (where === 'full size') {
+        const k = () => document.querySelector<HTMLButtonElement>('.fwm-devwrap .fwm-agate__dock button[aria-label=Keys]');
+        k()!.click(); await sleep(300);
+        const r = cv().getBoundingClientRect(), q = $('.fwm-devwrap .fwm-agate .fwm-perf')?.getBoundingClientRect();
+        ok(!!q && q.top >= r.bottom - 1 && q.bottom <= innerHeight + 1, `the keys icon opens the keys under it, nothing covered (face to ${Math.round(r.bottom)}, keys ${Math.round(q?.top ?? 0)} to ${Math.round(q?.bottom ?? 0)} of ${innerHeight})`);
+        k()!.click(); await sleep(200);
+      }
+    }
+    // the sound
+    dev().load(deviceEntry('agate')!.presets![0], 0);
+    for (const [k, v] of [['aA', 0.1], ['bA', 0.1]] as const) dev().setParam(k, v);
+    if (!engineRef.current?.last) btn('Sound')?.click();
+    const find = () => Object.entries(engineRef.current?.last?.devices ?? {}).find(([, d]) => d?.eff.length === man.params.length);
+    await until('Agate in the engine', () => !!find(), 5000);
+    const slot = Number(find()![0]), viz = () => engineRef.current!.last!.devices[slot].viz!;
+    const top = (a: number) => Math.max(...Array.from(viz().slice(13 + a * 160, 173 + a * 160), Math.abs));
+    ok(viz().length === 493 && top(0) + top(1) + top(2) === 0, 'at rest every scope is flat');
+    engineRef.current!.noteOn(slot, 57, 0.9);
+    engineRef.current!.noteOn(slot, 64, 0.9);
+    await sleep(700);
+    ok(top(0) > 0.01 && top(1) > 0.01 && top(2) > 0.01 && Math.max(...Array.from(viz().slice(0, 4))) > 0.01, `playing: scopes and meters move (${[0, 1, 2].map((i) => top(i).toFixed(2)).join(', ')})`);
+    dev().setParam('on2', 0);
+    await sleep(500);
+    const same = Array.from(viz().slice(13, 173)).every((v, i) => Math.abs(v - viz()[13 + 320 + i]) < 1e-6);
+    ok(top(1) === 0 && same, 'B off: C is exactly A');
+    dev().load({ ...deviceEntry('agate')!.presets![0], waves: { A: ['Square'], B: ['Sine'] }, routes: [] });
+    for (const [k, v] of Object.entries({ aA: 0, vo1: 0, dr1: 0, on2: 0, cut1: 1, res1: 0 })) dev().setParam(k, v);
+    await sleep(500);
+    engineRef.current!.noteOff(slot, 64);
+    await until('one note', () => { const s = Array.from(viz().slice(13, 173)), t = Math.max(...s); return t > 0.05 && s.filter((v) => Math.abs(v) > t * 0.7).length > 130; }, 9000);
+    ok(true, 'the drawn waves reach the engine: a square is a square in the scope');
+    const before = layers('A')[0];
+    { const s = await from('draw0'); ev('pointerdown', s.x - 100, s.y); for (let i = 1; i <= 12; i++) { ev('pointermove', s.x - 100 + i * 16, s.y); await sleep(20); } }
+    const mid = layers('A')[0];
+    await sleep(250);
+    const flat = Array.from(viz().slice(13, 173)).filter((v) => Math.abs(v) < 0.03).length;
+    { const s = await from('draw0'); ev('pointerup', s.x + 92, s.y); }
+    await sleep(80);
+    ok(mid === before && layers('A')[0] !== before && flat > 25, `a line is heard while it is drawn, and in the song when it is done (${flat} flat points)`);
+    engineRef.current!.noteOff(slot, 57);
+    const file = JSON.stringify(p.toFile());
+    ok(file.includes('"waves"') && file.includes('"Sine"'), 'the song file has the waves');
+  } catch (e) {
+    out.push(`FAIL agate: ${String(e)}`);
+  }
+  ok(errs.length === 0, `no page errors (${errs.join(' | ')})`);
   await fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
 }

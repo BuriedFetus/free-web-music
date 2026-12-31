@@ -141,12 +141,6 @@
 .fwm-split:hover, .fwm-split:active { background: var(--fwm-me); }
 .fwm-split--v { grid-area: 1 / 2 / 4 / 3; cursor: col-resize; }
 .fwm-split--h { grid-area: 2 / 1 / 3 / 4; cursor: row-resize; }
-.fwm-ws.is-wide-top .fwm-split--v { grid-area: 3 / 2 / 4 / 3; }
-.fwm-ws.is-wide-bot .fwm-split--v { grid-area: 1 / 2 / 2 / 3; }
-.fwm-ws.is-wide-top.is-wide-bot .fwm-split--v { display: none; }
-.fwm-pane.is-hid { display: none; }
-.fwm-pane.is-wide[data-i="0"], .fwm-pane.is-wide[data-i="1"] { grid-area: 1 / 1 / 2 / 4; }
-.fwm-pane.is-wide[data-i="2"], .fwm-pane.is-wide[data-i="3"] { grid-area: 3 / 1 / 4 / 4; }
 .fwm-ws.is-max .fwm-pane, .fwm-ws.is-max .fwm-split { display: none; }
 .fwm-ws.is-max .fwm-pane.is-maxed { display: flex; grid-area: 1 / 1 / 4 / 4; }
 /* Tab zooms: into one panel, back out to all four */
@@ -157,7 +151,7 @@
 @keyframes fwm-zoom-in { from { transform: scale(0.94); opacity: 0.6; } }
 @keyframes fwm-zoom-out { from { transform: scale(1.04); opacity: 0.6; } }
 /* the panel header is a small badge floating in the panel's top-left corner (no row of its own):
-   👁 and, on the Device and Piano roll, the instrument icon. Each view leaves that corner free. */
+   👁 and, on Effects, whose. Each view leaves that corner free. */
 /* --fwm-ph-w: the badge's width, measured by Workspace (these are only the first frame's values) */
 .fwm-pane { position: relative; --fwm-ph-w: 52px; }
 .fwm-pane.has-inst { --fwm-ph-w: 170px; }
@@ -165,7 +159,6 @@
   border: 1px solid var(--fwm-line); border-radius: calc(10px * var(--fwm-round)); background: color-mix(in srgb, var(--fwm-panel) 88%, transparent);
   box-shadow: 0 calc(2px * var(--fwm-depth)) calc(8px * var(--fwm-depth)) color-mix(in srgb, var(--fwm-ink) 18%, transparent); }
 .fwm-ph .fwm-ib { width: 32px; height: 32px; }
-.fwm-ph .fwm-instbtn { height: 32px; }
 /* the corner each view keeps free for it */
 .fwm-pane .fwm-rl > .fwm-rtb:first-child, .fwm-pane .fwm-rl > .fwm-dg > .fwm-rtb:first-child { padding-left: calc(var(--fwm-ph-w) + 4px); min-height: var(--fwm-ph-b, 46px); box-sizing: border-box; } /* the keys start below the badge */
 /* Views without an instrument keep the badge's corner free without an empty row (round 8): their first line (Scope's
@@ -206,7 +199,7 @@
 /* song arrangement: instruments across, TRACK rows down */
 .fwm-arrw { overflow-x: auto; scrollbar-width: thin; }
 .fwm-arr { display: grid; gap: 6px; min-width: max-content; }
-.fwm-arow { display: grid; grid-template-columns: 96px repeat(var(--n), minmax(132px, 170px)) auto; gap: 6px; align-items: stretch; }
+.fwm-arow { display: grid; grid-template-columns: 96px repeat(var(--n), minmax(150px, 170px)) auto; gap: 6px; align-items: stretch; }
 .fwm-ihead { display: flex; flex-direction: column; gap: 4px; }
 .fwm-ithumb { width: 100%; height: 40px; display: flex; flex-direction: column; justify-content: center; gap: 3px; text-transform: uppercase; overflow: hidden; }
 .fwm-ithumb__name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -214,6 +207,9 @@
 .fwm-ithumb.fwm-tname { width: 100%; text-transform: none; }
 .fwm-ihead__btns { display: flex; gap: 4px; justify-content: center; }
 .fwm-ihead__btns .fwm-tb--xs, .fwm-ra .fwm-tb--xs { display: inline-grid; place-items: center; padding: 0; width: 30px; min-width: 30px; height: 30px; flex: none; }
+.fwm-ihead__btns .fwm-tb--xs { width: 27px; min-width: 27px; }
+/* an effect dragged over it: let go to give it to that one */
+[data-owner].is-over { outline: 3px solid var(--fwm-ok); outline-offset: 2px; border-radius: calc(8px * var(--fwm-round)); }
 .fwm-ihead__btns .fwm-i, .fwm-ra .fwm-i { width: 15px; height: 15px; }
 .fwm-addi { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 2px dashed color-mix(in srgb, var(--fwm-roll-ink) 40%, transparent); background: none; border-radius: 8px; color: var(--fwm-roll-ink); cursor: pointer; font-weight: 600; align-self: start; }
 .fwm-tl { position: relative; display: flex; flex-direction: column; justify-content: center; padding: 6px 10px; border-radius: 8px; background: var(--fwm-roll2); color: var(--fwm-roll-ink); border: 0; cursor: pointer; text-align: left; }
@@ -438,7 +434,7 @@
 /* mixer: a desk of strips; meters are two bars fed by --lvl / --hold (set from the engine, no re-render) */
 .fwm-mixer { height: 100%; overflow: auto; }
 .fwm-mixer__desk { display: flex; gap: 8px; padding: 10px; align-items: stretch; }
-.fwm-mixer:not(.is-expanded) .fwm-mixer__desk { min-height: 100%; }
+.fwm-mixer__desk { min-height: 100%; }
 .fwm-mixer__empty { color: var(--fwm-roll-ink); opacity: .75; margin: auto; font-size: 14px; }
 .fwm-strip { flex: none; width: 104px; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 6px; border-radius: calc(10px * var(--fwm-round)); background: linear-gradient(160deg, var(--dev-case), var(--dev-case2)); color: var(--dev-silk); }
 .fwm-strip.is-sel { box-shadow: inset 0 0 0 2px var(--fwm-roll-ink); }
@@ -448,20 +444,11 @@
 .fwm-app .fwm-strip__plate--master { background: var(--fwm-roll-ink); color: var(--fwm-roll-deep); box-shadow: none; letter-spacing: .08em; }
 .fwm-strip__fader { display: flex; align-items: flex-start; gap: 4px; }
 /* compact knobs on strips; the master keeps the same row free so all faders line up */
-.fwm-strip__knobs { height: 82px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: center; align-content: start; row-gap: 2px; width: 100%; }
-.fwm-strip--master .fwm-strip__knobs { display: block; }
-/* Pan, and beside it the strip's effects as small icons */
+.fwm-strip__knobs { height: 82px; display: grid; justify-items: center; align-content: start; width: 100%; }
 .fwm-strip .fwm-strip__knobs .fwm-knob { width: 46px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob svg { width: 34px; height: 34px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob__val { font-size: 13px; height: 12px; }
 .fwm-strip .fwm-strip__knobs .fwm-knob .fwm-silk { font-size: 10px; }
-/* its effects: up to 8 icons; the whole block is the button */
-.fwm-app .fwm-strip__fx { width: 46px; min-height: 60px; padding: 2px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 2px; border: 0; border-radius: calc(6px * var(--fwm-round)); background: var(--fwm-roll-deep); color: var(--fwm-note); cursor: pointer; }
-.fwm-strip__fx .fwm-i { width: 19px; height: 19px; display: block; }
-.fwm-strip__fx i:nth-child(n + 5) .fwm-i, .fwm-strip__fx:has(i:nth-child(5)) .fwm-i { width: 13px; height: 13px; }
-.fwm-strip__fx i.is-off { opacity: .4; }
-.fwm-strip--master .fwm-strip__fx { width: 80px; margin: 0 auto; }
-.fwm-strip.is-over { box-shadow: inset 0 0 0 3px var(--fwm-ok); }
 .fwm-strip .fwm-knob { width: 90px; }
 .fwm-strip .fwm-knob svg { width: 44px; height: 44px; }
 .fwm-strip .fwm-knob__val { font-size: 15px; height: 14px; }
@@ -472,7 +459,15 @@
 .fwm-ms { min-width: 38px; min-height: 32px; border-radius: calc(6px * var(--fwm-round)); border: 1px solid color-mix(in srgb, var(--fwm-roll-ink) 35%, transparent); background: var(--fwm-roll-btn); color: var(--fwm-roll-ink); font-weight: 800; cursor: pointer; }
 .fwm-ms--m[aria-pressed=true] { background: var(--fwm-rec); color: var(--fwm-on-rec); }
 .fwm-ms--s[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-on-note); }
+/* the end of the mix, on Master: clipper and limiter */
+.fwm-ms--end { display: grid; place-items: center; padding: 0; }
+.fwm-ms--end svg { width: 19px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.fwm-ms--end .is-dim { opacity: .4; stroke-dasharray: 2 3; }
+.fwm-ms--end[aria-pressed=true] { background: var(--fwm-ok); color: var(--fwm-roll-deep); }
+.fwm-strip__sends .is-off { opacity: .4; }
 .fwm-meter { display: flex; gap: 2px; height: 170px; }
+.fwm-meter--gr i::before { top: 0; bottom: auto; background: var(--fwm-ok); }
+.fwm-meter--gr i::after { display: none; }
 .fwm-meter i { --lvl: 0%; --hold: 0%; position: relative; width: 5px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--fwm-roll-ink) 12%, transparent); }
 .fwm-meter i::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: var(--lvl); background: linear-gradient(to top, var(--fwm-note) 0 75%, var(--fwm-rec) 100%); background-size: 100% 170px; background-position: bottom; }
 .fwm-meter i::after { content: ''; position: absolute; left: 0; right: 0; height: 2px; bottom: calc(var(--hold) - 2px); background: var(--fwm-roll-ink); opacity: .8; }
@@ -498,7 +493,6 @@
 .fwm-fxu__on .fwm-i { width: 16px; height: 16px; }
 .fwm-fxview .fwm-fxrack { padding-top: 10px; }
 .fwm-fxflow { display: flex; flex-wrap: wrap; align-items: stretch; row-gap: 10px; padding: 2px 2px 10px; }
-.fwm-mixer.is-expanded .fwm-fxflow { max-width: 1160px; }
 .fwm-fxstep { display: flex; align-items: stretch; flex: none; }
 .fwm-arrow { flex: none; display: grid; place-items: center; width: 34px; font-size: 28px; line-height: 1; color: var(--fwm-note); text-shadow: 0 0 calc(8px * var(--fwm-glow)) var(--fwm-note); }
 /* + : add an effect */
@@ -531,6 +525,11 @@
 .fwm-fxu__on[aria-pressed=true] { background: var(--fwm-note); color: var(--fwm-on-note); }
 .fwm-fxu__seg { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
 .fwm-app .fwm-fxu__seg .fwm-tb { flex: 1 0 auto; }
+/* Reverb's five styles: three and two. Delay's four: one line. Never one alone, stretched. */
+.fwm-fxu[data-fx=reverb] .fwm-fxu__seg { display: grid; grid-template-columns: repeat(6, 1fr); }
+.fwm-fxu[data-fx=reverb] .fwm-fxu__seg .fwm-tb { grid-column: span 2; }
+.fwm-fxu[data-fx=reverb] .fwm-fxu__seg .fwm-tb:nth-child(n+4) { grid-column: span 3; }
+.fwm-app .fwm-fxu[data-fx=delay] .fwm-fxu__seg[aria-label=Style] .fwm-tb { flex: 1 1 auto; padding-inline: 2px; }
 .fwm-fxu__knobs { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 0; margin-top: auto; }
 .fwm-fxu__knobs--lp { justify-content: space-around; align-items: center; }
 .fwm-fxu .fwm-knob { width: 57px; }
@@ -582,7 +581,7 @@
 .fwm-look__tip { font-size: 13px !important; margin-top: 12px !important; }
 .fwm-look code { font: 13px ui-monospace, monospace; color: var(--fwm-ink); }
 
-/* panel header: 👁 (which view) and the instrument icon, each opening tiles like the ☰ menu */
+/* panel header: 👁 (full size; in the last panel also which view, as tiles like the ☰ menu) */
 .fwm-ib--view { display: grid; place-items: center; color: var(--fwm-mute); }
 .fwm-ib--view:hover, .fwm-ib--view[aria-expanded=true] { color: var(--fwm-me); border-color: var(--fwm-me); }
 .fwm-ib--view .fwm-i { width: 20px; height: 20px; }
@@ -590,29 +589,14 @@
 .fwm-views .fwm-menu__tiles { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 .fwm-views .fwm-menu__tiles button { padding: 14px 6px; font-size: 14px; }
 .fwm-menu__tiles button[aria-pressed=true] { border-color: var(--fwm-me); color: var(--fwm-me); box-shadow: inset 0 0 0 1px var(--fwm-me); }
-.fwm-instbtn { display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: calc(8px * var(--fwm-round)); color: var(--fwm-me); }
-.fwm-instbtn .fwm-i { width: 22px; height: 22px; }
-.fwm-instbtn[aria-expanded=true] .fwm-thumb, .fwm-instbtn:hover .fwm-thumb { outline: 2px solid var(--fwm-me); outline-offset: 1px; }
 .fwm-thumb--icon { display: grid; place-items: center; min-width: 64px; height: 30px; padding: 0 6px; font: 800 10px/1 var(--fwm-font-display); letter-spacing: .06em; font-style: normal; cursor: inherit; }
 .fwm-ctx--name { font-weight: 600; color: var(--fwm-ink); }
-.fwm-insts { width: min(470px, 92vw); }
-.fwm-insts__tiles { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-.fwm-insts__tiles > button { position: relative; padding: 12px 6px; font-size: 14px; }
-.fwm-insts__tiles i.fwm-thumb { display: grid; place-items: center; font-style: normal; cursor: inherit; }
-.fwm-insts__tiles .fwm-av { position: absolute; top: 6px; right: 6px; }
-/* the [+] tile: add an instrument */
-.fwm-addinst { border-style: dashed !important; color: var(--fwm-me); place-items: center; align-content: center; }
-.fwm-addinst .fwm-i { width: 30px; height: 30px; }
-.fwm-insts__confirm { display: grid; gap: 10px; align-content: center; justify-items: center; padding: 10px 6px; border: 1px solid var(--fwm-rec); border-radius: calc(12px * var(--fwm-round)); font-size: 14px; text-align: center; }
-.fwm-insts__confirm span { display: flex; gap: 6px; }
-.fwm-insts__confirm button { min-height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); font: 600 13px var(--fwm-font-ui); cursor: pointer; }
-.fwm-insts__confirm button.is-danger { background: var(--fwm-rec); border-color: var(--fwm-rec); color: var(--fwm-on-rec); }
 .fwm-swapsave { display: grid; gap: 8px; min-width: 240px; }
 .fwm-swapsave input { min-height: 36px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); font: 15px var(--fwm-font-ui); }
 .fwm-swapsave > span { display: flex; gap: 6px; }
 .fwm-swapsave > span button { flex: 1; min-height: 36px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--fwm-line); background: var(--fwm-bg); color: var(--fwm-ink); cursor: pointer; }
 .fwm-swapsave > span button.is-go { background: var(--fwm-me); border-color: var(--fwm-me); color: var(--fwm-on-me); }
-.fwm-insts .fwm-addmenu { position: static; width: auto; max-height: min(60vh, 480px); box-shadow: none; border: 0; padding: 0; background: none; }
+.fwm-insts .fwm-addmenu { position: static; scrollbar-width: thin; scrollbar-color: var(--fwm-line) transparent; width: auto; min-height: 0; max-height: 480px; box-shadow: none; border: 0; padding: 0; background: none; }
 .fwm-addmenu { position: fixed; z-index: 50; width: min(360px, calc(100vw - 16px)); max-height: min(70vh, 560px); overflow: auto; padding: 8px;
   border-radius: calc(12px * var(--fwm-round)); background: var(--fwm-bg); color: var(--fwm-ink); border: 1px solid var(--fwm-line);
   box-shadow: 0 calc(12px * var(--fwm-depth)) calc(40px * var(--fwm-depth)) rgba(0,0,0,calc(.5 * var(--fwm-depth))); }
@@ -687,17 +671,12 @@
 .fwm-rset select, .fwm-rset .fwm-tb { min-height: 34px; justify-self: start; }
 .fwm-zoom__b { width: 26px; height: 26px; padding: 0; border: 1px solid var(--fwm-line); border-radius: calc(6px * var(--fwm-round)); background: var(--fwm-bg); color: var(--fwm-ink); font-size: 14px; line-height: 1; cursor: pointer; }
 .fwm-zoom__b:disabled { opacity: .4; cursor: default; }
-/* the instrument tiles: small squares with the name the person gave it */
-.fwm-insts { width: min(360px, 92vw); padding: 10px; }
-.fwm-insts__tiles { grid-template-columns: repeat(auto-fill, 76px); gap: 8px; }
-.fwm-insts__tiles > button, .fwm-insts__tiles > .fwm-insts__confirm, .fwm-insts__tiles > .fwm-addinst { width: 76px; height: 76px; padding: 0; position: relative; display: grid; place-items: center; }
-.fwm-insts__sq { width: 64px; height: 64px; min-width: 0; padding: 4px; display: grid; place-items: center; font: 700 12px/1.1 var(--fwm-font-ui); font-style: normal; text-align: center; overflow-wrap: anywhere; overflow: hidden; }
-.fwm-insts__confirm { gap: 4px; align-content: center; border-color: var(--fwm-rec); padding: 4px; }
-.fwm-insts__confirm b { font-size: 11px; max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fwm-insts__confirm span { gap: 4px; }
-.fwm-insts__confirm button { min-height: 30px; width: 30px; padding: 0; display: grid; place-items: center; }
-.fwm-insts__confirm .fwm-i { width: 16px; height: 16px; }
+.fwm-insts { width: min(360px, 92vw); padding: 10px; display: flex; flex-direction: column; box-sizing: border-box; }
 .fwm-thumb--icon { max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 30px; text-align: center; font-family: var(--fwm-font-ui); letter-spacing: 0; font-size: 11px; }
+.fwm-fxwho { display: flex; gap: 4px; }
+.fwm-app .fwm-fxwho .fwm-thumb { cursor: pointer; font: 800 11px/30px var(--fwm-font-ui); }
+.fwm-fxwho .fwm-thumb[aria-pressed=false] { opacity: .5; }
+.fwm-fxwho .fwm-thumb[aria-pressed=true] { outline-offset: 0; }
 
 /* Fit: a whole view shrunk to its panel */
 .fwm-fit { position: relative; overflow: hidden; }

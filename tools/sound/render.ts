@@ -20,6 +20,10 @@ import { GEODE_PRESETS } from '../../packages/studio/src/devices/geode/presets';
 import { OPAL_PRESETS } from '../../packages/studio/src/devices/opal/presets';
 import { QUARTZ_PRESETS } from '../../packages/studio/src/devices/quartz/presets';
 import { SNAP_PRESETS } from '../../packages/studio/src/devices/snap/presets';
+import vitriol from '@fwm/engine/devices/vitriol.json';
+import agate from '@fwm/engine/devices/agate.json';
+import { VITRIOL_PRESETS } from '../../packages/studio/src/devices/vitriol/presets';
+import { AGATE_PRESETS } from '../../packages/studio/src/devices/agate/presets';
 import { VABEER_PRESETS } from '../../packages/studio/src/devices/vabeer/presets';
 import { engineFx, FX_DEFAULTS } from '../../packages/studio/src/model/fx';
 import { demoTape, fromPcm } from '../../packages/studio/src/model/sampleStore';
@@ -37,6 +41,8 @@ const DEV: Record<Part['device'], { m: Manifest; presets: Preset[] }> = {
   quartz: { m: quartz as Manifest, presets: QUARTZ_PRESETS },
   vabeer: { m: vabeer as Manifest, presets: VABEER_PRESETS },
   snap: { m: snap as Manifest, presets: SNAP_PRESETS },
+  vitriol: { m: vitriol as unknown as Manifest, presets: VITRIOL_PRESETS },
+  agate: { m: agate as unknown as Manifest, presets: AGATE_PRESETS },
 };
 
 const root = process.argv[2] ?? '.';
@@ -58,6 +64,7 @@ function setUp(e: Offline, slot: number, part: Part) {
   m.params.forEach((q, i) => e.param(slot, i, vals[q.id]));
   p.routes.forEach((r, i) => e.route(slot, i, MOD_SOURCES[r.src as keyof typeof MOD_SOURCES], m.params.findIndex((q) => q.id === r.target), r.depth));
   e.mix(slot, { level: 0.8, pan: 0, mute: 0, sendA: 0, sendB: 0 }); // the studio's DEFAULT_MIX
+  e.waves(slot, p.waves);
   if (part.device === 'geode') {
     const { l, r } = fromPcm(demoTape(SR));
     e.sample(slot, l, r);

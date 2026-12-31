@@ -2,6 +2,7 @@
 // Phase 1 keeps it in memory. Phase 2 backs the same interface with a Y.Map in the shared
 // project doc, so components and the engine sync never change.
 import type { DeviceManifest, ModSourceId } from '@fwm/engine';
+import { cleanWaves, MAX_LAYERS, type Waves } from './waves';
 
 export interface Route {
   src: ModSourceId;
@@ -15,6 +16,14 @@ export interface DeviceState {
   routes: readonly Route[];
   /** Index of the last loaded factory preset (shown on the preset screen). */
   preset: number;
+  /** Drawn waves, for an instrument whose manifest has some (Agate). */
+  waves?: Waves;
+}
+/** What a sound starts from: a preset, or a new instrument's first sound. */
+export interface SoundInit {
+  params?: Record<string, number>;
+  routes?: Route[];
+  waves?: Waves;
 }
 
 export interface DeviceStore {
@@ -23,10 +32,14 @@ export interface DeviceStore {
   subscribe(fn: () => void): () => void;
   setParam(id: string, value: number): void;
   /** Replace everything (presets). Missing params fall back to defaults. */
-  load(patch: { params?: Record<string, number>; routes?: Route[] }, preset?: number): void;
+  load(patch: SoundInit, preset?: number): void;
   addRoute(route: Route): boolean;
   setRouteDepth(index: number, depth: number): void;
   removeRoute(index: number): void;
+  /** One drawn layer. */
+  setWave(table: string, layer: number, wave: string): void;
+  /** All of a table's layers (add, remove, reorder): 1 to 8. */
+  setLayers(table: string, waves: readonly string[]): void;
 }
 
 export const MAX_ROUTES = 24; // the engine's link slots per device (device.rs)
@@ -67,6 +80,7 @@ export function createDeviceStore(manifest: DeviceManifest, init?: Partial<Devic
     params: { ...defaults(manifest), ...init?.params },
     routes: init?.routes ? [...init.routes] : [],
     preset: init?.preset ?? 0,
+    waves: cleanWaves(manifest.waves, init?.waves),
   };
   const listeners = new Set<() => void>();
   const emit = (next: DeviceState) => {
@@ -94,6 +108,7 @@ export function createDeviceStore(manifest: DeviceManifest, init?: Partial<Devic
         preset,
         params: { ...defaults(manifest), ...patch.params },
         routes: (patch.routes ?? []).filter((r) => canRoute(manifest, r.src, r.target)).slice(0, MAX_ROUTES),
+        waves: cleanWaves(manifest.waves, patch.waves),
       });
     },
     addRoute(route) {
@@ -112,6 +127,14 @@ export function createDeviceStore(manifest: DeviceManifest, init?: Partial<Devic
     removeRoute(index) {
       if (!state.routes[index]) return;
       emit({ ...state, routes: state.routes.filter((_, i) => i !== index) });
+    },
+    setWave(table, layer, wave) {
+      const l = state.waves?.[table];
+      if (!l || layer < 0 || layer >= l.length) return;
+      emit({ ...state, waves: cleanWaves(manifest.waves, { ...state.waves, [table]: l.map((w, i) => (i === layer ? wave : w)) }) });
+    },
+    setLayers(table, waves) {
+      if (state.waves?.[table] && waves.length && waves.length <= MAX_LAYERS) emit({ ...state, waves: cleanWaves(manifest.waves, { ...state.waves, [table]: waves }) });
     },
   };
 }

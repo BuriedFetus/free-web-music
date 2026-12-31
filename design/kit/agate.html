@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Agate: draw your waves, morph through them</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=VT323&family=Big+Shoulders+Display:wght@800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="skins/app.css">
+<link rel="stylesheet" href="skins/device-base.css">
+<style>
+/* Mock-up of a wavetable synth. Two wavetables (A, B), each: up to 8 layers you draw, Scan between them, its own filter and ADSR;
+   a mixer in the middle; three LFOs and a third envelope you drag onto anything. No knobs: pictures that change.
+   Real sound: an AudioWorklet with band-limited tables. All waves are made here, by formula or by hand.
+   ?selftest checks the layout, the gestures and the sound. ?show=<sound> opens one, &keys shows the keys. &live plays by itself (needs autoplay allowed). */
+:where(.agate){
+  --dev-case:#1a1d1c;--dev-case2:#0f1211;--dev-edge:#38403c;--dev-silk:#d8e4dc;--dev-acc:#7dffb2;
+  --dev-lcd:#060a08;--dev-lcdink:#b9d8c6;--dev-btn:#2b322f;--dev-btn2:#1b201e;--dev-btnink:#d8e4dc;--dev-btnedge:#050706;
+  --dev-key:#dfe7dd;--dev-keyb:#141816;
+  --dev-agate-a:#5df0a8;--dev-agate-a2:#d6f06a;   /* wavetable A: first layer … last */
+  --dev-agate-b:#ffb84a;--dev-agate-b2:#ff7d6b;   /* wavetable B */
+  --dev-agate-live:#fffbe8;                       /* the wave you hear */
+  --dev-agate-lfo1:#6ecbff;--dev-agate-lfo2:#c9a6ff;--dev-agate-lfo3:#ff9ad0;--dev-agate-env3:#f4f1c4;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%}
+body{background:var(--fwm-bg);padding:6px;height:100vh;overflow:hidden;font:13px/1.3 var(--fwm-font-ui)}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--dev-agate-live);outline-offset:1px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+.agate{height:100%;max-width:1900px;margin:auto;display:flex;flex-direction:column;gap:7px;padding:8px;color:var(--dev-silk);background:linear-gradient(160deg,var(--dev-case),var(--dev-case2));border:1px solid var(--dev-edge);border-radius:calc(14px*var(--fwm-round))}
+.top{display:flex;gap:6px;align-items:center;flex:none}
+.top b{font:900 22px/1 var(--fwm-font-display);letter-spacing:.1em;margin-right:auto}
+.b{height:32px;min-width:32px;display:grid;place-items:center;padding:0;border:1px solid var(--dev-btnedge);border-radius:calc(7px*var(--fwm-round));background:linear-gradient(var(--dev-btn),var(--dev-btn2));color:var(--dev-btnink)}
+.b[aria-pressed=true]{background:var(--c,var(--dev-acc));color:var(--dev-lcd)}
+.b:disabled{opacity:.3;cursor:default}
+.main{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) clamp(112px,12vw,210px) minmax(0,1fr);gap:8px}
+.osc{display:grid;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr) auto minmax(0,.85fr);gap:6px;min-height:0}
+.osc.off>*{opacity:.35}
+.r1{display:grid;grid-template-columns:clamp(40px,4.4vw,76px) minmax(0,1fr);gap:6px;min-height:0}
+.r2{display:grid;grid-template-columns:66px minmax(0,1fr);gap:6px;min-height:0}
+.r4{display:grid;grid-template-columns:1fr 1.2fr .85fr;gap:6px;min-height:0}
+.osc.B .r1{grid-template-columns:minmax(0,1fr) clamp(40px,4.4vw,76px)}.osc.B .r1 .layers{order:2}
+.osc.B .r2{grid-template-columns:minmax(0,1fr) 66px}.osc.B .r2 .tools{order:2}
+.lcd{position:relative;background:var(--dev-lcd);color:var(--dev-lcdink);border-radius:calc(8px*var(--fwm-round));overflow:hidden;min-height:0;box-shadow:inset 0 0 0 1px var(--dev-edge)}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[data-c=draw]{cursor:crosshair}[data-c=land]{cursor:ns-resize}[data-c=filter],[data-c=env]{cursor:grab}[data-c=mix]{cursor:ns-resize}[data-c=lfo]{cursor:ew-resize}
+.tools{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:3px}
+.tools .b{height:auto;min-width:0;min-height:0}
+.tools svg.i{width:16px;height:16px}
+.layers{display:flex;flex-direction:column-reverse;gap:3px;min-height:0}
+.lay,.plus{position:relative;flex:1 1 0;max-height:18%;min-height:0;border:1px solid var(--dev-edge);border-radius:5px;background:var(--dev-lcd);padding:0;overflow:hidden;touch-action:none}
+.lay{cursor:grab}.lay svg{width:100%;height:100%;display:block}
+.lay path,.pop svg path{fill:none;stroke:var(--c);stroke-width:2;vector-effect:non-scaling-stroke}
+.lay.sel{outline:2px solid var(--c);outline-offset:-1px;background:color-mix(in srgb,var(--c) 16%,var(--dev-lcd))}
+.lay.moving{opacity:.4}
+.plus{border-style:dashed;background:none;color:var(--dev-silk);display:grid;place-items:center}.plus svg.i{width:14px;height:14px}
+/* a setting: a picture that changes */
+.pics{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;height:clamp(46px,7.4vh,84px)}
+.pic{position:relative;border:0;padding:0;border-radius:8px;background:var(--dev-lcd);box-shadow:inset 0 0 0 1px var(--dev-edge);cursor:ns-resize;touch-action:none;overflow:hidden}
+.pic svg{width:100%;height:100%;display:block;pointer-events:none}
+.pic path{fill:none;stroke:var(--c);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pic .dim{opacity:.35}.pic circle{fill:var(--c)}
+.pic:hover,.pic:focus-visible{background:color-mix(in srgb,var(--c) 10%,var(--dev-lcd))}
+.pic.more::after{content:"⋯";position:absolute;right:5px;top:-3px;font-size:15px;color:var(--dev-silk);opacity:.45}
+.pic.more:hover::after{opacity:1}
+/* what moves a thing: a small bar in its source's colour, as deep as it moves it */
+.marks{position:absolute;left:4px;bottom:4px;display:flex;gap:3px;z-index:2;pointer-events:none}
+.marks.up{bottom:auto;top:4px}.marks.r{left:calc(50% + 4px)}
+.mk{pointer-events:auto;width:11px;height:22px;border-radius:4px;background:color-mix(in srgb,var(--m) 25%,var(--dev-lcd));box-shadow:0 0 0 1px var(--m);position:relative;cursor:ns-resize;touch-action:none;overflow:hidden}
+.mk::before{content:"";position:absolute;left:0;right:0;background:var(--m);top:var(--t);height:var(--h)}
+.zones{position:absolute;inset:0;z-index:3;display:none;grid-auto-flow:column;grid-auto-columns:1fr;gap:3px;padding:3px}
+.zones.g4{grid-auto-flow:row;grid-template-columns:1fr 1fr}
+.assigning .zones{display:grid}.assigning .pic[data-m]{outline:1.5px dashed var(--dev-agate-live);outline-offset:-3px}
+.zones span{display:grid;place-items:center;border:1.5px dashed var(--dev-agate-live);border-radius:6px;background:color-mix(in srgb,var(--dev-lcd) 70%,transparent);font-weight:700;font-size:12px;text-align:center}
+.hot{background:color-mix(in srgb,var(--m,var(--dev-agate-live)) 45%,var(--dev-lcd))!important}
+/* mixer */
+.mid{--p:clamp(46px,7.4vh,84px);display:grid;grid-template-rows:auto minmax(0,1fr) calc(var(--p) + 6px + (100% - 18px - var(--p))*.85/3.35);/* the scope lines up with the rows beside it */gap:6px;min-height:0}
+.ab{display:grid;grid-template-columns:1fr 1fr;gap:4px}.ab .b{font:900 18px/1 var(--fwm-font-display)}
+/* what moves by itself */
+.mods{flex:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;height:clamp(118px,18vh,200px)}
+.mod{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:5px}
+.hd{display:flex;gap:4px;align-items:center}
+.chip{height:26px;padding:0 9px;border:0;border-radius:13px;background:var(--m);color:var(--dev-lcd);font:800 12px/1 var(--fwm-font-ui);cursor:grab;touch-action:none;margin-right:auto;white-space:nowrap}
+.chip.amp{position:absolute;right:5px;top:5px;height:20px;padding:0 7px;z-index:1;font-size:11px;margin:0}
+.sg{display:flex;gap:2px}
+.sg button{height:24px;min-width:24px;padding:0 5px;border:0;border-radius:5px;background:var(--dev-btn);color:var(--dev-btnink);font:700 11px/1 var(--fwm-font-ui);display:grid;place-items:center;white-space:nowrap}
+.sg button[aria-pressed=true]{background:var(--m,var(--c,var(--dev-acc)));color:var(--dev-lcd)}
+.sg svg.i{width:15px;height:12px}
+.ft{display:flex;justify-content:space-between;gap:4px}
+.cnr{position:absolute;inset:5px 5px auto;z-index:1;display:flex;justify-content:space-between;align-items:start;pointer-events:none}
+.tag.c{--c:var(--dev-agate-live);position:absolute;left:5px;top:5px;pointer-events:none}
+.cnr .b{pointer-events:auto;height:22px;min-width:28px}.cnr svg.i{width:16px;height:13px}
+.tag{height:20px;padding:0 7px;display:grid;place-items:center;border-radius:10px;border:1.5px solid var(--c);color:var(--c);font:800 11px/1 var(--fwm-font-ui);white-space:nowrap;background:var(--dev-lcd)}
+.keys{flex:none;height:clamp(56px,10vh,110px);position:relative;display:flex;gap:2px;background:var(--dev-keybed);padding:2px;border-radius:7px;touch-action:none;user-select:none}
+.keys .w{flex:1;background:var(--dev-key);border-radius:0 0 4px 4px}
+.keys .k{position:absolute;top:2px;height:60%;width:2.6%;translate:-50%;background:var(--dev-keyb);border-radius:0 0 4px 4px;z-index:1}
+.keys .on{background:var(--dev-acc)}
+.pop{--c:currentColor;position:fixed;z-index:20;display:grid;grid-template-columns:repeat(4,84px);gap:6px;padding:8px;background:var(--dev-case);border:1px solid var(--dev-edge);border-radius:10px;box-shadow:0 calc(10px*var(--fwm-depth)) calc(26px*var(--fwm-depth)) var(--dev-btnedge)}
+.pop button{height:60px;border:1px solid var(--dev-edge);border-radius:7px;background:var(--dev-lcd);color:var(--dev-silk);display:grid;place-items:center;align-content:center;gap:4px;font-weight:600}
+.pop button:hover,.pop button[aria-pressed=true]{border-color:var(--dev-acc);color:var(--dev-acc)}
+.pop svg{width:44px;height:22px;overflow:visible}
+.tip,.val{position:fixed;z-index:30;pointer-events:none;background:var(--dev-silk);color:var(--dev-case);border-radius:6px;padding:5px 9px;font-size:13px;max-width:250px}
+.val{font:22px/1 var(--fwm-font-screen);background:var(--dev-agate-live)}
+.ghost{position:fixed;z-index:40;pointer-events:none;translate:-50% -50%}
+#log{position:fixed;right:8px;bottom:8px;z-index:99;margin:0;padding:8px;background:var(--dev-lcd);color:var(--dev-silk);font-size:12px}
+</style>
+</head>
+<body>
+<main class="agate">
+  <div class="top">
+    <b>AGATE</b>
+    <button class="b" id="undo" aria-label="Undo" data-tip="Undo"></button>
+    <button class="b" id="sounds" aria-label="Sounds" data-tip="Sounds" aria-haspopup="dialog"></button>
+    <button class="b" id="kb" aria-label="Keys" data-tip="Keys" aria-pressed="false"></button>
+    <button class="b" id="play" aria-label="Play" data-tip="Play some chords" aria-pressed="false"></button>
+  </div>
+  <div class="main" id="main"></div>
+  <div class="mods" id="mods"></div>
+  <div class="keys" id="keys" aria-label="Keys" hidden></div>
+</main>
+<script>
+'use strict';
+const $ = (s, e = document) => e.querySelector(s), $$ = (s, e = document) => [...e.querySelectorAll(s)];
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), N = 1024, MAXL = 8, TAU = 2 * Math.PI, BPM = 90;
+const ico = (d) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  play: '<path d="M7 4l13 8-13 8z" fill="currentColor"/>', stop: '<rect x="6" y="6" width="12" height="12" fill="currentColor"/>', undo: '<path d="M4 9h11a5 5 0 010 10h-4M8 5L4 9l4 4"/>', kb: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M7 5v8M12 5v8M17 5v8"/>',
+  sounds: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h5"/>', pen: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', line: '<path d="M5 19L19 5"/><circle cx="5" cy="19" r="1.5"/><circle cx="19" cy="5" r="1.5"/>',
+  smooth: '<path d="M2 14c4-12 7-12 10-2s6 8 10-2"/>', shapes: '<path d="M2 12c2-8 5-8 7 0M11 16V8h5v8M18 16l4-8v8"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 16V6a2 2 0 012-2h10"/>', del: '<path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/>', plus: '<path d="M12 5v14M5 12h14"/>', harm: '<path d="M4 20V5M9 20V10M14 20v-7M19 20v-4"/>',
+  sine: '<path d="M2 12c3-10 7-10 10 0s7 10 10 0"/>', tri: '<path d="M2 12l5-8 10 16 5-8"/>', ramp: '<path d="M3 4L20 20V4"/>', rnd: '<path d="M2 14h5V6h5v12h5V9h5"/>',
+  low: '<path d="M2 8h9c4 0 4 3 6 6l3 6"/>', band: '<path d="M2 19c6 0 6-13 10-13s4 13 10 13"/>', high: '<path d="M22 8h-9c-4 0-4 3-6 6l-3 6"/>',
+};
+
+// ---------- waves (all made here) ----------
+const cyc = (f) => Float32Array.from({ length: N }, (_, i) => f(i / N));
+const add = (amps, ph = 0) => cyc((p) => amps.reduce((s, a, k) => s + a * Math.sin(TAU * (k + 1) * p + ph * k * k), 0));
+const level = (w) => { const m = Math.max(...w.map(Math.abs)) || 1; return w.map((v) => (v / m) * 0.9); };
+const har = (n, f) => Array.from({ length: n }, (_, k) => f(k + 1));
+/** A sung vowel: harmonics of a 130 Hz voice, loud near its formants. */
+const vowel = (fs) => level(add(har(40, (h) => (fs.reduce((s, [f, w, a]) => s + a * Math.exp(-(((h * 130 - f) / w) ** 2)), 0) + 0.02) / Math.sqrt(h)), 0.13));
+const SHAPES = {
+  Sine: () => add([0.9]), Triangle: () => level(add(har(31, (h) => (h % 2 ? (h % 4 === 1 ? 1 : -1) / h ** 2 : 0)))), Saw: () => level(add(har(200, (h) => 1 / h))), Square: () => level(add(har(199, (h) => (h % 2 ? 1 / h : 0)))),
+  Pulse: () => level(cyc((p) => (p < 0.12 ? 1 : -0.14))), Organ: () => level(add([1, 0.8, 0.5, 0.5, 0, 0.3, 0, 0.35])), Voice: () => vowel([[750, 160, 1], [1200, 160, 0.6], [2600, 260, 0.3]]), Noise: () => { let v = 0; return level(cyc((p) => ((p * 64) % 1 < 1 / 16 && (v = Math.random() * 2 - 1), v))); },
+};
+const mix = (a, b, t) => level(a.map((v, i) => v + (b[i] - v) * t));
+// ---------- a sound: two wavetables, three LFOs, a third envelope, what moves what ----------
+/** Times: 1 ms … 2 minutes, on a scale where short ones have room. */
+const T_MAX = 120, secs = (u) => 0.001 * (T_MAX * 1000) ** u, uOf = (t) => Math.log(t / 0.001) / Math.log(T_MAX * 1000);
+const env = (a, d, s, r) => ({ a: uOf(a), d: uOf(d), s, r: uOf(r) });
+const O0 = { on: true, scan: 0, pitch: 0.5, warp: 'bend', wamt: 0, voices: 0.34, detune: 0.3, drift: 0.35, type: 'low', cut: 0.85, res: 0.1, lev: 0.75, pan: 0.5, ...env(0.02, 0.4, 0.8, 0.6) };
+const L0 = { shape: 'sine', rate: 0.3, trig: 'free', tempo: 'hz' };
+const E0 = { ...env(0.5, 2, 0.4, 1), trig: 'note', tempo: 'hz' };
+const semi = (n) => 0.5 + n / 48; // pitch: -24 … +24
+const V = { a: [[730, 130, 1], [1090, 140, 0.6], [2440, 240, 0.3]], e: [[530, 110, 1], [1840, 180, 0.5], [2480, 240, 0.3]], i: [[270, 90, 1], [2290, 220, 0.4], [3010, 260, 0.3]], o: [[570, 110, 1], [840, 120, 0.7], [2410, 240, 0.15]], u: [[300, 90, 1], [870, 120, 0.4], [2240, 240, 0.1]] };
+const soft = () => [SHAPES.Sine(), SHAPES.Triangle(), mix(SHAPES.Triangle(), SHAPES.Saw(), 0.5), level(add(har(24, (h) => 1 / h ** 1.3))), level(add(har(24, (h) => (h % 2 ? 1 : 0.15) / h)))];
+const pulses = () => [0.5, 0.38, 0.26, 0.16, 0.09, 0.05].map((d) => level(cyc((p) => (p < d ? 1 : -d / (1 - d)))));
+const glass = () => [add([0.9]), level(add([1, 0, 0, 0.6])), level(add([1, 0, 0.2, 0, 0, 0, 0.6])), level(add([1, 0.3, 0, 0, 0, 0, 0, 0, 0, 0.5, 0, 0, 0.3])), level(add([1, 0, 0.5, 0, 0.2, 0, 0, 0, 0.4, 0, 0, 0, 0, 0, 0, 0.35]))];
+const growl = () => [SHAPES.Saw(), level(cyc((p) => Math.sin(TAU * p + 3 * Math.sin(TAU * p)))), level(cyc((p) => Math.sin(TAU * p + 5 * Math.sin(2 * TAU * p)))), level(cyc((p) => Math.sin(5 * Math.sin(TAU * p)))), SHAPES.Square()];
+// a sound: [A's layers, A's settings, B's layers, B's settings, LFOs, ENV 3, routes [source, target, depth]]
+const SOUNDS = {
+  Dusk: () => [soft(), { scan: 0.45, cut: 0.6, ...env(1.2, 2, 0.8, 3) }, glass(), { scan: 0.2, pitch: semi(12), lev: 0.5, cut: 0.75, ...env(3, 4, 0.7, 5) }, [{ rate: 0.24 }, { rate: 0.17, shape: 'tri' }], {}, [['lfo1', 'A.scan', 0.4], ['lfo2', 'B.scan', 0.35], ['lfo2', 'A.cut', 0.08]]],
+  Choir: () => [[V.a, V.e, V.i, V.o, V.u].map(vowel), { scan: 0.5, voices: 0.67, ...env(0.6, 1, 0.9, 1.5) }, [V.u, V.o, V.a].map(vowel), { pitch: semi(-12), scan: 0.4, lev: 0.65, voices: 0.34, ...env(1, 1, 0.9, 2) }, [{ rate: 0.28 }, { rate: 0.2 }], {}, [['lfo1', 'A.scan', 0.45], ['lfo2', 'B.scan', 0.4]]],
+  Terminal: () => [pulses(), { scan: 0.4, voices: 0, ...env(0.002, 0.3, 0.5, 0.3) }, [SHAPES.Square(), SHAPES.Saw()], { pitch: semi(-12), cut: 0.55, res: 0.3, voices: 0, lev: 0.6, ...env(0.002, 0.5, 0.3, 0.3) }, [{ shape: 'rnd', tempo: 'sync', rate: 0.72 }, { shape: 'ramp', tempo: 'sync', rate: 0.55, trig: 'note' }], env(0.002, 0.3, 0, 0.2), [['lfo1', 'A.scan', 0.45], ['env3', 'B.cut', 0.3]]],
+  Glass: () => [glass(), { scan: 0.35, voices: 0, ...env(0.002, 3, 0.15, 3) }, [SHAPES.Sine(), SHAPES.Organ()], { pitch: semi(12), lev: 0.45, scan: 0.2, ...env(0.4, 2, 0.4, 3) }, [{ rate: 0.33 }, { rate: 0.5 }], env(0.002, 1.5, 0, 1), [['env3', 'A.scan', 0.5], ['lfo1', 'B.scan', 0.3], ['lfo2', 'B.pan', 0.3]]],
+  Growl: () => [growl(), { scan: 0.5, warp: 'fold', wamt: 0.15, cut: 0.62, res: 0.35, ...env(0.005, 0.5, 0.8, 0.25) }, [SHAPES.Sine(), SHAPES.Square()], { pitch: semi(-12), scan: 0.2, voices: 0, lev: 0.7, ...env(0.005, 0.5, 0.9, 0.25) }, [{ shape: 'tri', tempo: 'sync', rate: 0.6 }, {}], {}, [['lfo1', 'A.scan', 0.5], ['lfo1', 'A.cut', 0.15]]],
+  Glacier: () => [soft().reverse(), { scan: 0, cut: 0.5, voices: 0.67, ...env(12, 20, 0.8, 15) }, [V.o, V.a, V.e].map(vowel), { scan: 0, lev: 0.6, ...env(25, 20, 0.7, 20) }, [{ rate: 0.05 }, { rate: 0.1 }], env(45, 60, 0.5, 20), [['env3', 'A.scan', 0.9], ['env3', 'B.scan', 0.9], ['lfo2', 'A.cut', 0.15]]],
+  Blank: () => [[SHAPES.Sine()], {}, [SHAPES.Sine()], { on: false }, [], {}, []],
+};
+let S = null, past = [], tool = 'pen', view = ['wave', 'wave'];
+const save = () => { past.push(structuredClone(S)); if (past.length > 60) past.shift(); $('#undo').disabled = false; };
+const undo = () => { if (past.length) { S = past.pop(); all(); } };
+const make = (n) => { const [la, a, lb, b, l, e, r] = SOUNDS[n](); return { osc: [{ ...O0, ...a, layers: la, sel: 0 }, { ...O0, ...b, layers: lb, sel: 0 }], lfo: [0, 1, 2].map((i) => ({ ...L0, ...l[i] })), env3: { ...E0, ...e }, routes: r.map(([src, to, d]) => ({ src, to, d })) }; };
+const load = (n) => { S = make(n); all(); };
+
+// ---------- band-limited tables: for each layer, one per octave ----------
+function fft(re, im, inv) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = ((inv ? 1 : -1) * TAU) / len;
+    for (let k = 0; k < len / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k); for (let i = k; i < n; i += len) { const j = i + len / 2, x = re[j] * c - im[j] * s, y = re[j] * s + im[j] * c; re[j] = re[i] - x; im[j] = im[i] - y; re[i] += x; im[i] += y; } }
+  }
+  if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+}
+const spectrum = (w) => { const re = Float64Array.from(w), im = new Float64Array(N); fft(re, im); return [re, im]; };
+const MIPS = 9;
+function tables(w) {
+  const [re, im] = spectrum(w), out = new Float32Array(N * MIPS);
+  re[0] = im[0] = 0; // no DC
+  let e = 0; for (let k = 1; k < N; k++) e += re[k] ** 2 + im[k] ** 2;
+  const g = 0.32 / Math.max(0.02, Math.sqrt(e) / N); // every layer about as loud
+  for (let m = 0; m < MIPS; m++) {
+    const top = N / 2 >> m, a = re.map((v, k) => (Math.min(k, N - k) < top ? v : 0)), b = im.map((v, k) => (Math.min(k, N - k) < top ? v : 0));
+    fft(a, b, true); for (let i = 0; i < N; i++) out[m * N + i] = a[i] * g;
+  }
+  return out;
+}
+
+// ---------- the voice ----------
+const WORKLET = `
+const N=${N},MIPS=${MIPS},TAU=6.283185307,cl=(v)=>v<0?0:v>1?1:v;
+class V extends AudioWorkletProcessor{
+ constructor(o){super();const q=o.processorOptions||{};this.T=q.T||[[],[]];this.p=q.p;this.v=[];this.l=[0,1,2].map(()=>({ph:0,h:[0,0]}));this.n=0;this.age=0;this.loop={e:0,st:0};this.inc=new Float64Array(7);this.pl=new Float64Array(7);this.pr=new Float64Array(7);this.w=[new Float32Array(2048),new Float32Array(2048)];this.at=0;this.b=[0,1,2,3].map(()=>new Float32Array(128));this.pk=[[0,0],[0,0]];this.f=[220,220];for(const n of q.notes||[])this.on(n);this.offAt=q.offAt;
+  this.port.onmessage=({data:d})=>{if(d.p)this.p=d.p;if(d.T)this.T=d.T;if(d.t)this.T[d.o][d.i]=d.t;if(d.on)this.on(d.on);if(d.off)this.off(d.off);}}
+ off(n){for(const v of this.v)if(v.n===n&&v.gate){v.gate=0;for(const e of v.e)e.st=3;}}
+ on(n){this.off(n);if(this.v.length>=8)this.v.sort((a,b)=>a.gate-b.gate||a.age-b.age).shift();const r=()=>Math.random()*2-1;
+  this.v.push({n,f:440*2**((n-69)/12),gate:1,age:this.age++,e:[0,1,2].map(()=>({e:0,st:0})),l:[0,1,2].map(()=>({ph:0,h:[r(),r()]})),d:[0,0],dt:[r(),r()],o:[0,1].map(()=>({ph:Float64Array.from({length:7},Math.random),z:[0,0,0,0],s:null,gl:null,gr:null}))});}
+ step(l,q,n){l.ph+=q.hz*n/sampleRate;while(l.ph>=1){l.ph--;l.h=[l.h[1],Math.random()*2-1];}return q.shape==='sine'?Math.sin(TAU*l.ph):q.shape==='tri'?1-4*Math.abs(l.ph-.5):q.shape==='ramp'?1-2*l.ph:l.h[0]+(l.h[1]-l.h[0])*Math.min(1,l.ph*6);}
+ // one step of an envelope of dt seconds: 0 attack (straight), 1 decay, 2 hold, 3 release (both reach -60 dB of the way in their time)
+ env(e,q,dt,loop){if(e.st===0){e.e+=dt/q.A;if(e.e>=1){e.e=1;e.st=1;}}else if(e.st===3)e.e*=Math.exp(-6.9*dt/q.R);else{e.e=q.s+(e.e-q.s)*Math.exp(-6.9*dt/q.D);if(loop&&e.e-q.s<.004)e.st=0,e.e=Math.min(e.e,.999);}return e.e;}
+ process(_,[out]){const L=out[0],R=out[1]||L,p=this.p,n=L.length,dt=n/sampleRate;if(!p)return true;
+  if(this.offAt!=null&&currentTime>=this.offAt){for(const v of this.v)this.off(v.n);this.offAt=null;}
+  const g=p.lfo.map((q,i)=>this.step(this.l[i],q,n)),e3g=this.env(this.loop,p.env3,dt,true);let best=null,loud=-1;const w0=this.at;for(const w of this.w)w.fill(0,w0,w0+n);const low=[1e9,1e9];for(const b of this.b)b.fill(0);
+  for(const v of this.v){
+   const src={};p.lfo.forEach((q,i)=>{const x=this.step(v.l[i],q,n);src['lfo'+(i+1)]=q.trig==='note'?x:g[i];});
+   const was=[v.e[0].e,v.e[1].e];src.envA=this.env(v.e[0],p.osc[0],dt);src.envB=this.env(v.e[1],p.osc[1],dt);const e3=this.env(v.e[2],p.env3,dt);src.env3=p.env3.trig==='free'?e3g:e3;
+   for(let k=0;k<2;k++){if(Math.random()<dt/2)v.dt[k]=Math.random()*2-1;v.d[k]+=(v.dt[k]-v.d[k])*dt*.8;}
+   const eff=[];
+   for(let k=0;k<2;k++){const q=p.osc[k],T=this.T[k],o=v.o[k],m={scan:0,pitch:0,wamt:0,detune:0,cut:0,res:0,lev:0,pan:0};for(const r of p.routes)if(r.o===k)m[r.k]+=src[r.src]*r.d;
+    const E={scan:cl(q.scan+m.scan+v.d[k]*q.drift*.1),pitch:q.pitch+m.pitch**3*.5,wamt:cl(q.wamt+m.wamt),detune:cl(q.detune+m.detune),cut:cl(q.cut+m.cut),res:cl(q.res+m.res),lev:cl(q.lev+m.lev),pan:cl(q.pan+m.pan)};eff.push(E);
+    const amp=v.e[k].e;if(!q.on||!T.length||(amp<1e-5&&was[k]<1e-5)){o.s=null;continue;}
+    const last=T.length-1,from=o.s??E.scan;o.s=E.scan;const semis=q.on?Math.round((q.pitch-.5)*48)+m.pitch**3*24:0,bf=v.f*2**((semis+v.d[k]*q.drift*.12)/12),a=E.wamt,rat=q.warp==='sync'?1+a*3:q.warp==='crush'?1:1+a*2;
+    const mip=Math.max(0,Math.min(MIPS-1,Math.ceil(Math.log2(bf*rat*N/2/(sampleRate*.47)))))*N,uni=q.uni;
+    const fc=Math.min(.45*sampleRate,40*500**E.cut),G=Math.tan(Math.PI*fc/sampleRate),K=1.9-1.78*E.res,a1=1/(1+G*(G+K)),z=o.z,open=q.type==='low'&&E.cut>.995&&E.res<.02;
+    const lv=E.lev**2*.62/Math.sqrt(uni),th=E.pan*Math.PI/2,gl=Math.cos(th)*1.414*lv,gr=Math.sin(th)*1.414*lv,l0=o.gl??gl,r0=o.gr??gr;o.gl=gl;o.gr=gr;
+    const sw=this.w[k];if(amp>.02)low[k]=Math.min(low[k],bf);const wp=a<.005?0:q.warp==='bend'?1:q.warp==='sync'?2:q.warp==='fold'?3:4,bd=.5+.46*a,b1=.5/bd,b2=.5/(1-bd),fd=(1+5*a)*1.57,cr=2**(7-6.6*a),ci=1/cr,ph=o.ph,inc=this.inc,pl=this.pl,pr=this.pr,ty=q.type==='low'?0:q.type==='band'?1:2,gn=p.gain;
+    for(let u=0;u<uni;u++){const c=uni>1?u/(uni-1)*2-1:0;inc[u]=bf*2**(c*E.detune*30/1200)/sampleRate;pl[u]=1-c*.6;pr[u]=1+c*.6;}
+    for(let i=0;i<n;i++){const w=i/n,s=(from+(E.scan-from)*w)*last,ia=Math.min(last,s|0),ib=Math.min(last,ia+1),t=s-ia,A=T[ia],B=T[ib];let l=0,r=0;
+     for(let u=0;u<uni;u++){let h=ph[u]+inc[u];if(h>=1)h-=1;ph[u]=h;let win=1;
+      if(wp===1)h=h<bd?h*b1:.5+(h-bd)*b2;else if(wp===2){win=1-a*Math.max(0,(h-.8)*5);h*=rat;h-=h|0;}
+      const x=h*N,j=x|0,f=x-j,j0=mip+(j&(N-1)),j1=mip+((j+1)&(N-1)),ya=A[j0]+(A[j1]-A[j0])*f;let y=(ya+(B[j0]+(B[j1]-B[j0])*f-ya)*t)*win;
+      if(wp===3)y=Math.sin(y*fd)*.62;else if(wp===4)y=Math.round(y*cr)*ci;
+      l+=y*pl[u];r+=y*pr[u];}
+     const e=was[k]+(amp-was[k])*w;
+     l*=e;r*=e;
+     if(!open){let v3=l-z[1],v1=a1*(z[0]+G*v3),v2=z[1]+G*v1;z[0]=2*v1-z[0];z[1]=2*v2-z[1];l=ty===0?v2:ty===1?v1*K:l-K*v1-v2;v3=r-z[3];v1=a1*(z[2]+G*v3);v2=z[3]+G*v1;z[2]=2*v1-z[2];z[3]=2*v2-z[3];r=ty===0?v2:ty===1?v1*K:r-K*v1-v2;}
+     l*=(l0+(gl-l0)*w)*gn;r*=(r0+(gr-r0)*w)*gn;L[i]+=l;R[i]+=r;sw[w0+i]+=l+r;this.b[k*2][i]+=l;this.b[k*2+1][i]+=r;
+    }}
+   const top=Math.max(v.e[0].e,v.e[1].e)+(v.gate?1:0)+v.age*1e-6;if(top>loud){loud=top;best={eff,e:v.e.map(x=>({e:x.e,st:x.st})),l:v.l.map(x=>x.ph)};}
+  }
+  this.v=this.v.filter(v=>v.gate||v.e[0].e>1e-4||v.e[1].e>1e-4);
+  for(let i=0;i<n;i++){L[i]=Math.tanh(L[i]);R[i]=Math.tanh(R[i]);}
+  for(let k=0;k<2;k++){if(low[k]<1e8)this.f[k]=low[k];for(let c=0;c<2;c++){let m=this.pk[k][c];for(const x of this.b[k*2+c])m=Math.max(m,Math.abs(x));this.pk[k][c]=m;}}
+  this.at=(w0+n)%2048;
+  if(++this.n%6===0){const un=x=>{const y=new Float32Array(2048);y.set(x.subarray(this.at));y.set(x.subarray(0,this.at),2048-this.at);return y;},w=this.w.map(un);this.port.postMessage({v:best,l:this.l.map(x=>x.ph),loop:this.loop.e,w,pk:this.pk,f:this.f});this.pk=[[0,0],[0,0]];}return true;}
+}
+registerProcessor('agate',V);`;
+const url = URL.createObjectURL(new Blob([WORKLET], { type: 'text/javascript' }));
+let ctx = null, node = null, heard = null, heardAt = 0, starting = null;
+const DIVS = [['8 bars', 32], ['4 bars', 16], ['2 bars', 8], ['1 bar', 4], ['1/2', 2], ['1/4', 1], ['1/8', 0.5], ['1/16', 0.25]], div = (r) => DIVS[Math.round(r * (DIVS.length - 1))];
+const ENVDIV = [...DIVS].reverse(), ediv = (u) => ENVDIV[Math.round(u * (ENVDIV.length - 1))];
+const hz = (l) => (l.tempo === 'sync' ? BPM / 60 / div(l.rate)[1] : 0.005 * 4000 ** l.rate); // 200 s … 20 Hz
+const etime = (e, k) => (e.tempo === 'sync' ? (ediv(e[k])[1] * 60) / BPM : secs(e[k]));
+const count = (o) => 1 + 2 * Math.round(o.voices * 3); // 1, 3, 5, 7
+const eng = (e) => ({ ...e, A: etime(e, 'a'), D: etime(e, 'd'), R: etime(e, 'r') });
+const params = (s = S) => ({ osc: s.osc.map(({ layers, ...o }) => ({ ...eng(o), uni: count(o) })), lfo: s.lfo.map((l) => ({ ...l, hz: hz(l) })), env3: eng(s.env3), routes: s.routes.map((r) => ({ src: r.src, o: r.to[0] === 'A' ? 0 : 1, k: r.to.slice(2), d: r.d })), gain: 0.62 });
+const tabs = (s = S) => s.osc.map((o) => o.layers.map(tables));
+const send = (m) => node?.port.postMessage(m), push = () => send({ p: params() });
+function sound() {
+  return (starting ??= (async () => {
+    ctx = new AudioContext(); await ctx.audioWorklet.addModule(url);
+    node = new AudioWorkletNode(ctx, 'agate', { outputChannelCount: [2], processorOptions: { T: tabs(), p: params() } });
+    node.port.onmessage = ({ data }) => { heard = data; heardAt = performance.now(); };
+    // a small room, so pads breathe (in the studio: the Reverb send)
+    const len = ctx.sampleRate * 2.2 | 0, ir = ctx.createBuffer(2, len, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let y = 0; for (let i = 0; i < len; i++) { y += (Math.random() * 2 - 1 - y) * 0.35; d[i] = y * Math.exp((-4.5 * i) / len); } }
+    const rv = new ConvolverNode(ctx, { buffer: ir }), wet = new GainNode(ctx, { gain: 0.22 }); node.connect(ctx.destination); node.connect(rv).connect(wet).connect(ctx.destination);
+    await ctx.resume();
+  })());
+}
+
+// ---------- the face ----------
+const AB = ['A', 'B'], SRC = { lfo1: 'LFO 1', lfo2: 'LFO 2', lfo3: 'LFO 3', envA: 'ADSR A', envB: 'ADSR B', env3: 'MOD ENV' }, SCOL = { lfo1: 'lfo1', lfo2: 'lfo2', lfo3: 'lfo3', envA: 'a', envB: 'b', env3: 'env3' };
+const m = (src) => `--m:var(--dev-agate-${SCOL[src]})`;
+const NAMES = { scan: 'Scan', pitch: 'Pitch', wamt: 'Warp', voices: 'Voices', detune: 'Detune', drift: 'Drift', cut: 'Cutoff', res: 'Resonance', lev: 'Level', pan: 'Pan' };
+const TIPS = { pitch: 'Pitch · drag', wamt: 'Warp · drag: how much · click: which', voices: 'Voices · drag', detune: 'Detune · drag', drift: 'Drift: slow wandering · drag' };
+const MODK = ['scan', 'pitch', 'wamt', 'detune', 'cut', 'res', 'lev', 'pan'];
+const seg = (at, k, cur, list) => `<div class="sg" role="group">${list.map(([v, label, tip]) => `<button data-at="${at}" data-s="${k}" data-v="${v}" aria-pressed="${cur === v}" ${tip ? `aria-label="${tip}" data-tip="${tip}"` : ''}>${label}</button>`).join('')}</div>`;
+const zones = (list, g4 = '') => `<div class="zones ${g4}">${list.map(([k, n]) => `<span data-m="${k}">${n}</span>`).join('')}</div>`;
+function build() {
+  const osc = (i) => { const a = AB[i]; return `<section class="osc ${a}" data-o="${i}" style="--c:var(--dev-agate-${a.toLowerCase()})" aria-label="Wavetable ${a}">
+    <div class="r1"><div class="layers" aria-label="Layers of ${a}"></div><div class="lcd"><canvas data-c="land" aria-label="${a}: all layers and the wave you hear, drag to scan"></canvas><div class="marks up" data-for="${a}.scan"></div>${zones([[a + '.scan', 'Scan']])}</div></div>
+    <div class="r2"><div class="tools"></div><div class="lcd"><canvas data-c="draw" aria-label="${a}: the layer's wave, draw it"></canvas></div></div>
+    <div class="pics">${['pitch', 'wamt', 'voices', 'detune', 'drift'].map((k) => `<div class="pic ${k === 'wamt' ? 'more' : ''}" ${MODK.includes(k) ? `data-m="${a}.${k}"` : ''} data-p="${k}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="1" aria-label="${NAMES[k]} ${a}" data-tip="${TIPS[k]}"><svg viewBox="0 0 64 40" preserveAspectRatio="xMidYMid meet"></svg><div class="marks" data-for="${a}.${k}"></div></div>`).join('')}</div>
+    <div class="r4"><div class="lcd"><canvas data-c="filter" aria-label="${a}: filter, drag sideways for cutoff, up for resonance"></canvas><div class="cnr"></div><div class="marks" data-for="${a}.cut ${a}.res"></div>${zones([[a + '.cut', 'Cutoff'], [a + '.res', 'Reso']])}</div>
+      <div class="lcd"><canvas data-c="env" data-e="${i}" aria-label="${a}: attack, decay, sustain, release: drag the points"></canvas><button class="chip amp" data-src="env${a}" style="${m('env' + a)}" data-tip="Drag it onto anything to move that too">ADSR ${a}</button></div>
+      <div class="lcd"><canvas data-c="scope" aria-label="What comes out of ${a}"></canvas></div></div></section>`; };
+  $('#main').innerHTML = osc(0) + `<section class="mid" aria-label="Mixer"><div class="ab">${AB.map((a, i) => `<button class="b" data-ab="${i}" style="--c:var(--dev-agate-${a.toLowerCase()})" aria-label="Wavetable ${a}" data-tip="${a}: on / off">${a}</button>`).join('')}</div>
+    <div class="lcd"><canvas data-c="mix" aria-label="Mixer: a fader and a pan for A and for B"></canvas><div class="marks up" data-for="A.lev A.pan"></div><div class="marks up r" data-for="B.lev B.pan"></div>${zones([['A.lev', 'A Level'], ['B.lev', 'B Level'], ['A.pan', 'A Pan'], ['B.pan', 'B Pan']], 'g4')}</div>
+    <div class="lcd"><canvas data-c="morph" aria-label="C: what A and B make together" data-tip="C = A + B, what you hear"></canvas><span class="tag c">C</span></div></section>` + osc(1);
+}
+function drawMods() {
+  $('#mods').innerHTML = S.lfo.map((l, i) => `<section class="mod" style="${m('lfo' + (i + 1))}" aria-label="LFO ${i + 1}"><div class="hd"><button class="chip" data-src="lfo${i + 1}" data-tip="Drag it onto anything to make it move">LFO ${i + 1}</button>${seg('lfo.' + i, 'shape', l.shape, [['sine', ico(I.sine), 'Sine'], ['tri', ico(I.tri), 'Triangle'], ['ramp', ico(I.ramp), 'Ramp'], ['rnd', ico(I.rnd), 'Random']])}</div><div class="lcd"><canvas data-c="lfo" data-l="${i}" aria-label="LFO ${i + 1}: drag sideways, slower or faster"></canvas></div><div class="ft">${seg('lfo.' + i, 'trig', l.trig, [['note', 'Each note'], ['free', 'Free run']])}${seg('lfo.' + i, 'tempo', l.tempo, [['hz', 'Hz'], ['sync', 'Sync']])}</div></section>`).join('')
+    + `<section class="mod" style="${m('env3')}" aria-label="MOD ENV"><div class="hd"><button class="chip" data-src="env3" data-tip="Drag it onto anything to make it move">MOD ENV</button></div><div class="lcd"><canvas data-c="env" data-e="2" aria-label="MOD ENV: drag the points"></canvas></div><div class="ft">${seg('env3', 'trig', S.env3.trig, [['note', 'Each note'], ['free', 'Free run']])}${seg('env3', 'tempo', S.env3.tempo, [['hz', 'Seconds'], ['sync', 'Sync']])}</div></section>`;
+}
+const FT = { low: 'Low-pass', band: 'Band-pass', high: 'High-pass' };
+const eOf = (i) => (i === 2 ? S.env3 : S.osc[i]);
+
+// ---------- pictures that change ----------
+const P = (f, n = 40) => { let d = ''; for (let i = 0; i <= n; i++) { const [x, y] = f(i / n); d += `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`; } return `<path d="${d}"/>`; };
+const wob = (x, k) => Math.sin(x * 5.1 + k) * 0.5 + Math.sin(x * 11.7 + k * 2.3) * 0.32 + Math.sin(x * 23 + k) * 0.18;
+const PIC = {
+  // more waves in the same room = higher
+  pitch: (v) => P((x) => [6 + x * 52, 20 - 11 * Math.sin(TAU * x * 2 ** ((v - 0.5) * 4) * 1.5)], 90),
+  wamt: (v, o) => P((x) => [8 + x * 48, 20 - 13 * warpShape((p) => Math.sin(TAU * p), Math.min(x, 0.9999), o.warp, v)], 80),
+  // as many lines as voices
+  voices: (v) => { const n = 1 + 2 * Math.round(v * 3); return Array.from({ length: n }, (_, i) => `<circle cx="${32 + (i - (n - 1) / 2) * 7.4}" cy="${20 - Math.cos(((i - (n - 1) / 2) / 3.5) * 1.3) * 6 + 5}" r="${n === 1 ? 5 : 2.9}"/>`).join(''); },
+  // two waves sliding apart
+  detune: (v) => `<g class="dim">${P((x) => [6 + x * 52, 20 - 10 * Math.sin(TAU * x * 2 * (1 + v * 0.35))], 60)}</g>` + P((x) => [6 + x * 52, 20 - 10 * Math.sin(TAU * x * 2)], 60),
+  // a straight line that starts to wander
+  drift: (v) => P((x) => [6 + x * 52, 20 - v * 15 * wob(x, 1.4)], 60),
+};
+function warpShape(w, p, k, a) {
+  if (k === 'bend') { const q = 0.5 + 0.46 * a; p = p < q ? (0.5 * p) / q : 0.5 + (0.5 * (p - q)) / (1 - q); } else if (k === 'sync') return w((p * (1 + 3 * a)) % 1) * (1 - a * Math.max(0, (p - 0.8) * 5));
+  const v = w(p); return k === 'fold' && a > 0.01 ? Math.sin(v * (1 + 5 * a) * 1.57) : k === 'crush' && a > 0.01 ? Math.round(v * 2 ** (6 - 6.6 * a)) / 2 ** (6 - 6.6 * a) : v;
+}
+const pics = [];
+function drawPics() { pics.length = 0; $$('.pic').forEach((el) => { pics.push({ el, svg: $('svg', el), oi: +el.closest('.osc').dataset.o, k: el.dataset.p, was: null }); }); livePics(); }
+/** The pictures follow what moves them, too. */
+function livePics() { for (const p of pics) { const o = S.osc[p.oi], v = now[p.oi][p.k] ?? o[p.k], key = v.toFixed(3) + (p.k === 'wamt' ? o.warp : ''); if (p.was === key) continue; p.was = key; p.svg.innerHTML = PIC[p.k](v, o); p.el.setAttribute('aria-valuenow', o[p.k].toFixed(2)); } }
+
+// ---------- drawing ----------
+let col = {}, now = [{}, {}], act = null;
+const rgb = (h) => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = h; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data; };
+const colours = () => { const s = getComputedStyle($('.agate')), v = (k) => s.getPropertyValue(k).trim(); col = { o: ['a', 'b'].map((k) => [rgb(v('--dev-agate-' + k)), rgb(v(`--dev-agate-${k}2`))]), live: v('--dev-agate-live'), ink: v('--dev-lcdink'), bg: v('--dev-lcd'), scr: v('--fwm-font-screen') || 'monospace', src: Object.fromEntries(Object.entries(SCOL).map(([k, c]) => [k, v('--dev-agate-' + c)])) }; };
+const hue = (o, t, a = 1) => `rgba(${[0, 1, 2].map((i) => Math.round(col.o[o][0][i] + (col.o[o][1][i] - col.o[o][0][i]) * t)).join()},${a})`;
+const hueOf = (o, i) => hue(o, S.osc[o].layers.length > 1 ? i / (S.osc[o].layers.length - 1) : 0);
+const cv = (o, c) => $(`.osc[data-o="${o}"] [data-c=${c}]`);
+function pen(c) { const W = c.clientWidth, H = c.clientHeight, d = devicePixelRatio || 1, w = Math.round(W * d), h = Math.round(H * d); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, W, H); return [g, W, H]; }
+const glow = (g, c, w = 2) => { g.strokeStyle = c; g.lineJoin = 'round'; g.globalAlpha = 0.16; g.lineWidth = w * 4; g.stroke(); g.globalAlpha = 1; g.lineWidth = w; g.stroke(); };
+const at = (w, p) => w[Math.min(N - 1, Math.floor(p * N))];
+const BARS = 32, mag = (re, im, k) => (Math.hypot(re[k], im[k]) * 2) / N, bar = (x) => clamp(1 + (20 * Math.log10(x + 1e-9)) / 54);
+let stroke = null;
+function drawEdit(o) {
+  const w = S.osc[o].layers[S.osc[o].sel], [g, W, H] = pen(cv(o, 'draw')), y = (v) => H / 2 - v * (H / 2 - 8), c = hueOf(o, S.osc[o].sel);
+  if (view[o] === 'harm') { const [re, im] = spectrum(w), bw = W / BARS; g.fillStyle = c; for (let k = 1; k <= BARS; k++) { const h = bar(mag(re, im, k)) * (H - 10); g.globalAlpha = 0.13; g.fillRect((k - 1) * bw + 1, 5, bw - 2, H - 10); g.globalAlpha = 0.9; g.fillRect((k - 1) * bw + 1, H - 5 - Math.max(2, h), bw - 2, Math.max(2, h)); } return; }
+  g.strokeStyle = col.ink; g.lineWidth = 1; g.globalAlpha = 0.12; g.beginPath(); for (let i = 1; i < 8; i++) { g.moveTo((W * i) / 8, 0); g.lineTo((W * i) / 8, H); } for (let i = 1; i < 4; i++) { g.moveTo(0, (H * i) / 4); g.lineTo(W, (H * i) / 4); } g.stroke();
+  const tr = () => { g.beginPath(); for (let x = 0; x <= W; x++) g.lineTo(x, y(at(w, x / W))); }; tr(); g.lineTo(W, H / 2); g.lineTo(0, H / 2); g.fillStyle = c; g.globalAlpha = 0.1; g.fill(); tr(); glow(g, c, 2.2);
+  if (stroke?.line && stroke.o === o) { g.beginPath(); g.moveTo(stroke.x0 * W, y(stroke.y0)); g.lineTo(stroke.x * W, y(stroke.y)); g.strokeStyle = col.live; g.setLineDash([5, 5]); g.stroke(); g.setLineDash([]); }
+}
+const morph = (o, s) => { const L = S.osc[o].layers, x = s * (L.length - 1), a = Math.floor(x), b = Math.min(L.length - 1, a + 1), t = x - a, A = L[a], B = L[b]; return (p) => { const i = Math.min(N - 1, Math.floor(p * N)); return A[i] + (B[i] - A[i]) * t; }; };
+const geo = (t, W, H) => ({ x: W * (0.04 + 0.16 * t), w: W * (0.8 - 0.1 * t), y: H * (0.83 - 0.64 * t), a: H * (0.13 - 0.03 * t) });
+const trace = (g, o, f, q, a = S.osc[o].wamt) => { const k = S.osc[o].warp; g.beginPath(); for (let i = 0; i <= 130; i++) g.lineTo(q.x + (q.w * i) / 130, q.y - warpShape(f, i / 130.001, k, a) * q.a); };
+const still = [0, 1].map(() => document.createElement('canvas')), stale = [true, true];
+function drawLand(o) {
+  const c = cv(o, 'land'), [g, W, H] = pen(c), L = S.osc[o].layers.length, s0 = S.osc[o].scan;
+  if (stale[o] || still[o].width !== c.width || still[o].height !== c.height) {
+    stale[o] = false; still[o].width = c.width; still[o].height = c.height; const g = still[o].getContext('2d'), steps = L > 1 ? (L - 1) * Math.max(3, Math.round(24 / (L - 1))) : 0; g.scale(c.width / W, c.height / H);
+    for (let i = steps; i >= 0; i--) { // far to near, each hiding what is behind it
+      const t = steps ? i / steps : 0, q = geo(t, W, H), own = !steps || i % (steps / (L - 1)) === 0, f = morph(o, t); trace(g, o, f, q); g.lineTo(q.x + q.w, q.y + q.a * 1.3); g.lineTo(q.x, q.y + q.a * 1.3); g.fillStyle = col.bg; g.globalAlpha = 0.72; g.fill(); g.globalAlpha = 1;
+      trace(g, o, f, q); if (own) glow(g, hue(o, t), 1.8); else { g.strokeStyle = hue(o, t, 0.3); g.lineWidth = 1; g.stroke(); }
+    }
+  }
+  g.drawImage(still[o], 0, 0, W, H);
+  const rx = (t) => { const q = geo(t, W, H); return q.x + q.w + 13; }, line = (s, e, c, w, a) => { g.beginPath(); g.moveTo(rx(s), geo(s, W, H).y); g.lineTo(rx(e), geo(e, W, H).y); g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.globalAlpha = a; g.stroke(); g.globalAlpha = 1; };
+  line(0, 1, col.ink, 2, 0.3); for (const r of S.routes) if (r.to === AB[o] + '.scan') line(clamp(r.src.startsWith('lfo') ? s0 - Math.abs(r.d) : s0), clamp(s0 + r.d), col.src[r.src], 6, 0.5);
+  g.beginPath(); g.arc(rx(s0), geo(s0, W, H).y, 7, 0, 7); g.fillStyle = hue(o, s0); g.fill();
+  const s = now[o].scan ?? s0, q = geo(s, W, H); trace(g, o, morph(o, s), q, now[o].wamt ?? S.osc[o].wamt); g.strokeStyle = col.bg; g.lineWidth = 7; g.globalAlpha = 0.6; g.stroke(); glow(g, col.live, 2.6); g.beginPath(); g.arc(rx(s), q.y, 4, 0, 7); g.fillStyle = col.live; g.fill();
+}
+const curve = (type, cut, res) => { const fc = 40 * 500 ** cut, k = 1.9 - 1.78 * res; return (x) => { const r = (20 * 1000 ** x) / fc, d = Math.sqrt((1 - r * r) ** 2 + (k * r) ** 2); return 20 * Math.log10((type === 'low' ? 1 : type === 'band' ? k * r : r * r) / d + 1e-6); }; };
+function drawFilter(o) {
+  const p = S.osc[o], [g, W, H] = pen(cv(o, 'filter')), y = (d) => clamp(H * 0.42 - (d * H * 0.55) / 36, 4, H + 9), tr = (f) => { g.beginPath(); for (let x = 0; x <= W; x += 2) g.lineTo(x, y(f(x / W))); }, c = hue(o, 0);
+  const f = curve(p.type, p.cut, p.res); tr(f); g.lineTo(W, H); g.lineTo(0, H); g.fillStyle = c; g.globalAlpha = 0.13; g.fill(); tr(f); glow(g, c, 2);
+  const n = now[o]; if (n.cut != null && Math.abs(n.cut - p.cut) + Math.abs(n.res - p.res) > 0.004) { tr(curve(p.type, n.cut, n.res)); g.strokeStyle = col.live; g.lineWidth = 1.8; g.globalAlpha = 0.9; g.stroke(); g.globalAlpha = 1; }
+  const fx = Math.log((40 * 500 ** p.cut) / 20) / Math.log(1000); g.beginPath(); g.arc(clamp(fx) * W, clamp(y(f(fx)), 7, H - 7), 5.5, 0, 7); g.fillStyle = c; g.fill();
+}
+// an envelope: each part as wide as its time on the 1 ms … 2 min scale
+const EX = { a: 0.3, d: 0.27, h: 0.11, r: 0.28 };
+const epts = (e, W, H) => { const x0 = W * 0.03, top = H * 0.16, bot = H * 0.9, xa = x0 + e.a * EX.a * W, xd = xa + 6 + e.d * EX.d * W, xs = xd + EX.h * W, xr = xs + 6 + e.r * EX.r * W; return { x0, top, bot, xa, xd, xs, xr, ys: bot - e.s * (bot - top) }; };
+function drawEnv(c) {
+  const i = +c.dataset.e, e = eOf(i), [g, W, H] = pen(c), q = epts(e, W, H), ink = i === 2 ? col.src.env3 : hue(i, 0);
+  const tr = () => { g.beginPath(); g.moveTo(q.x0, q.bot); g.lineTo(q.xa, q.top); for (let k = 1; k <= 14; k++) g.lineTo(q.xa + ((q.xd - q.xa) * k) / 14, q.ys + (q.top - q.ys) * Math.exp(-5 * k / 14)); g.lineTo(q.xs, q.ys); for (let k = 1; k <= 14; k++) g.lineTo(q.xs + ((q.xr - q.xs) * k) / 14, q.bot + (q.ys - q.bot) * Math.exp(-5 * k / 14)); };
+  tr(); g.lineTo(q.xr, q.bot); g.fillStyle = ink; g.globalAlpha = 0.13; g.fill(); tr(); glow(g, ink, 2); g.fillStyle = ink; for (const [x, y] of [[q.xa, q.top], [q.xd, q.ys], [q.xr, q.bot]]) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
+  const v = fresh() && heard.v?.e[i]; if (v && v.e > 0.002) { const t = i === 2 && S.env3.trig === 'free' ? heard.loop : v.e, y = q.bot - t * (q.bot - q.top), x = v.st === 0 ? q.x0 + (q.xa - q.x0) * t : v.st === 3 ? q.xs + (q.xr - q.xs) * clamp(-Math.log(t / Math.max(e.s, 0.01) + 1e-4) / 5) : t - e.s > 0.01 ? q.xa + (q.xd - q.xa) * clamp(-Math.log((t - e.s) / (1 - e.s + 1e-6)) / 5) : (q.xd + q.xs) / 2; g.beginPath(); g.arc(x, y, 4, 0, 7); g.fillStyle = col.live; g.fill(); }
+}
+const lw = (s, p) => ({ sine: Math.sin(TAU * p), tri: 1 - 4 * Math.abs((((p % 1) + 1) % 1) - 0.5), ramp: 1 - 2 * (((p % 1) + 1) % 1), rnd: Math.sin(Math.floor(p) * 78.233 + 1) })[s];
+const lph = (i) => { const l = S.lfo[i]; return fresh() ? (l.trig === 'note' && heard.v ? heard.v.l[i] : heard.l[i]) : ((performance.now() / 1000) * hz(l)) % 1; };
+function drawLfo(c) { // faster = more waves in the window
+  const i = +c.dataset.l, l = S.lfo[i], [g, W, H] = pen(c), n = 0.6 + (l.tempo === 'sync' ? Math.round(l.rate * 7) / 7 : l.rate) ** 1.6 * 11, y = (v) => H / 2 - v * (H / 2 - 9), ph = lph(i) % 1; g.beginPath(); for (let x = 0; x <= W; x += 1) g.lineTo(x, y(lw(l.shape, (x / W) * n))); glow(g, col.src['lfo' + (i + 1)], 2); g.beginPath(); const x = Math.min(ph, n) / n * W; g.arc(x, y(lw(l.shape, ph)), 4.5, 0, 7); g.fillStyle = col.live; g.fill();
+}
+// the mixer: a channel each. The fader stands in its live meter (left and right side); the pan under it.
+const PANH = 34, lane = (i, W) => [i * W / 2, W / 2], fy = (v, H) => H - PANH - 12 - v * (H - PANH - 44), lvDb = (v) => (v < 0.01 ? -99 : 40 * Math.log10(v / 0.75));
+const seen = [[0, 0], [0, 0]];
+function drawMix() {
+  const [g, W, H] = pen($('[data-c=mix]')), top = fy(1, H), bot = fy(0, H); g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.strokeStyle = g.fillStyle = col.ink; g.lineWidth = 1; g.globalAlpha = 0.25; g.beginPath(); g.moveTo(W / 2, 30); g.lineTo(W / 2, H - 6); g.stroke();
+  for (let i = 0; i < 2; i++) {
+    const [x0, w] = lane(i, W), cx = x0 + w / 2, p = S.osc[i], c = hue(i, 0), a = p.on ? 1 : 0.3, y = fy(p.lev, H), bw = Math.min(11, w * 0.16);
+    g.strokeStyle = col.ink; g.globalAlpha = 0.35 * a; g.beginPath(); for (const d of [0, -6, -12, -24, -40]) { const v = 0.75 * 10 ** (d / 40), q = fy(v, H); g.moveTo(cx - bw - 8, q); g.lineTo(cx - bw - 3, q); g.moveTo(cx + bw + 3, q); g.lineTo(cx + bw + 8, q); } g.stroke();
+    for (let k = 0; k < 2; k++) { // the meter, on the fader's own scale
+      const pk = fresh() ? heard.pk[i][k] : 0; seen[i][k] = Math.max(pk, seen[i][k] * 0.86); const v = clamp(0.75 * Math.sqrt(seen[i][k] / 0.3)), x = cx + (k ? 1 : -bw - 1); g.globalAlpha = 0.14 * a; g.fillStyle = c; g.beginPath(); g.roundRect(x, top, bw, bot - top, 3); g.fill(); if (v > 0.02) { g.globalAlpha = 0.85 * a; g.beginPath(); g.roundRect(x, fy(v, H), bw, bot - fy(v, H), 3); g.fill(); }
+    }
+    g.globalAlpha = a; g.fillStyle = col.live; g.beginPath(); g.roundRect(cx - w * 0.36, y - 8, w * 0.72, 16, 5); g.fill(); g.fillStyle = col.bg; g.fillRect(cx - w * 0.26, y - 1, w * 0.52, 2);
+    const py = H - 16, pw = w * 0.36, px = (v) => cx + (v - 0.5) * 2 * pw; g.strokeStyle = c; g.lineWidth = 3; g.lineCap = 'round'; g.globalAlpha = 0.25 * a; g.beginPath(); g.moveTo(cx - pw, py); g.lineTo(cx + pw, py); g.stroke(); g.globalAlpha = a; g.beginPath(); g.moveTo(cx, py); g.lineTo(px(p.pan), py); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(cx, py - 6); g.lineTo(cx, py + 6); g.stroke(); g.fillStyle = c; g.beginPath(); g.arc(px(p.pan), py, 7, 0, 7); g.fill();
+    g.fillStyle = col.live; const on = (k) => S.routes.some((r) => r.to === `${AB[i]}.${k}`); if (on('pan') && now[i].pan != null) { g.beginPath(); g.arc(px(now[i].pan), py, 3.5, 0, 7); g.fill(); } if (on('lev') && now[i].lev != null) { g.beginPath(); g.arc(cx + w * 0.42, fy(now[i].lev, H), 3.5, 0, 7); g.fill(); }
+  }
+}
+// scopes for A, B and C = A + B, the end result: about three waves of the lowest note, standing still, as tall as fits
+const size = [0.1, 0.1, 0.1], add2 = (a, b) => a.map((v, i) => v + b[i]), loudest = (w) => w.reduce((m, v) => Math.max(m, Math.abs(v)), 0);
+const lowest = (h) => Math.min(...h.f.filter((_, i) => loudest(h.w[i]) > 1e-4)); // the lowest note that sounds, on either side
+function drawScope(o) {
+  const [g, W, H] = pen(o < 2 ? cv(o, 'scope') : $('[data-c=morph]')), ink = o < 2 ? hue(o, 0) : col.live, w = !fresh() ? null : o < 2 ? (S.osc[o].on ? heard.w[o] : null) : add2(heard.w[0], heard.w[1]); g.strokeStyle = col.ink; g.globalAlpha = 0.12; g.lineWidth = 1; g.beginPath(); for (let i = 1; i < 4; i++) { g.moveTo((W * i) / 4, 0); g.lineTo((W * i) / 4, H); } g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+  g.beginPath(); let pk = 0; if (w) for (const v of w) pk = Math.max(pk, Math.abs(v));
+  if (pk < 1e-4) { g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.globalAlpha = 0.6; g.strokeStyle = ink; g.lineWidth = 2; return g.stroke(); }
+  size[o] = pk > size[o] ? pk : Math.max(pk, size[o] * 0.96); const len = Math.min(1400, Math.max(120, Math.round((3 * ctx.sampleRate) / (o < 2 ? heard.f[o] : lowest(heard))))), k = (H / 2 - 8) / Math.max(size[o], 0.004); let at = 0, best = -1;
+  for (let i = 1; i < w.length - len; i++) if (w[i - 1] < 0 && w[i] >= 0) { let m = 0; for (let j = i; j < i + 24; j++) m += w[j]; if (m > best) { best = m; at = i; } }
+  for (let x = 0; x <= W; x++) g.lineTo(x, H / 2 - w[at + Math.floor((x / W) * (len - 1))] * k); glow(g, ink, 2);
+}
+const fresh = () => heard && ctx?.state === 'running' && performance.now() - heardAt < 250;
+let lastT = 0;
+function frame(t) {
+  requestAnimationFrame(frame); if (fresh()) { drawScope(0); drawScope(1); drawScope(2); } // the scopes at the screen's own speed, the rest at half
+  if (t - lastT < 30) return; lastT = t;
+  if (fresh() && heard.v) now = heard.v.eff.map((e) => ({ ...e })); else now = S.osc.map((o, i) => { const r = {}; for (const k of MODK) { let v = o[k]; for (const x of S.routes) if (x.to === `${AB[i]}.${k}` && x.src.startsWith('lfo')) { const li = +x.src[3] - 1, d = lw(S.lfo[li].shape, S.lfo[li].shape === 'rnd' ? (performance.now() / 1000) * hz(S.lfo[li]) : lph(li)) * x.d; v += k === 'pitch' ? d ** 3 / 2 : d; } r[k] = clamp(v); } return r; });
+  for (let o = 0; o < 2; o++) { drawLand(o); drawFilter(o); } $$('[data-c=env]').forEach(drawEnv); $$('[data-c=lfo]').forEach(drawLfo); drawMix(); if (!fresh()) { drawScope(0); drawScope(1); drawScope(2); } livePics();
+}
+
+// ---------- layers and tools ----------
+const thumb = (w, keep = '') => `<svg viewBox="0 0 64 24" ${keep || 'preserveAspectRatio="none"'}><path d="${Array.from({ length: 65 }, (_, i) => `${i ? 'L' : 'M'}${i} ${(12 - at(w, i / 64.1) * 9).toFixed(1)}`).join('')}"/></svg>`;
+function drawLayers(o) { const p = S.osc[o]; $(`.osc[data-o="${o}"] .layers`).innerHTML = p.layers.map((w, i) => `<button class="lay ${i === p.sel ? 'sel' : ''}" style="--c:${hueOf(o, i)}" data-i="${i}" aria-label="${AB[o]} layer ${i + 1}" data-tip="Layer ${i + 1} · click: draw on it · drag: reorder">${thumb(w)}</button>`).join('') + (p.layers.length < MAXL ? `<button class="plus" aria-label="Add a layer to ${AB[o]}" data-tip="Add a layer">${ico(I.plus)}</button>` : ''); }
+function drawTools(o) { const b = (id, tip, on, dis) => `<button class="b" data-t="${id}" aria-label="${tip}" data-tip="${tip}" ${on == null ? '' : `aria-pressed="${on}"`} ${dis ? 'disabled' : ''}>${ico(I[id])}</button>`, n = S.osc[o].layers.length; $(`.osc[data-o="${o}"] .tools`).innerHTML = b('pen', 'Draw freely', view[o] === 'wave' && tool === 'pen') + b('line', 'Draw a straight line', view[o] === 'wave' && tool === 'line') + b('harm', 'Its harmonics: drag the bars', view[o] === 'harm') + b('shapes', 'Start from a shape') + b('smooth', 'Smooth it') + b('copy', 'Duplicate this layer', null, n >= MAXL) + b('del', 'Remove this layer', null, n < 2); }
+const changed = (o) => { const p = S.osc[o]; stale[o] = true; send({ o, i: p.sel, t: tables(p.layers[p.sel]) }); drawEdit(o); const e = $(`.osc[data-o="${o}"] .lay[data-i="${p.sel}"] svg`); if (e) e.outerHTML = thumb(p.layers[p.sel]); };
+const relayer = (o) => { const p = S.osc[o]; p.sel = clamp(p.sel, 0, p.layers.length - 1); stale[o] = true; send({ T: tabs() }); drawLayers(o); drawTools(o); drawEdit(o); };
+const drawCorners = () => S.osc.forEach((p, o) => { $(`.osc[data-o="${o}"] .cnr`).innerHTML = `<span class="tag">FILTER ${AB[o]}</span><button class="b" data-ft="${o}" aria-label="${FT[p.type]}" data-tip="${FT[p.type]} · click: another kind" aria-haspopup="dialog">${ico(I[p.type])}</button>`; $(`.osc[data-o="${o}"]`).classList.toggle('off', !p.on); $(`[data-ab="${o}"]`).setAttribute('aria-pressed', p.on); });
+function drawMarks() { $$('.marks').forEach((el) => { const to = el.dataset.for.split(' '); el.innerHTML = S.routes.map((r, i) => (to.includes(r.to) ? `<i class="mk" role="slider" tabindex="0" data-r="${i}" aria-label="${SRC[r.src]} to ${NAMES[r.to.slice(2)]} ${r.to[0]}" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="${r.d.toFixed(2)}" data-tip="${SRC[r.src]} ➜ ${NAMES[r.to.slice(2)]} · drag: how far · double-click: remove" style="${m(r.src)};--t:${r.d > 0 ? 50 - r.d * 50 : 50}%;--h:${Math.abs(r.d) * 50}%"></i>` : '')).join(''); }); }
+const all = () => { [0, 1].forEach(relayer); drawMods(); drawCorners(); drawMarks(); drawPics(); push(); $('#undo').disabled = !past.length; };
+const insert = (o, i, w) => { const p = S.osc[o]; if (p.layers.length >= MAXL) return; save(); p.layers.splice(i, 0, w); p.sel = i; relayer(o); };
+
+// ---------- gestures ----------
+const val = $('.val') || Object.assign(document.createElement('div'), { className: 'val', hidden: true }); 
+const say = (x, y, t) => { val.hidden = !t; if (!t) return; val.textContent = t; val.style.left = clamp(x + 16, 4, innerWidth - val.offsetWidth - 4) + 'px'; val.style.top = clamp(y - 34, 4, innerHeight - 30) + 'px'; };
+/** Follow the pointer until it is let go. */
+const follow = (e, move, end) => { const mv = (ev) => { for (const c of ev.getCoalescedEvents?.().length ? ev.getCoalescedEvents() : [ev]) move(c); }, up = (ev) => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); say(); end?.(ev); }; addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up); };
+const tm = (s) => (s < 0.0995 ? (s * 1000).toFixed(s < 0.01 ? 1 : 0) + ' ms' : s < 10 ? s.toFixed(2) + ' s' : s < 60 ? s.toFixed(0) + ' s' : `${Math.floor(s / 60)} min ${Math.round(s % 60)} s`), pct = (v) => Math.round(v * 100) + '%', hzT = (f) => (f > 999 ? (f / 1000).toFixed(1) + ' kHz' : Math.round(f) + ' Hz');
+const SHOW = { pitch: (v) => { const n = Math.round((v - 0.5) * 48); return (n > 0 ? '+' : '') + n; }, voices: (v, o) => count(o) + '' };
+const lay = (w, x0, y0, x1, y1) => { let a = Math.round(x0 * (N - 1)), b = Math.round(x1 * (N - 1)), s = y0, t = y1; if (a > b) { [a, b] = [b, a]; [s, t] = [t, s]; } for (let i = a; i <= b; i++) w[i] = b === a ? t : s + ((t - s) * (i - a)) / (b - a); };
+const setBar = (o, x, y, H) => { const p = S.osc[o], k = Math.min(BARS, Math.floor(x * BARS) + 1), v = 1 - clamp((y * H - 5) / (H - 10)), [re, im] = spectrum(p.layers[p.sel]), old = Math.hypot(re[k], im[k]), mg = v < 0.02 ? 0 : (10 ** (((v - 1) * 54) / 20) * N) / 2, [c, s] = old > 1e-3 ? [re[k] / old, im[k] / old] : [0, -1]; re[k] = re[N - k] = c * mg; im[k] = s * mg; im[N - k] = -s * mg; fft(re, im, true); const pk = Math.max(1, ...re.map(Math.abs)); p.layers[p.sel] = Float32Array.from(re, (z) => z / pk); changed(o); };
+const G = {
+  draw(e, c, o, f) { const p = S.osc[o], H = c.clientHeight, vy = (y) => clamp((H / 2 - y * H) / (H / 2 - 8), -1, 1); save(); const [x, y] = f(e);
+    if (view[o] === 'harm') { setBar(o, x, y, H); return follow(e, (ev) => setBar(o, ...f(ev), H)); }
+    stroke = { o, line: tool === 'line', x0: x, y0: vy(y), x, y: vy(y) }; if (!stroke.line) { lay(p.layers[p.sel], x, vy(y), x, vy(y)); changed(o); }
+    follow(e, (ev) => { const [u, w] = f(ev), v = vy(w); if (!stroke.line) lay(p.layers[p.sel], stroke.x, stroke.y, u, v); stroke.x = u; stroke.y = v; stroke.line ? drawEdit(o) : changed(o); }, () => { const s = stroke; stroke = null; if (s.line) lay(p.layers[p.sel], s.x0, s.y0, s.x, s.y); changed(o); }); },
+  land(e, c, o, f) { save(); const go = (ev) => { S.osc[o].scan = clamp((0.83 - f(ev)[1]) / 0.64); push(); }; go(e); follow(e, go); },
+  filter(e, c, o, f) { save(); const p = S.osc[o], [x0, y0] = f(e), a = p.cut, b = p.res; follow(e, (ev) => { const [x, y] = f(ev, true); p.cut = clamp(a + (x - x0) * (Math.log(1000) / Math.log(500))); p.res = clamp(b + (y0 - y) * 1.2); push(); say(ev.clientX, ev.clientY, `${hzT(40 * 500 ** p.cut)} · ${pct(p.res)}`); }); },
+  env(e, c, o, f) { save(); const n = eOf(+c.dataset.e), W = c.clientWidth, H = c.clientHeight, q = epts(n, W, H), [x, y] = f(e), k = [['a', q.xa, q.top], ['d', q.xd, q.ys], ['r', q.xr, q.bot]].sort((a, b) => Math.hypot(a[1] - x * W, (a[2] - y * H) * 0.6) - Math.hypot(b[1] - x * W, (b[2] - y * H) * 0.6))[0][0], u0 = n[k], s0 = n.s;
+    follow(e, (ev) => { const [u, v] = f(ev, true); n[k] = clamp(u0 + (u - x) / EX[k]); if (k === 'd') n.s = clamp(s0 + ((y - v) * H) / (q.bot - q.top)); push(); const t = n.tempo === 'sync' ? ediv(n[k])[0] : tm(secs(n[k])); say(ev.clientX, ev.clientY, { a: 'Attack ', d: 'Decay ', r: 'Release ' }[k] + t + (k === 'd' ? ` · Sustain ${pct(n.s)}` : '')); }); },
+  lfo(e, c) { save(); const l = S.lfo[+c.dataset.l], x = e.clientX, r = l.rate; follow(e, (ev) => { l.rate = clamp(r + (ev.clientX - x) / 260); push(); const h = hz(l); say(ev.clientX, ev.clientY, l.tempo === 'sync' ? div(l.rate)[0] : h < 0.1 ? `${(1 / h).toFixed(0)} s` : h.toFixed(h < 1 ? 2 : 1) + ' Hz'); }); },
+  mix(e, c, o, f) { const W = c.clientWidth, H = c.clientHeight, [x, y] = f(e), i = x < 0.5 ? 0 : 1, p = S.osc[i], pan = y * H > H - PANH, a = pan ? p.pan : p.lev; save(); follow(e, (ev) => { const [u, v] = f(ev, true);
+    if (pan) { let z = clamp(a + ((u - x) * W) / (W * 0.36)); if (Math.abs(z - 0.5) < 0.04) z = 0.5; p.pan = z; const n = Math.round((z - 0.5) * 200); say(ev.clientX, ev.clientY, n ? Math.abs(n) + (n < 0 ? ' L' : ' R') : 'centre'); }
+    else { p.lev = clamp(a + ((y - v) * H) / (H - PANH - 44)); const d = lvDb(p.lev); say(ev.clientX, ev.clientY, d < -60 ? 'off' : `${d > 0 ? '+' : ''}${d.toFixed(1)} dB`); } push(); }); },
+};
+$('.agate').append(val);
+$('.agate').addEventListener('pointerdown', (e) => {
+  if (e.button) return; const t = e.target, o = +(t.closest('.osc')?.dataset.o ?? -1);
+  const mk = t.closest('.mk'); if (mk) { e.preventDefault(); const r = S.routes[+mk.dataset.r], y = e.clientY, d = r.d; let went = false; return follow(e, (ev) => { if (!went) { if (Math.abs(ev.clientY - y) < 3) return; save(); went = true; } r.d = clamp(d + (y - ev.clientY) / 90, -1, 1); push(); mk.style.setProperty('--t', (r.d > 0 ? 50 - r.d * 50 : 50) + '%'); mk.style.setProperty('--h', Math.abs(r.d) * 50 + '%'); say(ev.clientX, ev.clientY, `${SRC[r.src]} ${r.d > 0 ? '+' : ''}${pct(r.d)}`); }); }
+  const chip = t.closest('.chip'); if (chip) return assign(e, chip);
+  const c = t.closest('canvas'); if (c && G[c.dataset.c]) { e.preventDefault(); const f = (ev, free) => { const r = c.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width, y = (ev.clientY - r.top) / r.height; return free ? [x, y] : [clamp(x), clamp(y)]; }; return G[c.dataset.c](e, c, o, f); }
+  const pic = t.closest('.pic'); if (pic) { e.preventDefault(); pic.focus({ preventScroll: true }); const k = pic.dataset.p, T = S.osc[o], y = e.clientY, x = e.clientX, v = T[k]; let went = false; return follow(e, (ev) => { if (!went) { if (Math.hypot(ev.clientY - y, ev.clientX - x) < 4) return; save(); went = true; } T[k] = clamp(v + (y - ev.clientY + (ev.clientX - x)) / 170); if (k === 'wamt') stale[o] = true; push(); say(ev.clientX, ev.clientY, (SHOW[k] ?? pct)(T[k], T)); }, () => { if (!went && k === 'wamt') pop(pic, ['bend', 'fold', 'sync', 'crush'].map((w) => [w[0].toUpperCase() + w.slice(1), cyc((p) => warpShape((z) => Math.sin(TAU * z), p, w, 0.6)), T.warp === w]), (n) => { save(); T.warp = n.toLowerCase(); if (T.wamt < 0.02) T.wamt = 0.4; stale[o] = true; drawPics(); push(); }); }); }
+  if (t.closest('.plus')) return insert(o, S.osc[o].layers.length, S.osc[o].layers.at(-1).slice());
+  const b = t.closest('.lay'); if (b) { const p = S.osc[o], from = +b.dataset.i, box = b.parentElement; let to = from, live = false; return follow(e, (ev) => { if (!live && Math.abs(ev.clientY - e.clientY) < 7) return; live = true; $$('.lay', box).forEach((x) => { const r = x.getBoundingClientRect(); if (ev.clientY >= r.top && ev.clientY <= r.bottom) to = +x.dataset.i; x.classList.toggle('moving', +x.dataset.i === from); }); $$('.lay', box).forEach((x) => x.classList.toggle('sel', +x.dataset.i === to)); }, () => { if (live && to !== from) { save(); p.layers.splice(to, 0, p.layers.splice(from, 1)[0]); } p.sel = to; relayer(o); }); }
+});
+/** Drag a source onto a thing: it moves it. */
+function assign(e, chip) {
+  e.preventDefault(); const src = chip.dataset.src, box = $('.agate'), gh = chip.cloneNode(true); gh.classList.remove('amp'); gh.classList.add('ghost'); box.append(gh); box.classList.add('assigning'); let hot = null;
+  const mv = (ev) => { gh.style.left = ev.clientX + 'px'; gh.style.top = ev.clientY + 'px'; const h = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('[data-m]') ?? null; if (h !== hot) { hot?.classList.remove('hot'); hot = h; if (h) { h.style.setProperty('--m', `var(--dev-agate-${SCOL[src]})`); h.classList.add('hot'); } } }; mv(e);
+  follow(e, mv, () => { gh.remove(); box.classList.remove('assigning'); hot?.classList.remove('hot'); if (!hot) return; const to = hot.dataset.m; save(); const has = S.routes.find((r) => r.src === src && r.to === to); if (!has) S.routes.push({ src, to, d: 0.35 }); drawMarks(); push(); });
+}
+$('.agate').addEventListener('dblclick', (e) => { const mk = e.target.closest('.mk'), pic = e.target.closest('.pic'); if (mk) { save(); S.routes.splice(+mk.dataset.r, 1); drawMarks(); push(); } else if (pic) { const o = e.target.closest('.osc')?.dataset.o, k = pic.dataset.p; if (k === 'wamt') return; save(); S.osc[o][k] = O0[k]; push(); } else if (e.target.dataset.c === 'mix') { save(); for (const p of S.osc) { p.pan = 0.5; p.lev = O0.lev; } push(); } });
+$('.agate').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-s]'); if (b) { save(); const [w, i] = b.dataset.at.split('.'), T = w === 'env3' ? S.env3 : S[w][+i]; T[b.dataset.s] = b.dataset.v; drawMods(); drawCorners(); return push(); }
+  const ft = e.target.closest('[data-ft]'); if (ft) { const p = S.osc[+ft.dataset.ft]; return pop(ft, Object.keys(FT).map((k) => [FT[k], cyc((x) => clamp(0.5 + curve(k, 0.55, 0.5)(x) / 26, -1, 0.95)), p.type === k]), (n) => { save(); p.type = Object.keys(FT).find((k) => FT[k] === n); drawCorners(); push(); }); }
+  const ab = e.target.closest('[data-ab]'); if (ab) { save(); const p = S.osc[+ab.dataset.ab]; p.on = !p.on; drawCorners(); return push(); }
+  const t = e.target.closest('[data-t]'); if (!t) return; const o = +t.closest('.osc').dataset.o, p = S.osc[o], id = t.dataset.t;
+  if (id === 'pen' || id === 'line') { tool = id; view[o] = 'wave'; [0, 1].forEach(drawTools); drawEdit(o); } if (id === 'harm') { view[o] = view[o] === 'harm' ? 'wave' : 'harm'; drawTools(o); drawEdit(o); }
+  if (id === 'smooth') { save(); const w = p.layers[p.sel], k = 14; p.layers[p.sel] = w.map((_, i) => { let s = 0; for (let j = -k; j <= k; j++) s += w[(i + j + N) % N]; return s / (2 * k + 1); }); changed(o); }
+  if (id === 'shapes') pop(t, Object.keys(SHAPES).map((n) => [n, SHAPES[n]()]), (n) => { save(); p.layers[p.sel] = SHAPES[n](); changed(o); });
+  if (id === 'copy') insert(o, p.sel + 1, p.layers[p.sel].slice()); if (id === 'del' && p.layers.length > 1) { save(); p.layers.splice(p.sel, 1); relayer(o); }
+});
+$('.agate').addEventListener('keydown', (e) => {
+  const d = { ArrowUp: 0.02, ArrowRight: 0.02, ArrowDown: -0.02, ArrowLeft: -0.02 }[e.key], mk = e.target.closest?.('.mk'), pic = e.target.closest?.('.pic'), l = e.target.closest?.('.lay,.plus');
+  if (mk && (d || e.key === 'Delete')) { e.preventDefault(); save(); const i = +mk.dataset.r; if (d) S.routes[i].d = clamp(S.routes[i].d + d * 2, -1, 1); else S.routes.splice(i, 1); drawMarks(); $(`.mk[data-r="${i}"]`)?.focus(); push(); }
+  else if (pic && d) { e.preventDefault(); const o = e.target.closest('.osc').dataset.o, T = S.osc[o], k = pic.dataset.p; T[k] = clamp(T[k] + (k === 'pitch' ? Math.sign(d) / 48 : k === 'voices' ? Math.sign(d) / 3 : d)); if (k === 'wamt') stale[o] = true; push(); }
+  else if (l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); const o = +l.closest('.osc').dataset.o; if (l.classList.contains('plus')) insert(o, S.osc[o].layers.length, S.osc[o].layers.at(-1).slice()); else { S.osc[o].sel = +l.dataset.i; relayer(o); } }
+});
+
+// ---------- keys, chords ----------
+const LOW = 48, WHITE = [0, 2, 4, 5, 7, 9, 11], QW = 'awsedftgyhujkolp;', down = new Map();
+{ let h = ''; const n = 21; for (let i = 0; i < n; i++) { const k = LOW + 12 * Math.floor(i / 7) + WHITE[i % 7]; h += `<div class="w" data-n="${k}"></div>`; if (![2, 6].includes(i % 7) && i < n - 1) h += `<div class="k" data-n="${k + 1}" style="left:${((i + 1) / n) * 100}%"></div>`; } $('#keys').innerHTML = h; }
+const lit = (n, on) => $(`#keys [data-n="${n}"]`)?.classList.toggle('on', on);
+async function noteOn(n) { lit(n, true); await sound(); send({ on: n }); } const noteOff = (n) => { lit(n, false); send({ off: n }); };
+$('#keys').onpointerdown = (e) => { const hit = (ev) => +document.elementFromPoint(ev.clientX, ev.clientY)?.closest('#keys [data-n]')?.dataset.n || 0; let n = hit(e); if (n) noteOn(n); follow(e, (ev) => { const k = hit(ev); if (k !== n) { if (n) noteOff(n); n = k; if (n) noteOn(n); } }, () => { const k = n; if (k) sound().then(() => noteOff(k)); }); };
+const keysOn = (on) => { $('#keys').hidden = !on; $('#kb').setAttribute('aria-pressed', on); }; $('#kb').onclick = () => keysOn($('#keys').hidden);
+addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return undo(); } if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return; const i = QW.indexOf(e.key.toLowerCase()); if (i >= 0 && !down.has(e.key)) { down.set(e.key, LOW + 12 + i); noteOn(LOW + 12 + i); } });
+addEventListener('keyup', (e) => { if (down.has(e.key)) { const n = down.get(e.key); down.delete(e.key); sound().then(() => noteOff(n)); } });
+const CHORDS = [[48, 60, 63, 67, 70], [44, 60, 63, 67, 72], [53, 60, 63, 68, 72], [43, 59, 62, 65, 70]]; let playing = null, step = 0;
+async function togglePlay() { const b = $('#play'); if (playing) { clearInterval(playing); playing = null; CHORDS.flat().forEach(noteOff); } else { await sound(); const next = () => { CHORDS[(step + 3) % 4].forEach(noteOff); CHORDS[step].forEach(noteOn); step = (step + 1) % 4; }; step = 0; next(); playing = setInterval(next, (60000 / BPM) * 4); } b.setAttribute('aria-pressed', !!playing); b.innerHTML = ico(playing ? I.stop : I.play); b.setAttribute('aria-label', playing ? 'Stop' : 'Play'); }
+$('#play').onclick = togglePlay; $('#undo').onclick = undo;
+$('#sounds').onclick = (e) => pop(e.currentTarget, Object.keys(SOUNDS).map((n) => [n, SOUNDS[n]()[0].at(n === 'Blank' ? 0 : 2)]), (n) => { save(); load(n); });
+
+// ---------- menus, tips ----------
+let popEl = null; const shut = () => { popEl?.remove(); popEl = null; };
+function pop(btn, items, pick) { const was = popEl?.btn === btn; shut(); if (was) return; popEl = document.createElement('div'); popEl.className = 'pop'; popEl.btn = btn; popEl.innerHTML = items.map(([n, w, on]) => `<button data-n="${n}" ${on == null ? '' : `aria-pressed="${on}"`}>${thumb(w, ' ')}<span>${n}</span></button>`).join(''); $('.agate').append(popEl); const r = btn.getBoundingClientRect(); popEl.style.left = clamp(r.left, 8, innerWidth - popEl.offsetWidth - 8) + 'px'; popEl.style.top = clamp(r.bottom + 6, 8, innerHeight - popEl.offsetHeight - 8) + 'px'; popEl.onclick = (e) => { const n = e.target.closest('[data-n]')?.dataset.n; if (n) { shut(); pick(n); } }; }
+addEventListener('pointerdown', (e) => { if (popEl && !popEl.contains(e.target) && !popEl.btn.contains(e.target)) shut(); }, true); addEventListener('keydown', (e) => e.key === 'Escape' && shut());
+let tipEl = null; const untip = () => { tipEl?.remove(); tipEl = null; }; addEventListener('pointerover', (e) => { untip(); const b = e.target.closest?.('[data-tip]'); if (!b || e.pointerType === 'touch' || e.buttons) return; tipEl = Object.assign(document.createElement('div'), { className: 'tip', textContent: b.dataset.tip }); $('.agate').append(tipEl); const r = b.getBoundingClientRect(); tipEl.style.left = clamp(r.left, 8, innerWidth - tipEl.offsetWidth - 8) + 'px'; tipEl.style.top = (r.bottom + tipEl.offsetHeight + 10 < innerHeight ? r.bottom + 6 : r.top - tipEl.offsetHeight - 6) + 'px'; }); addEventListener('pointerdown', untip, true);
+
+$('#undo').innerHTML = ico(I.undo); $('#sounds').innerHTML = ico(I.sounds); $('#play').innerHTML = ico(I.play); $('#kb').innerHTML = ico(I.kb);
+const q = new URLSearchParams(location.search); colours(); build(); load(SOUNDS[q.get('show')] ? q.get('show') : 'Dusk'); keysOn(q.has('keys')); if (q.has('live')) togglePlay();
+new ResizeObserver(() => { stale.fill(true); [0, 1].forEach(drawEdit); }).observe($('#main')); requestAnimationFrame(frame);
+
+// ---------- ?selftest ----------
+if (q.has('selftest')) (async () => {
+  const out = [];
+  try {
+  const ok = (n, v, x = '') => out.push(`${v ? 'PASS' : 'FAIL'} ${n} ${x}`), err = []; addEventListener('error', (e) => err.push(e.message));
+  await document.fonts.ready; const wait = (t) => new Promise((r) => setTimeout(r, t)), ev = (el, t, x, y) => el.dispatchEvent(new PointerEvent(t, { bubbles: true, pointerId: 1, clientX: x, clientY: y, button: 0 }));
+  const path = (el, pts) => { const r = el.getBoundingClientRect(), g = (p) => [r.left + p[0] * r.width, r.top + p[1] * r.height]; ev(el, 'pointerdown', ...g(pts[0])); for (const p of pts.slice(1)) ev(el, 'pointermove', ...g(p)); ev(el, 'pointerup', ...g(pts.at(-1))); };
+  const mid = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, drop = (a, b) => { ev(a, 'pointerdown', ...mid(a)); const [x, y] = mid(b); ev(document.body, 'pointermove', x, y); ev(document.body, 'pointerup', x, y); };
+  const fits = (n) => { const bad = $$('.agate *').filter((e) => !e.closest('svg,.zones,.val,.marks') && e.tagName !== 'CANVAS' && e.offsetParent && (() => { const r = e.getBoundingClientRect(), p = e.parentElement.getBoundingClientRect(); return e.scrollWidth > e.clientWidth + 1 || r.right > innerWidth || r.bottom > innerHeight || r.right > p.right + 1 || r.bottom > p.bottom + 1; })()); ok(n, !bad.length, [...new Set(bad.map((e) => e.className || e.tagName))].slice(0, 5).join(', ')); const sm = $$('.agate .lcd').map((e) => Math.min(e.clientWidth, e.clientHeight)); out.push('INFO smallest screen ' + Math.min(...sm) + ' px'); };
+  ok('no keys at the start', $('#keys').hidden && !$('.knob')); fits('everything fits'); $('#kb').click(); fits('everything fits with the keys'); $('#kb').click();
+  { const d = make('Blank'); ok('A and B start in the middle, equally loud', d.osc.every((o) => o.pan === 0.5 && o.lev === d.osc[0].lev)); }
+  const w = () => S.osc[1].layers[0]; path(cv(1, 'draw'), [[0, 0.5], [0.25, 0.1], [0.5, 0.5], [0.75, 0.9], [1, 0.5]]); ok('drawing on B changes B only', w()[256] > 0.7 && w()[768] < -0.7 && Math.abs(S.osc[0].layers[0][256] - 0.9) < 0.02); ok('no holes in it', w().every((v, i, a) => !i || Math.abs(v - a[i - 1]) < 0.02)); undo();
+  tool = 'line'; path(cv(0, 'draw'), [[0, 0.5], [0.3, 0.2], [0.5, 0.1]]); ok('the line tool is straight', Math.abs(S.osc[0].layers[0][256] - S.osc[0].layers[0][511] / 2) < 0.03); tool = 'pen'; undo();
+  $('.osc.A [data-t=harm]').click(); path(cv(0, 'draw'), [[2.5 / BARS, 0.3], [2.5 / BARS, 0.25]]); { const [re, im] = spectrum(S.osc[0].layers[0]); ok('a harmonic bar adds that harmonic', mag(re, im, 3) > 0.05 && mag(re, im, 5) < 0.01); } undo(); $('.osc.A [data-t=harm]').click();
+  const l3 = S.osc[0].layers[2]; drop($('.osc.A .lay[data-i="2"]'), $('.osc.A .lay[data-i="0"]')); ok('drag a layer to reorder', S.osc[0].layers[0] === l3); undo();
+  while (S.osc[1].layers.length < MAXL) ev($('.osc.B .plus'), 'pointerdown', 0, 0), ev(document.body, 'pointerup', 0, 0); ok('8 layers fit', $$('.osc.B .lay').every((e) => e.clientHeight > 11), $('.osc.B .lay').clientHeight + ' px'); while (past.length) undo();
+  path(cv(0, 'land'), [[0.5, 0.83], [0.5, 0.19]]); ok('drag the landscape to scan', S.osc[0].scan > 0.98); undo();
+  const n0 = S.routes.length; drop($('[data-src=lfo3]'), $('.osc.B .pic[data-p=pitch]')); ok('drop LFO 3 on B Pitch', S.routes.length === n0 + 1 && S.routes.at(-1).to === 'B.pitch' && !!$('.osc.B .pic[data-p=pitch] .mk'));
+  { ev($('[data-src=env3]'), 'pointerdown', ...mid($('[data-src=env3]'))); const z = $('.osc.A [data-m="A.res"]'), [x, y] = mid(z); ev(document.body, 'pointermove', x, y); const c = z.classList.contains('hot'); ev(document.body, 'pointerup', x, y); ok('drop MOD ENV on A Resonance', c && S.routes.at(-1).to === 'A.res' && S.routes.at(-1).src === 'env3'); }
+  { const mk = $('.osc.B .pic[data-p=pitch] .mk'), [x, y] = mid(mk); ev(mk, 'pointerdown', x, y); ev(document.body, 'pointermove', x, y + 90); ev(document.body, 'pointerup', x, y + 90); const r = S.routes.find((r) => r.to === 'B.pitch'); ok('drag its bar: how far, also the other way', r.d < -0.5, r.d.toFixed(2)); mk.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); ok('double-click takes it off', !S.routes.some((r) => r.to === 'B.pitch')); } while (past.length) undo();
+  for (const i of [0, 1, 2]) { const c = $(`[data-c=env][data-e="${i}"]`), e = eOf(+c.dataset.e), W = c.clientWidth, H = c.clientHeight; for (const [k, X, Y] of [['a', 'xa', 'top'], ['r', 'xr', 'bot']]) { const g = epts(e, W, H); path(c, [[g[X] / W, g[Y] / H], [g[X] / W + 0.6, g[Y] / H]]); } ok(`${['ADSR A', 'ADSR B', 'MOD ENV'][i]}: attack and release reach 2 minutes`, secs(eOf(+c.dataset.e).a) > 119 && secs(eOf(+c.dataset.e).r) > 119, tm(secs(e.a))); const g = epts(eOf(+c.dataset.e), W, H); ok('and it stays in its window', g.xr <= W && g.xr > g.xs); while (past.length) undo(); }
+  { const c = $('[data-c=mix]'), H = c.clientHeight, py = (H - 16) / H; path(c, [[0.75, py], [1.2, py]]); ok('drag B\'s pan to the right', S.osc[1].pan === 1 && S.osc[0].pan === 0.5); undo(); const y = fy(S.osc[0].lev, H) / H; path(c, [[0.25, y], [0.25, 1.5]]); ok('drag A\'s fader down', S.osc[0].lev === 0 && S.osc[1].lev > 0.3); undo(); }
+  { const c = $('[data-c=morph]'), rows = () => { drawScope(2); const g = c.getContext('2d'), d = g.getImageData(0, 0, c.width, c.height).data, mid = c.height / 2; let far = 0; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x += 3) if (d[(y * c.width + x) * 4 + 3] > 60) far = Math.max(far, Math.abs(y - mid)); return far; }; heard = null; ok('no sound: C is flat', rows() < 10, rows().toFixed(0) + ' px'); }
+  { $('[data-ft="1"]').click(); const b = [...popEl.children].at(-1); ok('the filter menu has its three kinds', popEl.children.length === 3 && b.textContent === 'High-pass'); b.click(); ok('and picks one', S.osc[1].type === 'high' && $('.osc.B .tag').textContent === 'FILTER B'); undo(); }
+  for (const k of ['pitch', 'wamt', 'voices', 'detune', 'drift']) { const el = $(`.osc.A .pic[data-p=${k}]`), a = PIC[k](0.1, S.osc[0]), v = S.osc[0][k], b = PIC[k](0.9, S.osc[0]); path(el, [[0.5, 0.5], [0.5, -0.7]]); ok(`${k}: its picture changes and dragging sets it`, a !== b && S.osc[0][k] > v); undo(); }
+  // sound, rendered offline
+  const rend = async (s, notes, sec = 1.2, offAt) => { const c = new OfflineAudioContext(2, 48000 * sec, 48000); await c.audioWorklet.addModule(url); const n = new AudioWorkletNode(c, 'agate', { outputChannelCount: [2], processorOptions: { T: tabs(s), p: params(s), notes, offAt } }); n.connect(c.destination); const b = await c.startRendering(); return [b.getChannelData(0), b.getChannelData(1)]; };
+  const one = (layers, o = {}, extra = {}) => { const s = make('Blank'); Object.assign(s.osc[0], { layers, drift: 0, voices: 0, cut: 1, res: 0, ...env(0.001, 0.1, 1, 0.1), ...o }); return Object.assign(s, extra); };
+  const spec = (d, from = 24000) => { const n = 16384, re = Float64Array.from(d.slice(from, from + n), (v, i) => v * (0.5 - 0.5 * Math.cos((TAU * i) / n))), im = new Float64Array(n); fft(re, im); return (f) => { let x = 0; const k = Math.round((f * n) / 48000); for (let i = k - 3; i <= k + 3; i++) x = Math.max(x, Math.hypot(re[i], im[i])); return x; }; }, db = (x) => 20 * Math.log10(x + 1e-9), rms = (d, a, b) => { let s = 0; for (let i = a * 48000 | 0; i < (b * 48000 | 0); i++) s += d[i] ** 2; return Math.sqrt(s / ((b - a) * 48000)); };
+  const h2 = async (s) => { const f = spec((await rend(one([SHAPES.Sine(), SHAPES.Saw()], { scan: s }), [57]))[0]); return db(f(440) / f(220)); }, s0 = await h2(0), s5 = await h2(0.5), s1 = await h2(1); ok('Scan: sine, half way, saw', s0 < -50 && s5 > s0 + 20 && s1 > s5 + 2, [s0, s5, s1].map((v) => v.toFixed(0)).join(' / ') + ' dB');
+  { const f0 = 440 * 2 ** (27 / 12), f = spec((await rend(one([SHAPES.Saw()]), [96]))[0]); let x = 0; for (let k = 300; k < 20000; k += 50) if (Math.min(k % f0, f0 - (k % f0)) > 120) x = Math.max(x, f(k)); ok('a high saw does not alias', db(x / f(f0)) < -50, db(x / f(f0)).toFixed(0) + ' dB'); }
+  { const d = (await rend(one([SHAPES.Sine()], env(2, 0.1, 1, 1)), [57], 4, 2.5))[0], a = rms(d, 0.45, 0.55), b = rms(d, 0.95, 1.05), t = rms(d, 2.2, 2.4), r = rms(d, 3.4, 3.6); ok('attack 2 s, release 1 s: on time', Math.abs(a / t - 0.25) < 0.04 && Math.abs(b / t - 0.5) < 0.04 && db(r / t) < -50, `${(a / t).toFixed(2)} ${(b / t).toFixed(2)} ${db(r / t).toFixed(0)} dB`); }
+  { const s = one([SHAPES.Sine()], { pan: 0 }); Object.assign(s.osc[1], { on: true, layers: [SHAPES.Sine()], pitch: semi(12), pan: 1, drift: 0, voices: 0, cut: 1, res: 0 }); const [l, r] = await rend(s, [57]), a = spec(l), b = spec(r); ok('A left, B right and an octave up', db(a(220) / a(440)) > 40 && db(b(440) / b(220)) > 40); }
+  { const lo = one([SHAPES.Saw()], { cut: 0.4 }), hi = one([SHAPES.Saw()], { cut: 0.7, type: 'high' }), a = spec((await rend(lo, [45]))[0]), b = spec((await rend(hi, [45]))[0]); ok('low-pass and high-pass', db(a(110) / a(3300)) > 45 && db(b(3300) / b(110)) > 5, `${db(a(110) / a(3300)).toFixed(0)} / ${db(b(3300) / b(110)).toFixed(0)} dB`); }
+  { const s = one([SHAPES.Saw()], { cut: 0.3 }); s.env3 = { ...s.env3, ...env(1, 1, 1, 1) }; s.routes = [{ src: 'env3', to: 'A.cut', d: 0.6 }]; const d = (await rend(s, [45], 1.6))[0]; const a = spec(d, 2400)(2200), b = spec(d, 56000)(2200); ok('MOD ENV opens the filter: the highs come in', db(b / a) > 12, db(b / a).toFixed(1) + ' dB'); }
+  for (const k of ['bend', 'fold', 'sync', 'crush']) { const f = spec((await rend(one([SHAPES.Triangle()], { warp: k, wamt: 0.8 }), [57]))[0]), g = spec((await rend(one([SHAPES.Triangle()], { warp: k, wamt: 0 }), [57]))[0]); ok(`Warp ${k} changes the sound`, Math.max(...[2, 3, 5, 7].map((h) => Math.abs(db(f(220 * h) + 0.5) - db(g(220 * h) + 0.5)))) > 3); }
+  { // live: each side's scope and meter get their own sound
+    const s = make('Blank'); s.osc[1].on = true; s.osc[1].pitch = semi(12); for (const o of s.osc) o.voices = o.drift = 0; /* one steady voice: detuned ones cancel now and then */ const c = new OfflineAudioContext(2, 48000, 48000); await c.audioWorklet.addModule(url); let last = null; const n = new AudioWorkletNode(c, 'agate', { outputChannelCount: [2], processorOptions: { T: tabs(s), p: params(s), notes: [57] } }); n.port.onmessage = ({ data }) => { last = data; }; n.connect(c.destination); await c.startRendering(); await wait(200);
+    const ups = (w) => w.reduce((k, v, i) => k + (i && w[i - 1] < 0 && v >= 0 ? 1 : 0), 0); ok('a scope for A and one for B, an octave apart', last && Math.abs(ups(last.w[0]) - 9.4) < 1.5 && Math.abs(ups(last.w[1]) - 18.8) < 2 && last.pk[0][0] > 0.05 && last.pk[1][1] > 0.05, last && `${ups(last.w[0])} / ${ups(last.w[1])} waves, peaks ${last.pk.flat().map((v) => v.toFixed(2)).join(' ')}`); }
+  { const s = make('Blank'); s.osc[1].on = true; for (const [i, o] of s.osc.entries()) Object.assign(o, { layers: [SHAPES.Saw()], voices: 0, drift: 0, cut: 0.5, pitch: semi(12 * i) }); const c = new OfflineAudioContext(2, 24576, 48000); await c.audioWorklet.addModule(url); const got = [], n = new AudioWorkletNode(c, 'agate', { outputChannelCount: [2], processorOptions: { T: tabs(s), p: params(s), notes: [57] } }); n.port.onmessage = ({ data }) => got.push(data); n.connect(c.destination); const b = await c.startRendering(); await wait(200);
+    const C = add2(...got.at(-1).w), L = b.getChannelData(0), R = b.getChannelData(1), end = got.length * 6 * 128, un = (v) => Math.atanh(v); let off = 0; for (let i = 0; i < 2048; i++) off = Math.max(off, Math.abs(C[i] - un(L[end - 2048 + i]) - un(R[end - 2048 + i]))); ok('C is what comes out, after filters and faders', off < 1e-3 && loudest(C) > 0.1, `off by ${off.toExponential(1)}`); ok('60 pictures a second', got.length >= 29); }
+  for (const n of Object.keys(SOUNDS)) { const [d] = await rend(make(n), CHORDS[0], n === 'Glacier' ? 14 : 2.5); let x = 0; for (const v of d) x = Math.max(x, Math.abs(v)); ok(`${n}: level`, x > 0.08 && x < 0.97 && d.every(Number.isFinite), `peak ${db(x).toFixed(1)} dB`); }
+  { const s = make('Choir'); s.osc.forEach((o) => { o.voices = 0.67; }); const t0 = performance.now(); await rend(s, [48, 52, 55, 59, 60, 64, 67, 71], 2); out.push(`INFO 8 notes, both wavetables with 5 voices: ${((performance.now() - t0) / 20).toFixed(0)} % of real time`); const t1 = performance.now(); await rend(make('Dusk'), CHORDS[0], 2); out.push(`INFO Dusk, 5 notes: ${((performance.now() - t1) / 20).toFixed(0)} %`); }
+  await wait(100); ok('no errors', !err.length, err.join());
+  } catch (e) { out.push(`FAIL stopped: ${e.message} ${String(e.stack).split('\n')[0]}`); }
+  document.body.append(Object.assign(document.createElement('pre'), { id: 'log', textContent: out.filter((l) => !l.startsWith('PASS')).join('\n') || 'PASS' })); document.title = out.some((l) => l.startsWith('FAIL')) ? 'FAIL' : 'PASS'; fetch('./log', { method: 'POST', body: out.join('\n') }).catch(() => {});
+})();
+</script>
+</body>
+</html>

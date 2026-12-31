@@ -64,8 +64,12 @@ export function Fit({ width, min = 0.2, max = 2, children }: { width: number | '
     let raf = 0;
     const later = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; fit(); watch(); }); };
     const ro = new ResizeObserver(later);
-    const watch = () => { if (fill) for (const c of i.firstElementChild?.children ?? []) ro.observe(c); };
     const mo = new MutationObserver(later);
+    const watch = () => {
+      if (!fill || !i.firstElementChild) return;
+      for (const c of i.firstElementChild.children) ro.observe(c);
+      mo.observe(i.firstElementChild, { childList: true }); // a piece added while the others keep their size (Agate's keys)
+    };
     fit();
     ro.observe(box);
     if (fill) { watch(); mo.observe(i, { childList: true }); } else ro.observe(i);

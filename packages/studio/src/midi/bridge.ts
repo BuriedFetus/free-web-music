@@ -357,6 +357,6 @@ export class MidiBridge {
     const now = store.getState().params;
     const kept = Object.fromEntries((entry.presetKeep ?? []).filter((k) => now[k] != null).map((k) => [k, now[k]]));
     noteMineLoaded(store, null);
-    store.load({ params: { ...p.params, ...kept }, routes: p.routes }, n);
+    store.load({ params: { ...p.params, ...kept }, routes: p.routes, waves: p.waves }, n);
   }
 }

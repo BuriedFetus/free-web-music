@@ -1,0 +1,745 @@
+{
+  "id": "agate",
+  "name": "Agate",
+  "kind": "instrument",
+  "version": 1,
+  "voices": 8,
+  "description": "Two wavetables of up to eight layers you draw, each with its scan, warp, filter and ADSR, and a mixer between them; three LFOs and a MOD ENV are dragged onto what they move.",
+  "params": [
+    {
+      "id": "on1",
+      "label": "A: on",
+      "section": "a",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "id": "scan1",
+      "label": "A: scan",
+      "section": "a",
+      "type": "float",
+      "default": 0.45,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "pit1",
+      "label": "A: pitch",
+      "section": "a",
+      "type": "float",
+      "default": 0.5,
+      "unit": "st",
+      "map": "lin",
+      "min": -24,
+      "max": 24,
+      "mod": true
+    },
+    {
+      "id": "wk1",
+      "label": "A: warp kind",
+      "section": "a",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Bend",
+        "Fold",
+        "Hard sync",
+        "Crush"
+      ]
+    },
+    {
+      "id": "wa1",
+      "label": "A: warp",
+      "section": "a",
+      "type": "float",
+      "default": 0,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "vo1",
+      "label": "A: voices",
+      "section": "a",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "1",
+        "3",
+        "5",
+        "7"
+      ]
+    },
+    {
+      "id": "det1",
+      "label": "A: detune",
+      "section": "a",
+      "type": "float",
+      "default": 0.3,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "dr1",
+      "label": "A: drift",
+      "section": "a",
+      "type": "float",
+      "default": 0.35,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": false
+    },
+    {
+      "id": "ft1",
+      "label": "A: filter kind",
+      "section": "a",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Low-pass",
+        "Band-pass",
+        "High-pass"
+      ]
+    },
+    {
+      "id": "cut1",
+      "label": "A: cutoff",
+      "section": "a",
+      "type": "float",
+      "default": 0.6,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 40,
+      "max": 20000,
+      "mod": true
+    },
+    {
+      "id": "res1",
+      "label": "A: resonance",
+      "section": "a",
+      "type": "float",
+      "default": 0.1,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "lev1",
+      "label": "A: level",
+      "section": "a",
+      "type": "float",
+      "default": 0.75,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "pan1",
+      "label": "A: pan",
+      "section": "a",
+      "type": "float",
+      "default": 0.5,
+      "unit": "%",
+      "map": "lin",
+      "min": -1,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "aA",
+      "label": "ADSR A: attack",
+      "section": "a",
+      "type": "float",
+      "default": 0.6062,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "aD",
+      "label": "ADSR A: decay",
+      "section": "a",
+      "type": "float",
+      "default": 0.6499,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "aS",
+      "label": "ADSR A: sustain",
+      "section": "a",
+      "type": "float",
+      "default": 0.8,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": false
+    },
+    {
+      "id": "aR",
+      "label": "ADSR A: release",
+      "section": "a",
+      "type": "float",
+      "default": 0.6846,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "on2",
+      "label": "B: on",
+      "section": "b",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Off",
+        "On"
+      ]
+    },
+    {
+      "id": "scan2",
+      "label": "B: scan",
+      "section": "b",
+      "type": "float",
+      "default": 0.2,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "pit2",
+      "label": "B: pitch",
+      "section": "b",
+      "type": "float",
+      "default": 0.75,
+      "unit": "st",
+      "map": "lin",
+      "min": -24,
+      "max": 24,
+      "mod": true
+    },
+    {
+      "id": "wk2",
+      "label": "B: warp kind",
+      "section": "b",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Bend",
+        "Fold",
+        "Hard sync",
+        "Crush"
+      ]
+    },
+    {
+      "id": "wa2",
+      "label": "B: warp",
+      "section": "b",
+      "type": "float",
+      "default": 0,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "vo2",
+      "label": "B: voices",
+      "section": "b",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "1",
+        "3",
+        "5",
+        "7"
+      ]
+    },
+    {
+      "id": "det2",
+      "label": "B: detune",
+      "section": "b",
+      "type": "float",
+      "default": 0.3,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "dr2",
+      "label": "B: drift",
+      "section": "b",
+      "type": "float",
+      "default": 0.35,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": false
+    },
+    {
+      "id": "ft2",
+      "label": "B: filter kind",
+      "section": "b",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Low-pass",
+        "Band-pass",
+        "High-pass"
+      ]
+    },
+    {
+      "id": "cut2",
+      "label": "B: cutoff",
+      "section": "b",
+      "type": "float",
+      "default": 0.75,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 40,
+      "max": 20000,
+      "mod": true
+    },
+    {
+      "id": "res2",
+      "label": "B: resonance",
+      "section": "b",
+      "type": "float",
+      "default": 0.1,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "lev2",
+      "label": "B: level",
+      "section": "b",
+      "type": "float",
+      "default": 0.5,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "pan2",
+      "label": "B: pan",
+      "section": "b",
+      "type": "float",
+      "default": 0.5,
+      "unit": "%",
+      "map": "lin",
+      "min": -1,
+      "max": 1,
+      "mod": true
+    },
+    {
+      "id": "bA",
+      "label": "ADSR B: attack",
+      "section": "b",
+      "type": "float",
+      "default": 0.6846,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "bD",
+      "label": "ADSR B: decay",
+      "section": "b",
+      "type": "float",
+      "default": 0.7092,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "bS",
+      "label": "ADSR B: sustain",
+      "section": "b",
+      "type": "float",
+      "default": 0.7,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": false
+    },
+    {
+      "id": "bR",
+      "label": "ADSR B: release",
+      "section": "b",
+      "type": "float",
+      "default": 0.7283,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "l1w",
+      "label": "LFO 1 shape",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Sine",
+        "Triangle",
+        "Saw",
+        "Square",
+        "Random"
+      ]
+    },
+    {
+      "id": "l1r",
+      "label": "LFO 1 speed",
+      "section": "lfo1",
+      "type": "float",
+      "default": 0.24,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 0.005,
+      "max": 20,
+      "mod": false
+    },
+    {
+      "id": "l1m",
+      "label": "LFO 1 trigger",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Each note",
+        "Free run"
+      ]
+    },
+    {
+      "id": "l1y",
+      "label": "LFO 1 tempo",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Hz",
+        "Sync"
+      ]
+    },
+    {
+      "id": "l1d",
+      "label": "LFO 1 length",
+      "section": "lfo1",
+      "type": "enum",
+      "default": 2,
+      "options": [
+        "4 bars",
+        "2 bars",
+        "1 bar",
+        "1/2",
+        "1/4",
+        "1/8",
+        "1/8 T",
+        "1/16"
+      ]
+    },
+    {
+      "id": "l2w",
+      "label": "LFO 2 shape",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Sine",
+        "Triangle",
+        "Saw",
+        "Square",
+        "Random"
+      ]
+    },
+    {
+      "id": "l2r",
+      "label": "LFO 2 speed",
+      "section": "lfo2",
+      "type": "float",
+      "default": 0.17,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 0.005,
+      "max": 20,
+      "mod": false
+    },
+    {
+      "id": "l2m",
+      "label": "LFO 2 trigger",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Each note",
+        "Free run"
+      ]
+    },
+    {
+      "id": "l2y",
+      "label": "LFO 2 tempo",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Hz",
+        "Sync"
+      ]
+    },
+    {
+      "id": "l2d",
+      "label": "LFO 2 length",
+      "section": "lfo2",
+      "type": "enum",
+      "default": 2,
+      "options": [
+        "4 bars",
+        "2 bars",
+        "1 bar",
+        "1/2",
+        "1/4",
+        "1/8",
+        "1/8 T",
+        "1/16"
+      ]
+    },
+    {
+      "id": "l3w",
+      "label": "LFO 3 shape",
+      "section": "lfo3",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Sine",
+        "Triangle",
+        "Saw",
+        "Square",
+        "Random"
+      ]
+    },
+    {
+      "id": "l3r",
+      "label": "LFO 3 speed",
+      "section": "lfo3",
+      "type": "float",
+      "default": 0.3,
+      "unit": "Hz",
+      "map": "exp",
+      "min": 0.005,
+      "max": 20,
+      "mod": false
+    },
+    {
+      "id": "l3m",
+      "label": "LFO 3 trigger",
+      "section": "lfo3",
+      "type": "enum",
+      "default": 1,
+      "options": [
+        "Each note",
+        "Free run"
+      ]
+    },
+    {
+      "id": "l3y",
+      "label": "LFO 3 tempo",
+      "section": "lfo3",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Hz",
+        "Sync"
+      ]
+    },
+    {
+      "id": "l3d",
+      "label": "LFO 3 length",
+      "section": "lfo3",
+      "type": "enum",
+      "default": 2,
+      "options": [
+        "4 bars",
+        "2 bars",
+        "1 bar",
+        "1/2",
+        "1/4",
+        "1/8",
+        "1/8 T",
+        "1/16"
+      ]
+    },
+    {
+      "id": "mA",
+      "label": "MOD ENV: attack",
+      "section": "modenv",
+      "type": "float",
+      "default": 0.5314,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "mD",
+      "label": "MOD ENV: decay",
+      "section": "modenv",
+      "type": "float",
+      "default": 0.6499,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "mS",
+      "label": "MOD ENV: sustain",
+      "section": "modenv",
+      "type": "float",
+      "default": 0.4,
+      "unit": "%",
+      "map": "lin",
+      "min": 0,
+      "max": 1,
+      "mod": false
+    },
+    {
+      "id": "mR",
+      "label": "MOD ENV: release",
+      "section": "modenv",
+      "type": "float",
+      "default": 0.5906,
+      "unit": "s",
+      "map": "exp",
+      "min": 0.001,
+      "max": 120,
+      "mod": false
+    },
+    {
+      "id": "mm",
+      "label": "MOD ENV trigger",
+      "section": "modenv",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Each note",
+        "Free run"
+      ]
+    },
+    {
+      "id": "my",
+      "label": "MOD ENV tempo",
+      "section": "modenv",
+      "type": "enum",
+      "default": 0,
+      "options": [
+        "Seconds",
+        "Sync"
+      ]
+    }
+  ],
+  "waves": {
+    "A": [
+      "soft 1",
+      "soft 2",
+      "soft 3",
+      "soft 4",
+      "soft 5"
+    ],
+    "B": [
+      "glass 1",
+      "glass 2",
+      "glass 3",
+      "glass 4",
+      "glass 5"
+    ]
+  },
+  "modSources": [
+    {
+      "id": "e1",
+      "label": "ADSR A",
+      "bipolar": false,
+      "noTargets": []
+    },
+    {
+      "id": "e2",
+      "label": "ADSR B",
+      "bipolar": false,
+      "noTargets": []
+    },
+    {
+      "id": "e3",
+      "label": "MOD ENV",
+      "bipolar": false,
+      "noTargets": []
+    },
+    {
+      "id": "l1",
+      "label": "LFO 1",
+      "bipolar": true,
+      "noTargets": []
+    },
+    {
+      "id": "l2",
+      "label": "LFO 2",
+      "bipolar": true,
+      "noTargets": []
+    },
+    {
+      "id": "l3",
+      "label": "LFO 3",
+      "bipolar": true,
+      "noTargets": []
+    }
+  ],
+  "notes": {
+    "values": "Every param is stored normalised 0..1 (enums as their index).",
+    "waves": "The layers of each wavetable, first to last: a name (packages/studio/src/model/waves.ts) or a drawn wave.",
+    "modulation": "Links add depth * source to the normalised value, then clamp to 0..1. On pitch the sum is cubed: small depths are vibrato, full depth two octaves.",
+    "viz": "4 peaks (A L, A R, B L, B R), 3 envelope values, 3 envelope stages (0 attack, 1 decay, 2 hold, 3 release, -1 silent), 3 LFO phases, then the scopes of A, B and C = A + B, 160 points each."
+  }
+}

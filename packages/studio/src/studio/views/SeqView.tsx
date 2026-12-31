@@ -6,11 +6,11 @@
 // instruments, drum patterns to drum machines), or onto "+ Add TRACK" for a new TRACK that plays it.
 // Double-click a cell to open its pattern in the Piano roll (an empty one gets a new pattern); right-click,
 // the ✕ on hover, or Delete empties it. Everything is undoable.
-import { createContext, useContext, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
+import { createContext, useCallback, useContext, useRef, useState, type PointerEvent as RPointerEvent } from 'react';
 import { Fit } from '../Fit';
 import type { Peer } from '../../collab/presence';
 import { deviceEntry } from '../../devices/registry';
-import { askAddInstrument, removeInstrument } from '../AddInstrument';
+import { InstList, removeInstrument } from '../AddInstrument';
 import { Icon } from '../icons';
 import { openView } from '../nav';
 import { BAR, PAD_NOTE, PADS, type SongRow, type TrackInfo } from '../../model/project';
@@ -70,6 +70,9 @@ export function SeqView({ peers }: { peers: Peer[] }) {
   };
   const [drag, setDrag] = useState<Drag | null>(null);
   const justDragged = useRef(false);
+  const [list, setList] = useState<{ at: HTMLElement; swap?: string } | null>(null); // the instruments to add, or to swap one for
+  const closeList = useCallback(() => setList(null), []);
+  const openList = (at: HTMLElement, swap?: string) => setList((l) => (l?.at === at ? null : { at, swap }));
   const start = (e: RPointerEvent, from: string, track: string, pat: string, name: string) => {
     if (e.button !== 0) return;
     const x0 = e.clientX;
@@ -132,7 +135,7 @@ export function SeqView({ peers }: { peers: Peer[] }) {
 
   return (
     <div className="fwm-sq">
-      {tracks.length === 0 && <p className="fwm-empty">No instruments yet: press + Add instrument.</p>}
+      {tracks.length === 0 && <p className="fwm-empty">No instruments yet: press + to add one.</p>}
       <DragCtx.Provider value={{ drag, verdict, start, justDragged }}>
       {/* a small panel shows every TRACK and instrument, smaller, down to a size you can still read; past that it scrolls */}
       <Fit width="content" min={READABLE} max={1.5}>
@@ -140,9 +143,9 @@ export function SeqView({ peers }: { peers: Peer[] }) {
         <div className="fwm-arr">
           <div className="fwm-arow" style={cols}>
             <span />
-            {tracks.map((t) => <InstrumentHead key={t.id} track={t} peers={peers.filter((p) => p.track === t.id)} />)}
-            <button type="button" className="fwm-addi" onClick={() => askAddInstrument(ws.row)} aria-label="Add an instrument to this TRACK"
-              data-tip="Add an instrument" data-tip-more="Pick one in the Device panel: it plays in the selected TRACK"><Icon id="plus" /></button>
+            {tracks.map((t) => <InstrumentHead key={t.id} track={t} peers={peers.filter((p) => p.track === t.id)} onSwap={(at) => openList(at, t.id)} />)}
+            <button type="button" className="fwm-addi" aria-haspopup="dialog" aria-expanded={!!list && !list.swap} onClick={(e) => openList(e.currentTarget)} aria-label="Add an instrument to this TRACK"
+              data-tip="Add an instrument" data-tip-more="It plays in the selected TRACK"><Icon id="plus" /></button>
           </div>
           {rows.map((r, i) => (
             <Row key={r.id} row={r} index={i} tracks={tracks} peers={peers.filter((p) => p.row === r.id)} canDelete={rows.length > 1} />
@@ -154,6 +157,7 @@ export function SeqView({ peers }: { peers: Peer[] }) {
       </div>
       </Fit>
       </DragCtx.Provider>
+      {list && <InstList key={list.swap ?? ''} at={list.at} swap={list.swap} row={ws.row} close={closeList} />}
       {drag && (
         <div className={'fwm-dragghost' + (verdict(drag).ok ? ' is-ok' : '')}
           style={{ left: drag.x + 14, top: drag.y + 10 }} aria-hidden="true">
@@ -165,24 +169,25 @@ export function SeqView({ peers }: { peers: Peer[] }) {
   );
 }
 
-function InstrumentHead({ track: t, peers }: { track: TrackInfo; peers: Peer[] }) {
+/** An instrument's name: click it and the Device panel and the Piano roll show it. An effect can be dropped on it (FxRack). */
+function InstrumentHead({ track: t, peers, onSwap }: { track: TrackInfo; peers: Peer[]; onSwap(at: HTMLElement): void }) {
   const st = useStudio();
   const { project, ws, setWs } = st;
   const go = () => {
-    setWs({ track: t.id });
+    setWs({ track: t.id, fxMaster: null });
     openView('device', true);
   };
   const [renaming, setRenaming] = useState(false);
   const entry = deviceEntry(t.device);
   return (
-    <div className="fwm-ihead">
+    <div className="fwm-ihead" data-owner={t.id}>
       {renaming ? (
         <TrackNameInput track={t.id} name={t.name} autoFocus onDone={() => setRenaming(false)} className="fwm-thumb fwm-ithumb" />
       ) : (
         <button type="button" className={'fwm-thumb fwm-ithumb' + (t.id === ws.track ? ' is-on' : '')} data-device={t.device}
-          onClick={() => setWs({ track: t.id })} onDoubleClick={go}
+          onClick={() => setWs({ track: t.id, fxMaster: null })} onDoubleClick={go}
           onKeyDown={(e) => e.key === 'F2' && (e.preventDefault(), setRenaming(true))}
-          data-tip={t.name === entry?.name ? t.name : `${t.name} (${entry?.name})`} data-tip-more="Click: select · double-click: open it in the Device panel · F2: rename"
+          data-tip={t.name === entry?.name ? t.name : `${t.name} (${entry?.name})`} data-tip-more="Click: show it in the Device panel and the Piano roll · double-click: at full size · F2: rename"
           aria-label={`Select ${t.name}`} aria-pressed={t.id === ws.track}>
           <span className="fwm-ithumb__name">{t.name}</span>
           {peers.map((p) => (
@@ -194,6 +199,7 @@ function InstrumentHead({ track: t, peers }: { track: TrackInfo; peers: Peer[] }
         <button type="button" className="fwm-tb fwm-tb--xs fwm-go" aria-label={`Open ${t.name} in the Device panel`}
           data-tip={`Open ${t.name}`} data-tip-more="In the Device panel, full size · or double-click the name" onClick={go}><Icon id="go" /></button>
         <button type="button" className="fwm-tb fwm-tb--xs" aria-label={`Rename ${t.name}`} data-tip="Rename" data-tip-key="F2" onClick={() => setRenaming(true)}><Icon id="edit" /></button>
+        <button type="button" className="fwm-tb fwm-tb--xs" aria-haspopup="dialog" aria-label={`Swap ${t.name}`} data-tip={`Swap ${t.name} for another instrument`} data-tip-more="Its notes and places in the song stay" onClick={(e) => onSwap(e.currentTarget)}><Icon id="swap" /></button>
         <button type="button" className="fwm-tb fwm-tb--xs" aria-pressed={t.seq.mute} aria-label={`Mute ${t.name}`}
           data-tip={t.seq.mute ? `${t.name} is muted` : `Mute ${t.name}`} data-tip-more="The same Mute as its Mixer strip" onClick={() => project.setSeq(t.id, { mute: !t.seq.mute })}>
           <Icon id={t.seq.mute ? 'mute' : 'sound'} /></button>

@@ -1,7 +1,7 @@
-// The effects of one instrument, or of Master: its own panel (Effects in the panel menu), and below the Mixer when that is
-// maximised. Drawn the way the sound flows: effect ➜ effect ➜ … then a + to add one. Drag a card by its title to move it
-// (or arrow keys on the title), or onto an instrument in the Mixer to give it to that one. × takes it out. Shared like the rest.
-// Whose effects: the selected instrument's, or Master's (its strip in the Mixer, or the instrument icon in the panel's corner).
+// The effects of one instrument, or of Master: its own panel (Effects in the panel menu).
+// Drawn the way the sound flows: effect ➜ effect ➜ … then a + to add one. Drag a card by its title to move it
+// (or arrow keys on the title), or onto an instrument's name in the Song arrangement (or MASTER) to give it to that one. × takes it out. Shared like the rest.
+// Whose effects: the instrument selected in the Song arrangement, or Master's (FxWhose, in the panel's corner).
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { MASTER_SLOT } from '@fwm/engine';
@@ -9,8 +9,8 @@ import type { Peer } from '../../collab/presence';
 import { deviceEntry } from '../../devices/registry';
 import { DRUM_TYPES } from '../../devices/flint/kits';
 import {
-  COMP_CHARACTERS, compCharacter, CP_KNEE, cpAttackS, cpGainDb, cpRatio, DELAY_DIVS, delayToneHz, fmtHz, fmtTime, FX_FOR_MASTER, FX_FOR_TRACK, FX_NAMES, fxDefault, fxKind, LOFI_KEYS, lofiAgeHz, lowpassHz, lowpassQ, MASTER, parseFrom,
-  RELEASE_LENGTHS, reverbSeconds, reverbToneHz, scAmountDb, scAttackS, scReleaseS, scThresholdDb, type FxId, type FxKind, type LofiKey,
+  COMP_CHARACTERS, compCharacter, CP_KNEE, cpAttackS, cpGainDb, cpRatio, DELAY_DIVS, DELAY_STYLES, delayStyle, delayToneHz, fmtHz, fmtTime, FX_FOR_MASTER, FX_FOR_TRACK, FX_NAMES, fxDefault, fxKind, LOFI_KEYS, lofiAgeHz, lowpassHz, lowpassQ, MASTER, parseFrom,
+  RELEASE_LENGTHS, REVERB_STYLES, reverbSeconds, reverbStyle, reverbToneHz, styleKey, WET, scAmountDb, scAttackS, scReleaseS, scThresholdDb, type DelayStyle, type FxId, type FxKind, type LofiKey, type ReverbStyle,
 } from '../../model/fx';
 import { BAR, PAD_NOTE, PADS, type Project } from '../../model/project';
 import { usePrimitives } from '../../theme/Theme';
@@ -22,15 +22,41 @@ import { dipText, gainY, levelY as y, PIC_H as H, PIC_W as W, LivePic } from './
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const LOFI_LABELS: Record<LofiKey, string> = { wow: 'Wow', flutter: 'Flutter', saturation: 'Saturation', age: 'Age', noise: 'Noise', crackle: 'Crackle', mix: 'Mix' };
 const SUB: Record<FxKind, string> = {
-  reverb: "One room for everybody, fed by the strips' Reverb knobs",
-  delay: "Echoes in time, fed by the strips' Delay knobs",
+  reverb: 'A room, a hall, a plate, a spring or a shimmer around the sound',
+  delay: 'Echoes in time with the song',
   lofi: 'Tape and vinyl',
   lowpass: 'Cuts the highs or the lows',
   sidechain: 'Dips each time another sound plays: the pump',
   compressor: 'Turns the loud parts down, so the sound sits closer together',
 };
+/** Master's two are for everybody. */
+const SUB_MASTER: Partial<Record<FxKind, string>> = {
+  reverb: "One for everybody, fed by the Mixer's Reverb knobs",
+  delay: "One for everybody, fed by the Mixer's Delay knobs",
+};
+const REVERB_TIPS: Record<ReverbStyle, string> = {
+  room: 'Close walls: puts the sound in a place', hall: 'Big and slow, moves a little', plate: 'Dense and even, right from the start',
+  spring: 'A spring in a box: every hit goes boing', shimmer: 'A hall whose tail climbs, an octave at a time',
+};
+const DELAY_TIPS: Record<DelayStyle, string> = {
+  digital: 'Clean: every echo like the first', tape: 'Wavers and wears off, like an old tape echo', analog: 'Each echo darker and softer', reverse: 'Plays what you just played backwards',
+};
+const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 export const FX_ICON: Record<FxKind, IconId> = { reverb: 'fxReverb', delay: 'fxDelay', lofi: 'fxLofi', lowpass: 'fxFilter', sidechain: 'fxSidechain', compressor: 'fxCompressor' };
 /** Whose effects are shown: the selected instrument's; Master's once its strip was picked, until another instrument is. */
+/** In the Effects panel's corner: the selected instrument, or Master. */
+export function FxWhose() {
+  const { project, ws, setWs } = useStudio();
+  const cur = ws.track ? project.track(ws.track) : null, owner = fxOwner(ws);
+  return (
+    <div className="fwm-fxwho" role="group" aria-label="Whose effects">
+      {cur && <button type="button" className="fwm-thumb fwm-thumb--icon" data-device={cur.device} data-owner={cur.id} aria-pressed={owner === cur.id} aria-label={`Effects of ${cur.name}`}
+        data-tip={cur.name} data-tip-more="Another instrument: click its name in the Song arrangement" onClick={() => setWs({ fxMaster: null })}>{cur.name}</button>}
+      <button type="button" className="fwm-thumb fwm-thumb--icon fwm-thumb--master" data-owner={MASTER} aria-pressed={owner === MASTER} aria-label="Effects of Master"
+        data-tip="Master" data-tip-more="The effects of the whole mix" onClick={() => setWs({ fxMaster: ws.track })}>Master</button>
+    </div>
+  );
+}
 export const fxOwner = (ws: Workspace) => (!ws.track || ws.fxMaster === ws.track ? MASTER : ws.track);
 export const ownerName = (project: Project, owner: string) => (owner === MASTER ? 'Master' : project.track(owner)?.name ?? '');
 
@@ -96,6 +122,16 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     <P.Knob key={k} label={label} size={size} value={num(k)} defaultValue={Number(fxDefault(k))} format={format}
       onChange={(v) => set(k, v)} presence={who(k)} onGestureStart={() => touch(k)} onGestureEnd={() => touch(null)} />
   );
+  /** An instrument's Reverb or Delay: its dry/wet is the Mixer strip's knob, the very same value (also under other people's hands). */
+  const wet = (kind: FxKind) => {
+    const k = WET[kind]!;
+    const hold = (control: string | null) => presence.set({ touch: control ? { track: owner, control } : null });
+    return (
+      <P.Knob key="mix" label="Mix" value={project.mix(owner)[k]} defaultValue={0} format={pct} onChange={(v) => project.setMix(owner, { [k]: v })}
+        presence={peers.filter((p) => p.touch?.track === owner && p.touch.control === `mix.${k}`).map(toPresence)}
+        onGestureStart={() => hold(`mix.${k}`)} onGestureEnd={() => hold(null)} />
+    );
+  };
   const seg = (label: string, choices: [name: string, on: boolean, pick: () => void, tip?: string][], word = false) => (
     <div className="fwm-fxu__row">
       {word && <span>{label}</span>}
@@ -107,7 +143,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
   const closeMenu = useRef(() => setMenu(null)).current;
   useEffect(closeMenu, [owner, closeMenu]);
 
-  // ---- moving a card: within the chain, or onto a strip of the Mixer ----
+  // ---- moving a card: within the chain, or onto an instrument's name (anything with data-owner) ----
   // The chain can take more than one line: the drop lands before the first card on a line below the pointer, or on its
   // line and to the right of it.
   const dropIndex = (id: FxId, x: number, y: number) => {
@@ -133,7 +169,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     const g = grab.current;
     if (!g || (!g.live && Math.hypot(e.clientX - g.x, e.clientY - g.y) < 6)) return;
     g.live = true;
-    const strip = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.fwm-strip') ?? null;
+    const strip = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-owner]') ?? null;
     const other = strip?.dataset.owner;
     overStrip(strip && other && other !== owner && project.canAddFx(other, fxKind(g.id)) ? strip : null);
     setDrag({ id: g.id, x: e.clientX, y: e.clientY, to: strip ? null : dropIndex(g.id, e.clientX, e.clientY) });
@@ -146,7 +182,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     setDrag(null);
     if (!g?.live || !keep) return;
     if (target) give(g.id, target);
-    else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('.fwm-strip')) project.moveFx(owner, g.id, dropIndex(g.id, e.clientX, e.clientY));
+    else if (!document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-owner]')) project.moveFx(owner, g.id, dropIndex(g.id, e.clientX, e.clientY));
   };
   const show = (o: string) => setWs(o === MASTER ? { fxMaster: ws.track } : { track: o, fxMaster: null });
   const give = (id: FxId, target: string) => project.moveFx(owner, id, project.chain(target).length, target) && show(target);
@@ -216,33 +252,44 @@ export function FxRack({ peers }: { peers: Peer[] }) {
         </>
       );
     }
-    if (kind === 'reverb')
+    if (kind === 'reverb') {
+      const style = reverbStyle(get(id + '.style'));
+      const k = (s: string) => `${id}.${styleKey(style, s)}`;
       return (
         <>
-          <Pic kind="reverb" get={num} />
+          <Pic kind="reverb" style={style} get={(s) => num(k(s.slice(kind.length + 1)))} />
+          {seg('Style', REVERB_STYLES.map((x): [string, boolean, () => void, string] => [cap(x), x === style, () => set(id + '.style', x), `${REVERB_TIPS[x]} (keeps its own settings)`]))}
           <div className="fwm-fxu__knobs">
-            {knob('reverb.size', 'Size', (v) => reverbSeconds(v).toFixed(1) + ' s')}
-            {knob('reverb.predelay', 'Pre-delay', (v) => Math.round(v * 100) + ' ms')}
-            {knob('reverb.tone', 'Tone', (v) => fmtHz(reverbToneHz(v)))}
-            {knob('reverb.return', 'Return', pct)}
+            {knob(k('size'), 'Size', (v) => reverbSeconds(v, style).toFixed(1) + ' s')}
+            {style !== 'shimmer' && knob(k('predelay'), 'Pre-delay', (v) => Math.round(v * 100) + ' ms')}
+            {knob(k('tone'), 'Tone', (v) => fmtHz(reverbToneHz(v)))}
+            {style === 'shimmer' && knob(k('shimmer'), 'Shimmer', pct)}
+            {owner === MASTER ? knob('reverb.return', 'Return', pct) : wet(kind)}
           </div>
         </>
       );
-    if (kind === 'delay')
+    }
+    if (kind === 'delay') {
+      const style = delayStyle(get(id + '.style'));
+      const k = (s: string) => `${id}.${styleKey(style, s)}`;
+      const pp = !!get(id + '.pingpong');
       return (
         <>
-          <Pic kind="delay" get={num} pingpong={!!get('delay.pingpong')} />
+          <Pic kind="delay" style={style} get={(s) => num(s === 'delay.div' ? id + '.div' : k(s.slice(kind.length + 1)))} pingpong={pp} />
+          {seg('Style', DELAY_STYLES.map((x): [string, boolean, () => void, string] => [cap(x), x === style, () => set(id + '.style', x), `${DELAY_TIPS[x]} (keeps its own settings)`]))}
           {seg('Delay time', [
-            ...DELAY_DIVS.map(([label], i): [string, boolean, () => void, string] => [label, num('delay.div') === i, () => set('delay.div', i), `Echo every ${label} note, in time with the song`]),
-            ['Ping-pong', !!get('delay.pingpong'), () => set('delay.pingpong', !get('delay.pingpong')), 'Echoes bounce left and right'],
+            ...DELAY_DIVS.map(([label], i): [string, boolean, () => void, string] => [label, num(id + '.div') === i, () => set(id + '.div', i), `Echo every ${label} note, in time with the song`]),
+            ['Ping-pong', pp, () => set(id + '.pingpong', !pp), 'Echoes bounce left and right'],
           ])}
           <div className="fwm-fxu__knobs">
-            {knob('delay.feedback', 'Feedback', pct)}
-            {knob('delay.tone', 'Tone', (v) => fmtHz(delayToneHz(v)))}
-            {knob('delay.return', 'Return', pct)}
+            {knob(k('feedback'), 'Feedback', pct)}
+            {knob(k('tone'), 'Tone', (v) => fmtHz(delayToneHz(v)))}
+            {style === 'tape' && knob(k('wobble'), 'Wobble', pct)}
+            {owner === MASTER ? knob('delay.return', 'Return', pct) : wet(kind)}
           </div>
         </>
       );
+    }
     if (kind === 'lofi') {
       const style = get(id + '.style') === 'vinyl' ? 'vinyl' : 'tape';
       return (
@@ -289,7 +336,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
       <div key={id} className={cls} data-fx={kind} data-id={id} role="group" aria-label={`${name} (step ${i + 1} of the chain)`}>
         <div className="fwm-fxu__h" tabIndex={0} role="button" aria-label={`Move ${name}`} onPointerDown={down(id)} onPointerMove={moveTo} onPointerUp={drop(true)} onPointerCancel={drop(false)} onKeyDown={arrows(id, i)}>
           <Icon id={FX_ICON[kind]} />
-          <b data-tip={name} data-tip-more={`${SUB[kind]} · drag to move it`}>{name}</b>
+          <b data-tip={name} data-tip-more={`${(owner === MASTER && SUB_MASTER[kind]) || SUB[kind]} · drag to move it`}>{name}</b>
           <button type="button" className="fwm-fxu__on" aria-pressed={on} aria-label={`${name} ${on ? 'on' : 'off'}`}
             data-tip={on ? 'On' : 'Off'} onClick={() => set(id + '.on', !on)}><Icon id="power" /></button>
           <button type="button" className="fwm-fxu__x" aria-label={`Remove ${name}`} data-tip="Remove" onClick={() => project.removeFx(owner, id)}><Icon id="close" /></button>
@@ -311,7 +358,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     if (!menu) return null;
     if (menu.what === 'add')
       return kinds.map((k) => (
-        <button key={k} type="button" aria-label={`Add ${FX_NAMES[k]}`} data-tip={FX_NAMES[k]} data-tip-more={SUB[k]}
+        <button key={k} type="button" aria-label={`Add ${FX_NAMES[k]}`} data-tip={FX_NAMES[k]} data-tip-more={(owner === MASTER && SUB_MASTER[k]) || SUB[k]}
           onClick={pick(() => project.addFx(owner, k, k === 'sidechain' ? { from: kick() } : k === 'compressor' && owner === MASTER ? { character: 'glue' } : {}))}><Icon id={FX_ICON[k]} /><span>{FX_NAMES[k]}</span></button>
       ));
     const tracks = project.tracks();
@@ -357,16 +404,8 @@ export function FxRack({ peers }: { peers: Peer[] }) {
   );
 }
 
-/** An owner's effects as small icons, on its strip in the Mixer. */
-export function FxIcons({ project, owner }: { project: Project; owner: string }) {
-  const c = project.chain(owner);
-  if (!c.length) return <Icon id="vFx" />;
-  return <>{c.map((id) => <i key={id} className={project.fxGet(owner, id + '.on') ? '' : 'is-off'}><Icon id={FX_ICON[fxKind(id)]} /></i>)}</>;
-}
-export const fxNames = (project: Project, owner: string) => project.chain(owner).filter((id) => project.fxGet(owner, id + '.on')).map((id) => FX_NAMES[fxKind(id)]).join(' ➜ ') || 'No effects';
-
 /** A small drawing of what each effect does, from its settings. */
-function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync, knee = 6, live }: { kind: FxKind; get: (k: string) => number; pingpong?: boolean; high?: boolean; hits?: [number, number][]; bpm?: number; sync?: boolean; knee?: number; live?: ReactNode }) { // the box gets W : H below (aspect-ratio), so the drawing is never stretched
+function Pic({ kind, style, get, pingpong, high, hits = [], bpm = 120, sync, knee = 6, live }: { kind: FxKind; style?: string; get: (k: string) => number; pingpong?: boolean; high?: boolean; hits?: [number, number][]; bpm?: number; sync?: boolean; knee?: number; live?: ReactNode }) { // the box gets W : H below (aspect-ratio), so the drawing is never stretched
   let inner = null;
   if (kind === 'sidechain') {
     // one bar: the hits it hears (bars), the threshold (dashes) and how loud the instrument stays (the line)
@@ -414,23 +453,49 @@ function Pic({ kind, get, pingpong, high, hits = [], bpm = 120, sync, knee = 6, 
       </>
     );
   } else if (kind === 'reverb') {
-    const t60 = reverbSeconds(get('reverb.size'));
-    const pre = get('reverb.predelay') * 100;
+    // 6 seconds (short styles less): how the sound dies away, each style in its own way
+    const rv = style as ReverbStyle;
+    const t60 = reverbSeconds(get('reverb.size'), rv);
+    const span = rv === 'room' ? 2500 : rv === 'spring' ? 4500 : 6000;
+    const pre = rv === 'shimmer' ? 30 : get('reverb.predelay') * 100;
+    const fall = (t: number) => Math.exp((-t / 1000) * (6.9 / t60));
+    const rough = (x: number) => Math.abs((Math.sin(x * 12.9898) * 43758.5453) % 1); // steady "noise", no flicker
     let d = `M0 ${H}`;
-    for (let x = 0; x <= W; x += 3) {
-      const t = (x / W) * 6000 - pre;
-      const jitter = 0.6 + 0.4 * Math.abs(Math.sin(x * 12.9898) * 43758.5453 % 1); // steady "noise", no flicker
-      d += ` L${x} ${t < 0 ? H : H - (H - 6) * Math.exp((-t / 1000) * (6.9 / t60)) * jitter}`;
+    for (let x = 0; x <= W; x += rv === 'spring' ? 1.5 : 3) {
+      const t = (x / W) * span - pre;
+      let h = 0.6 + 0.4 * rough(x);
+      if (rv === 'hall') h = (0.8 + 0.2 * rough(x)) * Math.min(1, 0.45 + t / 500);
+      if (rv === 'shimmer') h = (0.5 + 0.2 * rough(x)) * Math.min(1, 0.5 + t / 600);
+      if (rv === 'spring') h = 0.3 + 0.7 * Math.pow(Math.abs(Math.cos((t / 190) * Math.PI)), 3);
+      if (rv === 'room') h = 0.5 + 0.35 * rough(x);
+      d += ` L${x} ${t < 0 ? H : H - (H - 6) * fall(t) * h}`;
     }
-    inner = <path className="fwm-fxpic__fill" d={`${d} L${W} ${H}Z`} />;
+    const at = (ms: number) => ((ms + pre) / span) * W;
+    inner = (
+      <>
+        <path className="fwm-fxpic__fill" d={`${d} L${W} ${H}Z`} />
+        {rv === 'room' && [0, 60, 130, 220].map((ms, i) => <rect key={ms} className="fwm-fxpic__fill" x={at(ms)} y={8 + i * 16} width={2.5} height={H - 8 - i * 16} />)}
+        {rv === 'shimmer' && Array.from({ length: 16 }, (_, i) => {
+          const t = 350 + i * 340, a = fall(t) * (0.25 + 0.75 * get('reverb.shimmer'));
+          return <circle key={i} className="fwm-fxpic__fill" cx={at(t)} cy={H * 0.62 - i * 4.6 - rough(i + 1) * 12} r={1.5 + 6 * a} />;
+        })}
+      </>
+    );
   } else if (kind === 'delay') {
     const beats = DELAY_DIVS[get('delay.div')]?.[1] ?? 0.75;
     const fb = get('delay.feedback') * 0.92;
     const bars = [];
     for (let k = 0, a = 1; k < 14 && a > 0.03; k++, a *= fb) {
-      const x = 8 + k * beats * 40;
+      const x = 8 + k * beats * 40, h = a * (H - 10);
       if (x > W - 6) break;
-      bars.push(<rect key={k} className="fwm-fxpic__fill" x={x} y={H - 4 - a * (H - 10) + (pingpong ? (k % 2 ? 2 : -2) : 0)} width={6} height={a * (H - 10)} rx={2} />);
+      const y = H - 4 - h + (pingpong ? (k % 2 ? 2 : -2) : 0);
+      if (style === 'reverse' && k) {
+        const w = Math.min(30, beats * 34); // comes up out of nothing and stops
+        bars.push(<path key={k} className="fwm-fxpic__fill" d={`M${x - w + 6} ${y + h}Q${x} ${y + h} ${x + 6} ${y}V${y + h}Z`} />);
+      } else if (style === 'tape' && k) {
+        const lean = get('delay.wobble') * (k % 2 ? 9 : -7); // the pitch wavers: each echo leans its own way
+        bars.push(<path key={k} className="fwm-fxpic__fill" d={`M${x} ${y + h}Q${x + lean} ${y + h / 2} ${x} ${y}h6Q${x + 6 + lean} ${y + h / 2} ${x + 6} ${y + h}Z`} />);
+      } else bars.push(<rect key={k} className="fwm-fxpic__fill" x={x} y={y} width={6} height={h} rx={style === 'digital' ? 0 : 2 + Math.min(1, k)} opacity={style === 'analog' ? Math.max(0.35, 1 - k * 0.12) : 1} />);
     }
     inner = <>{bars}</>;
   } else if (kind === 'lofi') {

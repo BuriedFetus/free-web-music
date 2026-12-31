@@ -17,6 +17,8 @@ export { Snap } from './devices/snap/Snap';
 export { SNAP_PRESETS } from './devices/snap/presets';
 export { Vitriol } from './devices/vitriol/Vitriol';
 export { VITRIOL_PRESETS } from './devices/vitriol/presets';
+export { Agate } from './devices/agate/Agate';
+export { AGATE_PRESETS } from './devices/agate/presets';
 export { Shell, ShellPresetIcon, ShellSends, type ShellProps, type ShellPreset } from './devices/Shell'; // the instrument shell (docs/INSTRUMENT-CONTRACT.md)
 export { TapeStore, browserTapeStorage, demoTape, makeTape, type Tape, type TapeStorage } from './model/sampleStore';
 export { chordsOfKey, CHORD_TYPES, TUNING as GARNET_TUNING, type Chord, type ChordType } from './devices/garnet/music';

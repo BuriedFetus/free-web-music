@@ -3,7 +3,7 @@
 **This file says only what is true now. Keep it under about 100 lines:** when something is finished, move its notes to
 [HISTORY.md](HISTORY.md) and rewrite this page, don't stack a new section on top.
 
-## Now (2026-12-29)
+## Now (2026-12-30)
 Roadmap ([PLAN.md](PLAN.md)): steps 1 and 2 are done, **step 3 (new instruments built against the contract, #33)** is
 under way. `main` has everything up to PR #50, and no pull request is open:
 - **VA_BEER** (#42), the first instrument of step 3: `docs/VABEER.md`.
@@ -30,23 +30,37 @@ under way. `main` has everything up to PR #50, and no pull request is open:
 - Branch `compressor`, on top of it: the Compressor. Volume match: within 3 dB of the plain sound on seven instruments, with each
   character's starting settings.
 - Cost on the Raspberry Pi, of the time budget (native; the browser is about twice that): Sidechain 0.05 %, Filter 0.4 %, Compressor 0.6 %,
-  Lo-fi 0.8 %.
+  Lo-fi 0.8 %, Reverb 1.0 % (Plate) to 1.6 % (Shimmer), Delay 0.3 % (Tape 0.6 %).
+- Branch `wavetable`: **Reverb and Delay on every instrument**, in five and four styles; the Mixer's Reverb / Delay knob is their dry/wet.
+  Old songs keep their sound (Plate and Analog). Also fixed: an echo longer than a second could be forgotten in a quiet song.
+
+**Agate** (branch `wavetable`, on top of `compressor`; not pushed): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
+waves are a new shared part of the core (`model/waves.ts`). Same branch: the **clipper and limiter** on the Mixer's Master strip,
+and Agate's face on a CRT (`primitives/tube.ts`; full size draws 30 pictures a second on the Raspberry Pi, 57 without the tube).
+The Mixer shows no effects any more (no icons on the strips, no chain under it at full size): they live in the Effects panel only.
+
+**Fixed panels** (same branch): Song arrangement, Device and Piano roll never change place; the bottom right panel shows Library, Mixer, Effects or
+Scope, one at a time. Add (+) and swap (⇄) are in the Song arrangement now, not beside the 👁.
 
 ## Next
 1. Effects: sound research, then EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
 2. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
-3. A review round for the controls that never had one: swap (⇄) and select (⬚) from #44.
+3. A review round for the controls that never had one: select (⬚) from #44, swap (⇄) in its new place.
 
 ## Waiting on the maintainer
+- **Reverb and Delay:** a listen to the nine styles.
+- **Agate:** a listen in the studio, a look at the CRT, and at the Master strip's clipper and limiter.
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
-- **Sound:** where the glue and low-end switches go (Mixer master strip or ☰); preset levels.
+- **Sound:** where the low-end switch goes (the clipper and limiter are on the Master strip now); preset levels.
 - **Listening:** Quartz; Geode's new grains and room (#47), once there are speakers or headphones.
 - **Geode:** rings for Mica's voice only, with grains on the memory wall and as sparks (proposed); ideas for the other pop-ups.
 - **Manual:** should its pictures be framed like the studio's panels?
 - **Touch screens:** full size is Tab or a double-click. Is that enough?
 
 ## Known problems
+- `design/check-skin.sh agate` fails on the flat style ("screenshot failed"), cause not looked into: Agate is unseen in flat and brand.
+- Agate's smallest words are hard to read in a small panel.
 - `?e2e=arrange` has two old drag failures. Garnet's strum timing check fails in about 1 headless run of 3.
 - Shared Play measures 5–11 ms apart in about 1 run of 3 on the Raspberry Pi (limit 5 ms). Two real machines over Wi-Fi
   have not been measured.

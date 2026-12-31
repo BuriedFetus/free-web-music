@@ -29,6 +29,9 @@ import { SNAP_PRESETS } from './snap/presets';
 import vitriolManifest from '@fwm/engine/devices/vitriol.json';
 import { Vitriol } from './vitriol/Vitriol';
 import { VITRIOL_PRESETS } from './vitriol/presets';
+import agateManifest from '@fwm/engine/devices/agate.json';
+import { Agate } from './agate/Agate';
+import { AGATE_PRESETS } from './agate/presets';
 
 export interface DeviceEntry {
   id: string;
@@ -99,6 +102,11 @@ export const LIBRARY: DeviceEntry[] = [
     id: 'vitriol', name: 'Vitriol', kind: 'Acid lines from a night laboratory', category: 'Synths', roll: { low: 24, high: 72 }, rootNote: 36,
     available: true, manifest: vitriolManifest as unknown as DeviceManifest, Component: Vitriol, presets: VITRIOL_PRESETS, showsPattern: true,
     shape: { width: FACE_WIDTH, starMin: 550 }, // the laboratory, 16:9 as SNAP's greenhouse; its tubes are the pattern's notes
+  },
+  {
+    id: 'agate', name: 'Agate', kind: 'Wavetable synth: draw your waves', category: 'Synths', roll: { low: 24, high: 96 }, rootNote: 60,
+    available: true, manifest: agateManifest as unknown as DeviceManifest, Component: Agate, presets: AGATE_PRESETS,
+    shape: { width: FACE_WIDTH, starMin: 550 }, // one 16:9 screen, as the drawn faces before it
   },
   {
     id: 'flint', name: 'Flint', kind: 'Drum machine', category: 'Drums', roll: { low: 36, high: 43 }, rootNote: 36, layout: 'pads',
