@@ -3,9 +3,9 @@
 **This file says only what is true now. Keep it under about 100 lines:** when something is finished, move its notes to
 [HISTORY.md](HISTORY.md) and rewrite this page, don't stack a new section on top.
 
-## Now (2026-12-30)
+## Now (2026-12-31)
 Roadmap ([PLAN.md](PLAN.md)): steps 1 and 2 are done, **step 3 (new instruments built against the contract, #33)** is
-under way. `main` has everything up to PR #50, and no pull request is open:
+under way. `main` has everything up to PR #53, and no pull request is open:
 - **VA_BEER** (#42), the first instrument of step 3: `docs/VABEER.md`.
 - **Flint and the Piano roll** (#41, #43, #44): Piano roll settings behind ⚙, drum grid tools, select / copy / paste,
   swap an instrument for another, EQ / Filter / Crunch / Bit per Flint pad.
@@ -24,23 +24,25 @@ under way. `main` has everything up to PR #50, and no pull request is open:
   `docs/VITRIOL.md`. SNAP and Vitriol share pens (`primitives/pens.ts`), pop-up place (`useBeside.ts`) and LFO (`dsp/song_lfo.rs`).
 - **Trigger and Tempo** (#50): every envelope and LFO asks the same two questions in the same words (UI rule 10).
 
-**In progress: effects** (`PLAN.md` → Effects & routing, `FEATURES.md`). Neither is judged by ear yet.
-- #51 (draft, branch `effects`): a chain on every instrument, Sidechain as an effect with a live picture, Filter with high-pass, the new
+**Effects** (`PLAN.md` → Effects & routing, `FEATURES.md`). Merged without a listen: not judged by ear yet.
+- #51: a chain on every instrument, Sidechain as an effect with a live picture, Filter with high-pass, the new
   Effects panel; old Duck songs convert.
-- Branch `compressor`, on top of it: the Compressor. Volume match: within 3 dB of the plain sound on seven instruments, with each
+- #52: the Compressor. Volume match: within 3 dB of the plain sound on seven instruments, with each
   character's starting settings.
 - Cost on the Raspberry Pi, of the time budget (native; the browser is about twice that): Sidechain 0.05 %, Filter 0.4 %, Compressor 0.6 %,
   Lo-fi 0.8 %, Reverb 1.0 % (Plate) to 1.6 % (Shimmer), Delay 0.3 % (Tape 0.6 %).
-- Branch `wavetable`: **Reverb and Delay on every instrument**, in five and four styles; the Mixer's Reverb / Delay knob is their dry/wet.
+- #53: **Reverb and Delay on every instrument**, in five and four styles; the Mixer's Reverb / Delay knob is their dry/wet.
   Old songs keep their sound (Plate and Analog). Also fixed: an echo longer than a second could be forgotten in a quiet song.
 
-**Agate** (branch `wavetable`, on top of `compressor`; not pushed): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
-waves are a new shared part of the core (`model/waves.ts`). Same branch: the **clipper and limiter** on the Mixer's Master strip,
+**Agate** (#53): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
+waves are a new shared part of the core (`model/waves.ts`). Same pull request: the **clipper and limiter** on the Mixer's Master strip,
 and Agate's face on a CRT (`primitives/tube.ts`; full size draws 30 pictures a second on the Raspberry Pi, 57 without the tube).
 The Mixer shows no effects any more (no icons on the strips, no chain under it at full size): they live in the Effects panel only.
 
-**Fixed panels** (same branch): Song arrangement, Device and Piano roll never change place; the bottom right panel shows Library, Mixer, Effects or
+**Fixed panels** (#53): Song arrangement, Device and Piano roll never change place; the bottom right panel shows Library, Mixer, Effects or
 Scope, one at a time. Add (+) and swap (⇄) are in the Song arrangement now, not beside the 👁.
+
+**Piano roll** (#53): scrolls from C0 to C9 on every instrument. The `roll` range in `devices/registry.ts` is no longer used.
 
 ## Next
 1. Effects: sound research, then EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
@@ -48,7 +50,7 @@ Scope, one at a time. Add (+) and swap (⇄) are in the Song arrangement now, no
 3. A review round for the controls that never had one: select (⬚) from #44, swap (⇄) in its new place.
 
 ## Waiting on the maintainer
-- **Reverb and Delay:** a listen to the nine styles.
+- **Effects:** a listen to the Sidechain's pump, the Compressor, and the nine Reverb and Delay styles.
 - **Agate:** a listen in the studio, a look at the CRT, and at the Master strip's clipper and limiter.
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
@@ -68,6 +70,8 @@ Scope, one at a time. Add (+) and swap (⇄) are in the Song arrangement now, no
 - The engine's CPU budget test can fail when every engine test runs at once; run it alone before believing it.
 - `?e2e=check` at 1920×1080 sometimes reports a "ResizeObserver loop" page error at the top bar, once with nothing else running; a
   second run passed. Cause not found.
+- `?e2e=check` at 1920×1080 once measured Opal at 58 % of its panel; the repeat run passed. Perhaps caught while the panel zooms open.
+- At the far ends of the Piano roll Garnet can't reach the notes below about F♯0 and Agate is very quiet near C9: left as is, on purpose.
 - The checker's planted self-test depends on the last instrument in the registry.
 - The Library manual's cards nest a button in a button (React warns in dev).
 - The published design kit artifacts are older than the skins.
