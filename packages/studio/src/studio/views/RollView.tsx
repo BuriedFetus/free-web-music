@@ -21,6 +21,7 @@ import { usePop } from '../usePop';
 // Zoom sets how many keys fit in the roll's height: 100% = 2 octaves, 150% ≈ 1⅓ (the default), 300% = 8 keys.
 // The rest scroll. Rows are never thinner than RH_MIN × zoom, even in a small panel.
 const RH_MIN = 14;
+const LOW = 12, HIGH = 120; // C0 to C9 on every instrument: scroll for the rest
 const VIEW_ROWS = 24; // rows in view at 100%
 const KEYW0 = 84; // key column width: a real little keyboard, a name on every key
 const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
@@ -140,8 +141,8 @@ export function RollView({ peers }: { peers: Peer[] }) {
     const k = project.key;
     const fold = ws.fold && k.scale !== 'chromatic';
     let row = 0;
-    for (let m = entry.roll.high; m > centre; m--) if (!fold || inKey(m, k)) row++;
-    const rh = rowH(prw.clientHeight, entry.roll.high - entry.roll.low + 1, zoom);
+    for (let m = HIGH; m > centre; m--) if (!fold || inKey(m, k)) row++;
+    const rh = rowH(prw.clientHeight, HIGH - LOW + 1, zoom);
     prw.scrollTop = row * rh - prw.clientHeight / 2;
   }, [prw, t?.id, pat, ws.fold, fitH > 0, zoom]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -266,11 +267,10 @@ export function RollView({ peers }: { peers: Peer[] }) {
     );
   // The playhead shows only when this pattern is the one playing now.
   const step = playRow && project.cell(playRow, t.id) === pat ? slotStep : -1;
-  const { low, high } = entry.roll;
   const key = project.key;
   const folded = keyed && ws.fold;
   // Rows top to bottom. Folded: only the pitches in the song key.
-  const pitches = Array.from({ length: high - low + 1 }, (_, r) => high - r).filter((m) => !folded || inKey(m, key));
+  const pitches = Array.from({ length: HIGH - LOW + 1 }, (_, r) => HIGH - r).filter((m) => !folded || inKey(m, key));
   const rows = pitches.length;
   const rowOf = (m: number) => pitches.indexOf(m);
   const RH = rowH(fitH, rows, zoom);
@@ -278,7 +278,7 @@ export function RollView({ peers }: { peers: Peer[] }) {
   // What you can see and so select: not the notes past the pattern's end, nor those folded away.
   const seen = notes.filter(([, n]) => n.s < L && rowOf(n.m) >= 0);
   const chosen = seen.filter(([k]) => picked.includes(k));
-  const hidden = folded ? notes.filter(([, n]) => n.m >= low && n.m <= high && !inKey(n.m, key)).length : 0;
+  const hidden = folded ? notes.filter(([, n]) => n.m >= LOW && n.m <= HIGH && !inKey(n.m, key)).length : 0;
   // Only the lanes that hold something are shown (plus the one just picked in + Automate)
   const autoLanes = auto.lanes;
   const peerNote = (id: string) => peers.find((p) => p.touch?.track === t.id && p.touch.control === 'note:' + id);
