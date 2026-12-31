@@ -1,5 +1,5 @@
 // Two people, two Y.Docs, synced both ways: concurrent edits merge, and undo only undoes your own work.
-import { engineAdded } from '../src/model/fx';
+import { engineAdded, eqGain, SWEEP_LENGTHS, type FxKind } from '../src/model/fx';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import manifestJson from '@fwm/engine/devices/basalt.json';
@@ -678,6 +678,35 @@ describe('effects on an instrument', () => {
     expect(mira.fxGet(bass, c + '.character')).toBe('punch');
     expect(you.moveFx(bass, c, 0, 'master')).toBe(true);
     expect(mira.fxGet('master', mira.chain('master')[0] + '.punch.ratio')).toBe(1);
+  });
+  it('Distortion, Chorus and Phaser: every style keeps its settings, and Speed can follow the tempo', () => {
+    const { you, mira, bass } = song();
+    const real = (kind: FxKind, id: string, bpm = 120) => engineAdded(kind, (k) => mira.fxGet(bass, `${id}.${k}`), bpm, () => -1);
+    const d = you.addFx(bass, 'distortion')!, c = you.addFx(bass, 'chorus')!, f = you.addFx(bass, 'phaser', { style: 'deep' })!;
+    expect(real('distortion', d)).toMatchObject({ on: 1, style: 0, drive: 0.45, mix: 1 });
+    you.fxSet(bass, d + '.warm.drive', 0.9);
+    you.fxSet(bass, d + '.style', 'fold');
+    expect(real('distortion', d)).toMatchObject({ style: 3, drive: 0.65 });
+    you.fxSet(bass, d + '.style', 'nonsense');
+    expect(real('distortion', d)).toMatchObject({ style: 0, drive: 0.9 });
+    expect(real('chorus', c).rate).toBeCloseTo(0.5, 5);
+    you.fxSet(bass, c + '.sync', true);
+    you.fxSet(bass, c + '.length', SWEEP_LENGTHS.findIndex(([name]) => name === '1 bar'));
+    expect(real('chorus', c, 120).rate).toBeCloseTo(0.5, 6); // 4 beats at 120 = 2 s
+    expect(real('chorus', c, 60).rate).toBeCloseTo(0.25, 6);
+    expect(real('phaser', f)).toMatchObject({ style: 1, feedback: 0.6 });
+    expect(you.moveFx(bass, f, 0, 'master')).toBe(true);
+    expect(mira.fxGet('master', mira.chain('master')[0] + '.style')).toBe('deep');
+  });
+  it('EQ: flat to start with, and its picture is the engine\'s own curve', () => {
+    const { you, mira, bass } = song();
+    const id = you.addFx(bass, 'eq')!;
+    const e = engineAdded('eq', (k) => mira.fxGet(bass, `${id}.${k}`), 120, () => -1);
+    expect([e.low, e.mid, e.high]).toEqual([0, 0, 0]);
+    expect([e.lowHz, e.midHz, e.highHz].map(Math.round)).toEqual([110, 900, 6000]);
+    // measured in the engine (packages/engine/tests/colour.rs, eq_does_what_its_points_say)
+    const at = (hz: number) => eqGain('low', 100, 9, hz) + eqGain('mid', 1000, -8, hz) + eqGain('high', 8000, 6, hz);
+    for (const [hz, db] of [[25, 8.957], [1000, -7.998], [300, -0.475], [18000, 5.974]]) expect(at(hz)).toBeCloseTo(db, 1);
   });
   it('the master\'s clipper and limiter are shared, saved, and can never be set over -1 dB', () => {
     const [a, b] = pair();

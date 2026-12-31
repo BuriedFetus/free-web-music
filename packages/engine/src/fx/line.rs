@@ -154,6 +154,16 @@ impl Line {
         let b = self.read(i + 1);
         a + (b - a) * f
     }
+    /// Fractional delay through four samples: a moving delay keeps its highs.
+    #[inline(always)]
+    pub fn read_smooth(&self, d: f32) -> f32 {
+        let d = d.clamp(2.0, (self.buf.len() - 3) as f32);
+        let i = d as usize;
+        let f = d - i as f32;
+        let (a, b, c, e) = (self.read(i - 1), self.read(i), self.read(i + 1), self.read(i + 2));
+        let (p, q) = (0.5 * (c - a), a - 2.5 * b + 2.0 * c - 0.5 * e);
+        b + f * (p + f * (q + f * (0.5 * (e - a) + 1.5 * (b - c))))
+    }
     pub fn clear(&mut self) {
         self.buf.fill(0.0);
     }

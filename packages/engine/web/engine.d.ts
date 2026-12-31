@@ -155,11 +155,14 @@ export type FxParam =
   | 'delay.on' | 'delay.time' | 'delay.feedback' | 'delay.tone' | 'delay.pingpong' | 'delay.return' | 'delay.style' | 'delay.wobble'
   | 'lofi.on' | 'lofi.wow' | 'lofi.flutter' | 'lofi.saturation' | 'lofi.age' | 'lofi.noise' | 'lofi.crackle' | 'lofi.mix' | 'lofi.vinyl'
   | 'lowpass.on' | 'lowpass.cutoff' | 'lowpass.resonance' | 'lowpass.high';
-export type AddedKind = 'sidechain' | 'lowpass' | 'lofi' | 'compressor' | 'reverb' | 'delay';
+export type AddedKind = 'sidechain' | 'lowpass' | 'lofi' | 'compressor' | 'reverb' | 'delay' | 'eq' | 'distortion' | 'chorus' | 'phaser';
 export const ADDED_KINDS: Record<AddedKind, number>;
 export const ADDED_PARAMS: Record<AddedKind, Record<string, number>>;
 export const REVERB_STYLES: ('plate' | 'room' | 'hall' | 'spring' | 'shimmer')[];
 export const DELAY_STYLES: ('analog' | 'digital' | 'tape' | 'reverse')[];
+export const DISTORTION_STYLES: ('warm' | 'fuzz' | 'hard' | 'fold')[];
+export const CHORUS_STYLES: ('vintage' | 'wide' | 'drift')[];
+export const PHASER_STYLES: ('soft' | 'deep' | 'lush')[];
 export const FX_IDS: Record<FxId, number>;
 export const FX_PARAMS: Record<FxParam, number>;
 export const MIX: Record<'level' | 'pan' | 'mute' | 'sendA' | 'sendB', number>;

@@ -11,12 +11,14 @@ import { DRUM_TYPES } from '../../devices/flint/kits';
 import {
   COMP_CHARACTERS, compCharacter, CP_KNEE, cpAttackS, cpGainDb, cpRatio, DELAY_DIVS, DELAY_STYLES, delayStyle, delayToneHz, fmtHz, fmtTime, FX_FOR_MASTER, FX_FOR_TRACK, FX_NAMES, fxDefault, fxKind, LOFI_KEYS, lofiAgeHz, lowpassHz, lowpassQ, MASTER, parseFrom,
   RELEASE_LENGTHS, REVERB_STYLES, reverbSeconds, reverbStyle, reverbToneHz, styleKey, WET, scAmountDb, scAttackS, scReleaseS, scThresholdDb, type DelayStyle, type FxId, type FxKind, type LofiKey, type ReverbStyle,
+  distCurve, distToneHz, fxRateHz, isStyled, STYLED, styledStyle, SWEEP_LENGTHS, type EqBand, type StyledKind,
 } from '../../model/fx';
 import { BAR, PAD_NOTE, PADS, type Project } from '../../model/project';
 import { usePrimitives } from '../../theme/Theme';
 import { useStudio, type Workspace } from '../context';
 import { Icon, type IconId } from '../icons';
 import { toPresence } from './common';
+import { EqPic } from './EqPic';
 import { dipText, gainY, levelY as y, PIC_H as H, PIC_W as W, LivePic } from './LivePic';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -28,6 +30,10 @@ const SUB: Record<FxKind, string> = {
   lowpass: 'Cuts the highs or the lows',
   sidechain: 'Dips each time another sound plays: the pump',
   compressor: 'Turns the loud parts down, so the sound sits closer together',
+  eq: 'Lows, mids and highs, up or down',
+  distortion: 'Dirt, from warm to metallic',
+  chorus: 'Wider and softly out of tune',
+  phaser: 'Moving notches: a slow swirl',
 };
 /** Master's two are for everybody. */
 const SUB_MASTER: Partial<Record<FxKind, string>> = {
@@ -41,8 +47,13 @@ const REVERB_TIPS: Record<ReverbStyle, string> = {
 const DELAY_TIPS: Record<DelayStyle, string> = {
   digital: 'Clean: every echo like the first', tape: 'Wavers and wears off, like an old tape echo', analog: 'Each echo darker and softer', reverse: 'Plays what you just played backwards',
 };
+const STYLED_TIPS: Record<StyledKind, Record<string, string>> = {
+  distortion: { warm: 'Soft and round, keeps the lows: bass, keys', fuzz: 'Thick, holds every note, mids dipped', hard: 'Cut off flat: drums, acid', fold: 'Folds back on itself: metallic' },
+  chorus: { vintage: 'Slow and warm, left against right', wide: 'Big, without a wobble; the lows stay in the middle', drift: 'Wanders like an old tape, never twice the same' },
+  phaser: { soft: 'A gentle swirl', deep: 'Sweeps far and sings: vocal', lush: 'Twice the notches, moving across left and right' },
+};
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-export const FX_ICON: Record<FxKind, IconId> = { reverb: 'fxReverb', delay: 'fxDelay', lofi: 'fxLofi', lowpass: 'fxFilter', sidechain: 'fxSidechain', compressor: 'fxCompressor' };
+export const FX_ICON: Record<FxKind, IconId> = { reverb: 'fxReverb', delay: 'fxDelay', lofi: 'fxLofi', lowpass: 'fxFilter', sidechain: 'fxSidechain', compressor: 'fxCompressor', eq: 'fxEq', distortion: 'fxDistortion', chorus: 'fxChorus', phaser: 'fxPhaser' };
 /** Whose effects are shown: the selected instrument's; Master's once its strip was picked, until another instrument is. */
 /** In the Effects panel's corner: the selected instrument, or Master. */
 export function FxWhose() {
@@ -122,6 +133,14 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     <P.Knob key={k} label={label} size={size} value={num(k)} defaultValue={Number(fxDefault(k))} format={format}
       onChange={(v) => set(k, v)} presence={who(k)} onGestureStart={() => touch(k)} onGestureEnd={() => touch(null)} />
   );
+  /** A knob that steps through note lengths (a synced time). */
+  const steps = (k: string, label: string, list: [string, number][]) => {
+    const last = list.length - 1;
+    return (
+      <P.Knob key={k} label={label} value={num(k) / last} defaultValue={Number(fxDefault(k)) / last} format={(v) => list[Math.round(v * last)][0]}
+        onChange={(v) => set(k, Math.round(v * last))} presence={who(k)} onGestureStart={() => touch(k)} onGestureEnd={() => touch(null)} />
+    );
+  };
   /** An instrument's Reverb or Delay: its dry/wet is the Mixer strip's knob, the very same value (also under other people's hands). */
   const wet = (kind: FxKind) => {
     const k = WET[kind]!;
@@ -206,8 +225,6 @@ export function FxRack({ peers }: { peers: Peer[] }) {
     const kind = fxKind(id);
     if (kind === 'sidechain') {
       const sync = !!get(id + '.sync');
-      const len = num(id + '.length');
-      const k = `${id}.length`, last = RELEASE_LENGTHS.length - 1;
       return (
         <>
           <div className="fwm-fxu__route">
@@ -224,10 +241,7 @@ export function FxRack({ peers }: { peers: Peer[] }) {
             {knob(id + '.threshold', 'Threshold', (v) => `${Math.round(scThresholdDb(v))} dB`)}
             {knob(id + '.amount', 'Amount', (v) => `${Math.round(scAmountDb(v))} dB`)}
             {knob(id + '.attack', 'Attack', (v) => fmtTime(scAttackS(v)))}
-            {sync ? (
-              <P.Knob key={k} label="Release" value={len / last} defaultValue={Number(fxDefault(k)) / last} format={(v) => RELEASE_LENGTHS[Math.round(v * last)][0]}
-                onChange={(v) => set(k, Math.round(v * last))} presence={who(k)} onGestureStart={() => touch(k)} onGestureEnd={() => touch(null)} />
-            ) : knob(id + '.release', 'Release', (v) => fmtTime(scReleaseS(v)))}
+            {sync ? steps(id + '.length', 'Release', RELEASE_LENGTHS) : knob(id + '.release', 'Release', (v) => fmtTime(scReleaseS(v)))}
           </div>
         </>
       );
@@ -248,6 +262,35 @@ export function FxRack({ peers }: { peers: Peer[] }) {
             {knob(k('release'), 'Release', (v) => fmtTime(scReleaseS(v)))}
             {knob(k('mix'), 'Mix', pct)}
             {knob(k('gain'), 'Gain', (v) => `${cpGainDb(v) > 0.05 ? '+' : ''}${cpGainDb(v).toFixed(1)} dB`)}
+          </div>
+        </>
+      );
+    }
+    if (kind === 'eq') {
+      const k = (b: string) => `${id}.${b}`;
+      return (
+        <EqPic get={(b) => num(k(b))} who={(b) => peers.find((p) => p.touch?.track === 'fx' && p.touch.control === at(k(b)))?.user.color}
+          set={(b, place, gain) => project.transact(() => { set(k(b + 'Hz'), place); set(k(b), gain); })}
+          begin={(b: EqBand) => { project.undoManager.stopCapturing(); touch(k(b)); }} end={() => touch(null)} />
+      );
+    }
+    if (isStyled(kind)) {
+      const style = styledStyle(kind, get(id + '.style'));
+      const k = (s: string) => `${id}.${style}.${s}`;
+      const sync = !!get(id + '.sync'), moves = kind !== 'distortion';
+      const beats = SWEEP_LENGTHS[num(id + '.length')]?.[1] ?? 4;
+      return (
+        <>
+          <Pic kind={kind} style={style} get={(s) => (s === 'hz' ? (sync ? project.bpm / 60 / beats : fxRateHz(num(k('rate')))) : num(k(s)))} />
+          {seg('Style', (STYLED[kind] as readonly string[]).map((x): [string, boolean, () => void, string] => [cap(x), x === style, () => set(id + '.style', x), `${STYLED_TIPS[kind][x]} (keeps its own settings)`]))}
+          {moves && seg('Tempo', [['Hz', !sync, () => set(id + '.sync', false)], ['Sync', sync, () => set(id + '.sync', true)]], true)}
+          <div className="fwm-fxu__knobs">
+            {kind === 'distortion' && knob(k('drive'), 'Drive', pct)}
+            {kind === 'distortion' && knob(k('tone'), 'Tone', (v) => fmtHz(distToneHz(v)))}
+            {moves && (sync ? steps(id + '.length', 'Speed', SWEEP_LENGTHS) : knob(k('rate'), 'Speed', (v) => `${fxRateHz(v).toFixed(fxRateHz(v) < 1 ? 2 : 1)} Hz`))}
+            {moves && knob(k('depth'), 'Depth', pct)}
+            {kind === 'phaser' && knob(k('feedback'), 'Feedback', pct)}
+            {knob(k('mix'), 'Mix', pct)}
           </div>
         </>
       );
@@ -498,6 +541,44 @@ function Pic({ kind, style, get, pingpong, high, hits = [], bpm = 120, sync, kne
       } else bars.push(<rect key={k} className="fwm-fxpic__fill" x={x} y={y} width={6} height={h} rx={style === 'digital' ? 0 : 2 + Math.min(1, k)} opacity={style === 'analog' ? Math.max(0.35, 1 - k * 0.12) : 1} />);
     }
     inner = <>{bars}</>;
+  } else if (kind === 'distortion') {
+    // a plain wave (dashes) and what comes out of the bend
+    const drive = get('drive'), out = (x: number) => distCurve(style!, drive, 0.25 * Math.sin((x / W) * Math.PI * 4));
+    let top = 0, d = '', plain = '';
+    for (let x = 0; x <= W; x++) top = Math.max(top, Math.abs(out(x)));
+    for (let x = 0; x <= W; x += style === 'fold' ? 0.5 : 1) {
+      d += `${x ? 'L' : 'M'}${x} ${(H / 2 - (out(x) / top) * (H / 2 - 9)).toFixed(1)}`;
+      plain += `${x ? 'L' : 'M'}${x} ${(H / 2 - Math.sin((x / W) * Math.PI * 4) * (H / 2 - 9)).toFixed(1)}`;
+    }
+    inner = <><path className="fwm-fxpic__dash" d={plain} /><path className="fwm-fxpic__line" d={d} /></>;
+  } else if (kind === 'chorus') {
+    // 6 seconds: the sound (dashes) and how far behind it each copy runs
+    const hz = get('hz'), deep = get('depth') * Math.min(1, 1.2 / hz);
+    const tri = (p: number) => 1 - 4 * Math.abs(p - Math.floor(p) - 0.5);
+    const wander = (t: number, k: number) => (Math.sin(6.28 * (t * 0.71 + 0.1 + k * 0.27)) + 0.6 * Math.sin(6.28 * (t * 1.27 + 0.45 + k * 0.61)) + 0.35 * Math.sin(6.28 * (t * 2.63 + 0.8 + k * 0.43))) / 1.95;
+    const copies: ((t: number) => number)[] = style === 'drift' ? [0, 1, 2, 3].map((k) => (t) => H * (0.36 + k * 0.15) + wander(t, k) * deep * 17)
+      : [1, -1].map((s) => (t) => H * (style === 'wide' ? 0.62 - s * 0.12 : 0.56) + s * tri(t) * deep * (style === 'wide' ? 12 : 27));
+    inner = (
+      <>
+        <path className="fwm-fxpic__dash" d={`M0 10H${W}`} />
+        {copies.map((f, i) => <path key={i} className="fwm-fxpic__line" opacity={0.3 + 0.7 * Math.min(1, 2 * get('mix'))} d={Array.from({ length: W / 2 + 1 }, (_, x) => `${x ? 'L' : 'M'}${x * 2} ${f((x / (W / 2)) * 6 * hz).toFixed(1)}`).join('')} />)}
+      </>
+    );
+  } else if (kind === 'phaser') {
+    // what comes through, low to high: the notches in the middle of their way (line) and where they turn back (dashes)
+    const [n, mid, oct] = ({ soft: [4, 700, 1.6], deep: [4, 520, 2.4], lush: [8, 900, 1.9] } as Record<string, number[]>)[style!]; // fx/phaser.rs
+    const m = get('mix'), a = Math.min(1, 2 - 2 * m), b = Math.min(1, 2 * m), fb = get('feedback') * 0.88;
+    const at = (o: number) => {
+      const fc = mid * Math.pow(2, oct * get('depth') * o);
+      return Array.from({ length: W / 1.5 + 1 }, (_, i) => {
+        const x = i * 1.5, f = 20 * Math.pow(1000, x / W), ph = -2 * n * Math.atan(f / fc);
+        const c = Math.cos(ph), s = Math.sin(ph), q = (1 - fb * c) ** 2 + (fb * s) ** 2; // the stages, fed back
+        const re = a + b * (1 - 0.35 * fb) * ((c - fb) / q), im = b * (1 - 0.35 * fb) * (s / q);
+        const db = 10 * Math.log10(Math.max(1e-4, (re * re + im * im) / (a * a + b * b)));
+        return `${i ? 'L' : 'M'}${x} ${(H * 0.32 - Math.max(-24, db) * (H / 40)).toFixed(1)}`;
+      }).join('');
+    };
+    inner = <>{get('depth') > 0.02 && [-1, 1].map((o) => <path key={o} className="fwm-fxpic__dash" d={at(o)} />)}<path className="fwm-fxpic__line" d={at(0)} /></>;
   } else if (kind === 'lofi') {
     const drive = 1 + get('lofi.saturation') * 5;
     const norm = Math.tanh(drive);

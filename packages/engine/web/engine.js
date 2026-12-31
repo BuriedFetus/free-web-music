@@ -23,7 +23,7 @@ export const FX_PARAMS = {
   'lowpass.on': 30, 'lowpass.cutoff': 31, 'lowpass.resonance': 32, 'lowpass.high': 33,
 };
 /** Effects added to an instrument's chain or to Master (fx/insert.rs): kinds, and each kind's settings. A chain has 8 cells. */
-export const ADDED_KINDS = { sidechain: 1, lowpass: 2, lofi: 3, compressor: 4, reverb: 5, delay: 6 };
+export const ADDED_KINDS = { sidechain: 1, lowpass: 2, lofi: 3, compressor: 4, reverb: 5, delay: 6, eq: 7, distortion: 8, chorus: 9, phaser: 10 };
 export const ADDED_PARAMS = {
   // src: a slot, or slot + 16 × (pad + 1) for one drum pad, -1 none; threshold, amount in dB; attack, release in seconds
   sidechain: { on: 0, src: 1, threshold: 2, amount: 3, attack: 4, release: 5 },
@@ -34,10 +34,19 @@ export const ADDED_PARAMS = {
   // at most one of each in a chain; mix = dry/wet; predelay, time in seconds; style: its place in the list below
   reverb: { on: 0, size: 1, predelay: 2, tone: 3, mix: 4, style: 5, shimmer: 6 },
   delay: { on: 0, time: 1, feedback: 2, tone: 3, pingpong: 4, mix: 5, style: 6, wobble: 7 },
+  // Hz, then dB, of its three points
+  eq: { on: 0, lowHz: 1, midHz: 2, highHz: 3, low: 4, mid: 5, high: 6 },
+  // style: its place in the lists below; rate in Hz
+  distortion: { on: 0, style: 1, drive: 2, tone: 3, mix: 4 },
+  chorus: { on: 0, style: 1, rate: 2, depth: 3, mix: 4 },
+  phaser: { on: 0, style: 1, rate: 2, depth: 3, mix: 4, feedback: 5 },
 };
-/** The engine's numbers for the styles (fx/verb.rs, fx/delay.rs). */
+/** The engine's numbers for the styles (fx/verb.rs, delay.rs, dist.rs, chorus.rs, phaser.rs). */
 export const REVERB_STYLES = ['plate', 'room', 'hall', 'spring', 'shimmer'];
 export const DELAY_STYLES = ['analog', 'digital', 'tape', 'reverse'];
+export const DISTORTION_STYLES = ['warm', 'fuzz', 'hard', 'fold'];
+export const CHORUS_STYLES = ['vintage', 'wide', 'drift'];
+export const PHASER_STYLES = ['soft', 'deep', 'lush'];
 /** Master's number where a slot is asked for (watchFx, tick.fx). */
 export const MASTER_SLOT = 16;
 /** Peak meter index of the master in `tick.meters` (L; R is the next one). */

@@ -33,6 +33,9 @@ under way. `main` has everything up to PR #53, and no pull request is open:
   Lo-fi 0.8 %, Reverb 1.0 % (Plate) to 1.6 % (Shimmer), Delay 0.3 % (Tape 0.6 %).
 - #53: **Reverb and Delay on every instrument**, in five and four styles; the Mixer's Reverb / Delay knob is their dry/wet.
   Old songs keep their sound (Plate and Analog). Also fixed: an echo longer than a second could be forgotten in a quiet song.
+- Branch `more-effects` (local, not pushed): **EQ, Distortion, Chorus, Phaser**, on instruments and Master. Cost, native: EQ 0.1 %, Distortion 1.1–1.4 %,
+  Chorus 0.3–0.5 %, Phaser 0.4–0.5 %. Loudness within 4 dB of the plain sound on Opal, Vitriol and Quartz (Fuzz and Fold: up to 6 dB on short notes, they hold
+  them). A synced Speed follows the tempo, not yet the place in the bar.
 
 **Agate** (#53): the wavetable synth, built from the approved mock-up. `docs/AGATE.md`. Drawn
 waves are a new shared part of the core (`model/waves.ts`). Same pull request: the **clipper and limiter** on the Mixer's Master strip,
@@ -45,12 +48,11 @@ Scope, one at a time. Add (+) and swap (⇄) are in the Song arrangement now, no
 **Piano roll** (#53): scrolls from C0 to C9 on every instrument. The `roll` range in `devices/registry.ts` is no longer used.
 
 ## Next
-1. Effects: sound research, then EQ, Distortion, Chorus, Phaser as further kinds in `fx/insert.rs`.
-2. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
-3. A review round for the controls that never had one: select (⬚) from #44, swap (⇄) in its new place.
+1. SNAP: the maintainer tries the well, the snails (now also free running and in sync) and the crickets; then tuning, and its real name.
+2. A review round for the controls that never had one: select (⬚) from #44, swap (⇄) in its new place.
 
 ## Waiting on the maintainer
-- **Effects:** a listen to the Sidechain's pump, the Compressor, and the nine Reverb and Delay styles.
+- **Effects:** a listen to the Sidechain's pump, the Compressor, the nine Reverb and Delay styles, and the new Distortion, Chorus, Phaser and EQ.
 - **Agate:** a listen in the studio, a look at the CRT, and at the Master strip's clipper and limiter.
 - **The application:** the notes of the other project, for the controller.
 - **MIDI:** a try with the real phone; a look at the new ☰ → MIDI menu.
